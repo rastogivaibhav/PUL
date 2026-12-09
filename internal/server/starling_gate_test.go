@@ -73,6 +73,7 @@ func TestSignedStarlingExecutionRejectsReplay(t *testing.T){
  if got:=call(body,"");got!=403{t.Fatalf("unsigned got %d",got)}
  if got:=call(append(append([]byte{},body...),byte(' ')),grant);got!=403{t.Fatalf("tampered got %d",got)}
  if got:=call(body,grant);got!=200{t.Fatalf("signed got %d",got)}
+ if got:=call(body,"");got!=403{t.Fatalf("unsigned post-execution got %d",got)}
  if got:=call(body,grant);got!=409{t.Fatalf("replay got %d",got)}
  if probe.calls!=1{t.Fatalf("expected one provider execution, got %d",probe.calls)}
  found:=false

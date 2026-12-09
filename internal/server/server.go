@@ -289,6 +289,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok, reason := s.authorizeExecution(r, req.Caller.App); !ok {
 		receiptID := fmt.Sprintf("rec_%d", time.Now().UnixNano())
+		req.IdempotencyKey = "" // rejected requests must not claim or overwrite a reservation
 		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: reason}, model.ExecFailed, "", reason, started, "none")
 		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason})
 		return
@@ -300,6 +301,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
         if !exists || app.TokenHash=="" || err!=nil {
             reason:="AGS signed execution grant required"
             id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
+            req.IdempotencyKey="" // no reservation before signature verification
             s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
             write(w,403,model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason})
             return
@@ -315,10 +317,20 @@ func (s *Server) isStarling(operation string) bool {
     return strings.HasPrefix(operation,"banking.starling.") || (ok && op.Provider=="starling")
 }
 func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (model.ExecutionResult, int) {
+    // The dedicated banking app is never a generic tool executor.
+    if bankApp:=os.Getenv("PUL_AGS_BANKING_APP");bankApp!="" && req.Caller.App==bankApp && !s.isStarling(req.Operation) {
+        reason:="banking application is restricted to Starling"
+        req.IdempotencyKey=""
+        id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
+        s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
+        return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason},403
+    }
+
 	if s.isStarling(req.Operation) {
         if _,ok:=agsgate.VerifiedGrant(ctx);!ok {
             reason:="AGS signed execution grant required"
             id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
+            req.IdempotencyKey="" // no reservation before signature verification
             s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
             return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason},403
         }
@@ -603,6 +615,7 @@ func (s *Server) mcpCall(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok, reason := s.authorizeExecution(r, req.Caller.App); !ok {
 		receiptID := fmt.Sprintf("rec_%d", time.Now().UnixNano())
+		req.IdempotencyKey = "" // rejected requests must not claim or overwrite a reservation
 		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: reason}, model.ExecFailed, "", reason, time.Now(), "none")
 		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason})
 		return
