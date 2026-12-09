@@ -1,0 +1,156 @@
+name: Full AGS PUL Revolut live acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/starling-governed-read"]
+    paths: [".github/workflows/full-ags-revolut.yml"]
+permissions:
+  contents: read
+jobs:
+  full-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ags_acceptance
+          POSTGRES_USER: ags
+          POSTGRES_PASSWORD: ephemeral_test_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ags -d ags_acceptance"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AGS_DATABASE_URL: postgresql+psycopg2://ags:ephemeral_test_password@127.0.0.1:5432/ags_acceptance
+      AGS_ENV: testing
+      AGS_PUL_URL: https://127.0.0.1:18443
+      AGS_EGRESS_WHITELIST: https://127.0.0.1:18443
+      AGS_PUL_TENANT: default
+      AGS_PUL_APP_ID: bank-app
+      AGS_PUL_AGENT_ID: bank-agent
+      AGS_ACCEPTANCE_LIVE: "1"
+      PUL_ACCEPTANCE_URL: http://127.0.0.1:18080
+      PUL_STORE: file
+      PUL_SECRET_MODE: env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check private AGS repository access
+        env:
+          AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
+        run: |
+          test -n "$AGS_REPO_READ_TOKEN" || { echo "::error::Configure AGS_REPO_READ_TOKEN with read-only Contents access to ags-sovereign1"; exit 1; }
+      - name: Fetch exact AGS revision without unrelated gitlinks
+        env:
+          AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
+          AGS_REVISION: cb56e2ec6315b58a196b3a83bbf89e53753f0cd5
+        run: |
+          set -euo pipefail
+          # Read only the pinned AGS source. NewAGS is a legacy gitlink without
+          # .gitmodules; it is not a dependency of the control-plane Docker build.
+          # Do not store the access token in git config or pass it to either runtime.
+          auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git init ags-source
+          git -C ags-source remote add origin https://github.com/rastogivaibhav/ags-sovereign1.git
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git -C ags-source fetch --no-recurse-submodules --depth=1 origin "$AGS_REVISION"
+          unset auth AGS_REPO_READ_TOKEN
+          git -C ags-source -c submodule.recurse=false checkout --detach FETCH_HEAD
+          test "$(git -C ags-source rev-parse HEAD)" = "$AGS_REVISION"
+          test -f ags-source/services/control-plane/api/server.py
+          test -f ags-source/Dockerfile
+          test -f ags-source/tests/acceptance/full_governance_http.py
+          echo "PASS exact AGS revision checked out; unrelated gitlinks not initialised"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build full runtimes
+        run: |
+          go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+          python -m pip install -r ags-source/requirements.txt
+          docker build -t ags-full-acceptance ags-source
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nginx
+          sudo systemctl stop nginx || true
+      - name: Start PUL and AGS with ephemeral credentials
+        env:
+          PUL_CONNECTOR_REVOLUT_TOKEN: ${{ secrets.PUL_CONNECTOR_REVOLUT_TOKEN }}
+          PUL_CONNECTOR_REVOLUT_SIGNING_KEY: ${{ secrets.PUL_CONNECTOR_REVOLUT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$PUL_CONNECTOR_REVOLUT_TOKEN" && test -n "$PUL_CONNECTOR_REVOLUT_SIGNING_KEY"
+          export PUL_STATE="$RUNNER_TEMP/pul-acceptance.json"
+          export PUL_ADMIN_TOKEN=$(python -c 'import secrets;print(secrets.token_urlsafe(32))')
+          export AGS_API_KEYS=$(python -c 'import secrets;print(secrets.token_urlsafe(32))')
+          export AGS_ADMIN_KEYS=$(python -c 'import secrets;print(secrets.token_urlsafe(32)+","+secrets.token_urlsafe(32))')
+          export AGS_PUL_CALLER_KEY_ID=$(python -c 'import hashlib,os;print(hashlib.sha256(os.environ["AGS_API_KEYS"].encode()).hexdigest()[:12])')
+          readarray -t keys < <(python -c 'import base64;from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey;from cryptography.hazmat.primitives import serialization as s;k=Ed25519PrivateKey.generate();b=lambda x:base64.urlsafe_b64encode(x).decode().rstrip("=");print(b(k.private_bytes(s.Encoding.Raw,s.PrivateFormat.Raw,s.NoEncryption())));print(b(k.public_key().public_bytes(s.Encoding.Raw,s.PublicFormat.Raw)))')
+          export AGS_PUL_ED25519_PRIVATE_KEY="${keys[0]}"
+          export PUL_AGS_ED25519_PUBLIC_KEY="${keys[1]}"
+          export PUL_AGS_TENANT="$AGS_PUL_TENANT" PUL_AGS_BANKING_APP="$AGS_PUL_APP_ID" PUL_AGS_BANKING_AGENT="$AGS_PUL_AGENT_ID"
+          "$RUNNER_TEMP/pul" start 127.0.0.1:18080 > "$RUNNER_TEMP/pul.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/health >/dev/null && break; sleep 1; done
+          export AGS_PUL_APP_TOKEN=$(python -c 'import os,httpx;r=httpx.post(os.environ["PUL_ACCEPTANCE_URL"]+"/v1/apps",headers={"X-PUL-Admin-Token":os.environ["PUL_ADMIN_TOKEN"]},json={"id":"bank-app","name":"Sandbox banking","allowedOperations":["banking.revolut.accounts","banking.revolut.balance"]});r.raise_for_status();print(r.json()["token"])')
+          # A private, ephemeral TLS certificate for the loopback PUL listener.
+          mkdir -p "$RUNNER_TEMP/pul-tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout "$RUNNER_TEMP/pul-tls/key.pem" -out "$RUNNER_TEMP/pul-tls/cert.pem" 2>/dev/null
+          cat > "$RUNNER_TEMP/pul-nginx.conf" <<EOF
+          pid $RUNNER_TEMP/pul-nginx.pid;
+          error_log $RUNNER_TEMP/pul-nginx-error.log;
+          events {}
+          http {
+            log_format acceptance '\$request_method \$uri \$status';
+            access_log $RUNNER_TEMP/pul-dispatch-access.log acceptance;
+            server {
+              listen 127.0.0.1:18443 ssl;
+              ssl_certificate $RUNNER_TEMP/pul-tls/cert.pem;
+              ssl_certificate_key $RUNNER_TEMP/pul-tls/key.pem;
+              location / { proxy_pass http://127.0.0.1:18080; }
+            }
+          }
+          EOF
+          sudo nginx -c "$RUNNER_TEMP/pul-nginx.conf"
+          export AGS_PUL_CA_FILE=/run/pul-ca.pem
+          docker run -d --name ags-full --network host \
+            -v "$RUNNER_TEMP/pul-tls/cert.pem:/run/pul-ca.pem:ro" \
+            -e AGS_DATABASE_URL -e AGS_ENV -e AGS_API_KEYS -e AGS_ADMIN_KEYS \
+            -e AGS_PUL_URL -e AGS_EGRESS_WHITELIST -e AGS_PUL_APP_TOKEN -e AGS_PUL_TENANT \
+            -e AGS_PUL_APP_ID -e AGS_PUL_AGENT_ID -e AGS_PUL_CALLER_KEY_ID -e AGS_PUL_ED25519_PRIVATE_KEY -e AGS_PUL_CA_FILE \
+            ags-full-acceptance
+          python ags-source/tests/acceptance/full_governance_http.py | tee "$RUNNER_TEMP/banking-main.txt"
+          python -c 'import os,sqlalchemy as s; e=s.create_engine(os.environ["AGS_DATABASE_URL"]); c=e.connect(); assert c.execute(s.text("SELECT version_num FROM alembic_version")).scalar_one()=="007_runtime_schema"; print("PASS PostgreSQL migration at exact Alembic head")'
+          docker restart ags-full
+          python ags-source/tests/acceptance/full_governance_http.py --verify-restart | tee "$RUNNER_TEMP/banking-restart.txt"
+          sudo cat "$RUNNER_TEMP/pul-dispatch-access.log" > "$RUNNER_TEMP/banking-dispatch.txt"
+          python scripts/banking_release_evidence.py verify-dispatch "$RUNNER_TEMP/banking-dispatch.txt"
+          python scripts/banking_release_evidence.py verify-unsigned
+      - name: Package verified sandbox release candidate
+        run: |
+          set -euo pipefail
+          python scripts/banking_release_evidence.py package \
+            --main "$RUNNER_TEMP/banking-main.txt" \
+            --restart "$RUNNER_TEMP/banking-restart.txt" \
+            --dispatch "$RUNNER_TEMP/banking-dispatch.txt" \
+            --binary "$RUNNER_TEMP/pul" \
+            --ags-revision "$(git -C ags-source rev-parse HEAD)" \
+            --pul-revision "$(git rev-parse HEAD)" \
+            --image-id "$(docker image inspect --format '{{.Id}}' ags-full-acceptance)" \
+            --output "$RUNNER_TEMP/governed-banking-release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: governed-banking-sandbox-rc
+          path: ${{ runner.temp }}/governed-banking-release/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stop isolated runtimes
+        if: always()
+        run: |
+          docker rm -f ags-full 2>/dev/null || true
+          sudo nginx -s stop -c "$RUNNER_TEMP/pul-nginx.conf" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/pul-acceptance.json"

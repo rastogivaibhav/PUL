@@ -4,6 +4,10 @@ PUL is a CLI-first, cloud-agnostic integration runtime for AI apps and agents. A
 
 North star: **no app talks directly to external tools; every app goes through PUL for auth, policy, approval, execution, and receipts.**
 
+## Governed banking sandbox release candidate
+
+See [the read-only AGS + PUL + Revolut release runbook](docs/governed-banking-release.md) for the validated full application flow, release evidence artifact, demonstration and limitations. This is an isolated sandbox candidate, not a payment or production deployment.
+
 ## Current build status
 
 This package is a production-grade v1 increment, not the finished GA product. It includes:

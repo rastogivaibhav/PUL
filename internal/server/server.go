@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"io"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/agsgate"
 	"github.com/vaibhav/pul/internal/model"
 	"github.com/vaibhav/pul/internal/policy"
 )
@@ -277,25 +279,63 @@ func findOp(ops []model.Operation, name string) (model.Operation, bool) {
 func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	var req model.ExecutionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		write(w, 400, map[string]string{"error": err.Error()})
-		return
-	}
+    body, err := io.ReadAll(http.MaxBytesReader(w,r.Body,1<<20))
+    if err != nil || json.Unmarshal(body,&req)!=nil {
+        write(w,400,map[string]string{"error":"invalid execution body"})
+        return
+    }
 	if req.Input == nil {
 		req.Input = map[string]any{}
 	}
 	if ok, reason := s.authorizeExecution(r, req.Caller.App); !ok {
 		receiptID := fmt.Sprintf("rec_%d", time.Now().UnixNano())
+		req.IdempotencyKey = "" // rejected requests must not claim or overwrite a reservation
 		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: reason}, model.ExecFailed, "", reason, started, "none")
 		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason})
 		return
 	}
-	res, code := s.executeWithIdempotency(r.Context(), req, started)
+	ctx:=r.Context()
+    if s.isBankingSandbox(req.Operation) {
+        app,exists:=s.st.GetApp(req.Caller.App)
+        grant,err:=agsgate.Verify(r.Header.Get("X-AGS-Execution-Grant"),body,req,started)
+        if !exists || app.TokenHash=="" || err!=nil {
+            reason:="AGS signed execution grant required"
+            id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
+            req.IdempotencyKey="" // no reservation before signature verification
+            s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
+            write(w,403,model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason})
+            return
+        }
+        ctx=agsgate.WithVerifiedGrant(ctx,grant)
+    }
+    res, code := s.executeWithIdempotency(ctx, req, started)
 	write(w, code, res)
 }
 
+func (s *Server) isBankingSandbox(operation string) bool {
+    op,ok:=findOp(s.reg.Operations(),operation)
+    return strings.HasPrefix(operation,"banking.revolut.") || strings.HasPrefix(operation,"banking.starling.") || (ok && (op.Provider=="revolut" || op.Provider=="starling"))
+}
 func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (model.ExecutionResult, int) {
-	receiptID := ""
+    // The dedicated banking app is never a generic tool executor.
+    if bankApp:=os.Getenv("PUL_AGS_BANKING_APP");bankApp!="" && req.Caller.App==bankApp && !s.isBankingSandbox(req.Operation) {
+        reason:="banking application is restricted to the selected sandbox"
+        req.IdempotencyKey=""
+        id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
+        s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
+        return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason},403
+    }
+
+	if s.isBankingSandbox(req.Operation) {
+        if _,ok:=agsgate.VerifiedGrant(ctx);!ok {
+            reason:="AGS signed execution grant required"
+            id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
+            req.IdempotencyKey="" // no reservation before signature verification
+            s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
+            return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason},403
+        }
+    }
+    receiptID := ""
 	if req.IdempotencyKey != "" {
 		receiptID = fmt.Sprintf("rec_%d", time.Now().UnixNano())
 		requestHash := model.HashInput(req.Input)
@@ -304,6 +344,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 			return model.ExecutionResult{Status: model.ExecFailed, Error: err.Error()}, http.StatusInternalServerError
 		}
 		if exists {
+            if s.isBankingSandbox(req.Operation) {return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:rec.ID,Error:"AGS grant already used"},409}
 			if rec.Operation != req.Operation || rec.InputHash != requestHash {
 				return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: rec.ID, Error: "idempotency key already used for a different request"}, http.StatusConflict
 			}
@@ -362,7 +403,16 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", dec.Reason, started, "none")
 		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: dec.Reason}, 403
 	}
-	if dec.ApprovalRequired && forcedApprovalStatus != "approved" {
+	if s.isBankingSandbox(req.Operation) {
+        grant,ok:=agsgate.VerifiedGrant(ctx)
+        if !ok || forcedApprovalStatus=="approved" || dec.ApprovalRequired {
+            reason:="AGS grant required; local banking approval unavailable"
+            s.saveReceipt(receiptID,req,op,model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
+            return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:receiptID,Error:reason},403
+        }
+        dec.Reason="AGS "+grant.Verdict+" decision "+grant.DecisionID
+    }
+    if dec.ApprovalRequired && forcedApprovalStatus != "approved" {
 		approvalID := fmt.Sprintf("apr_%d", time.Now().UnixNano())
 		apr := model.ApprovalRequest{ID: approvalID, ReceiptID: receiptID, Operation: req.Operation, App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Input: req.Input, IdempotencyKey: req.IdempotencyKey, Status: "pending", CreatedAt: time.Now().UTC()}
 		rec := s.buildReceipt(receiptID, req, op, dec, model.ExecApprovalRequired, "approval pending", "", started, "pending")
@@ -565,6 +615,7 @@ func (s *Server) mcpCall(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok, reason := s.authorizeExecution(r, req.Caller.App); !ok {
 		receiptID := fmt.Sprintf("rec_%d", time.Now().UnixNano())
+		req.IdempotencyKey = "" // rejected requests must not claim or overwrite a reservation
 		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: reason}, model.ExecFailed, "", reason, time.Now(), "none")
 		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason})
 		return
