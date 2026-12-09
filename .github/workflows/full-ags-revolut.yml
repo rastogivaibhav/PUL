@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: rastogivaibhav/ags-sovereign1
-          ref: e83c8daeb8cf2b9041976b92d15154c4d4c16414
+          ref: 8c324926b004c09a75dec48271eeee4c627ee866
           token: ${{ secrets.AGS_REPO_READ_TOKEN }}
           path: ags-source
           persist-credentials: false
