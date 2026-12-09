@@ -45,7 +45,7 @@ jobs:
       - name: Fetch exact AGS revision without unrelated gitlinks
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: 5f47d3a7e73eab2768a876ff1cf645e0656bf60f
+          AGS_REVISION: cb56e2ec6315b58a196b3a83bbf89e53753f0cd5
         run: |
           set -euo pipefail
           # Read only the pinned AGS source. NewAGS is a legacy gitlink without
@@ -105,7 +105,8 @@ jobs:
           error_log $RUNNER_TEMP/pul-nginx-error.log;
           events {}
           http {
-            access_log off;
+            log_format acceptance '\$request_method \$uri \$status';
+            access_log $RUNNER_TEMP/pul-dispatch-access.log acceptance;
             server {
               listen 127.0.0.1:18443 ssl;
               ssl_certificate $RUNNER_TEMP/pul-tls/cert.pem;
@@ -122,10 +123,31 @@ jobs:
             -e AGS_PUL_URL -e AGS_EGRESS_WHITELIST -e AGS_PUL_APP_TOKEN -e AGS_PUL_TENANT \
             -e AGS_PUL_APP_ID -e AGS_PUL_AGENT_ID -e AGS_PUL_CALLER_KEY_ID -e AGS_PUL_ED25519_PRIVATE_KEY -e AGS_PUL_CA_FILE \
             ags-full-acceptance
-          python ags-source/tests/acceptance/full_governance_http.py
+          python ags-source/tests/acceptance/full_governance_http.py | tee "$RUNNER_TEMP/banking-main.txt"
           python -c 'import os,sqlalchemy as s; e=s.create_engine(os.environ["AGS_DATABASE_URL"]); c=e.connect(); assert c.execute(s.text("SELECT version_num FROM alembic_version")).scalar_one()=="007_runtime_schema"; print("PASS PostgreSQL migration at exact Alembic head")'
           docker restart ags-full
-          python ags-source/tests/acceptance/full_governance_http.py --verify-restart
+          python ags-source/tests/acceptance/full_governance_http.py --verify-restart | tee "$RUNNER_TEMP/banking-restart.txt"
+          sudo cat "$RUNNER_TEMP/pul-dispatch-access.log" > "$RUNNER_TEMP/banking-dispatch.txt"
+          python scripts/banking_release_evidence.py verify-dispatch "$RUNNER_TEMP/banking-dispatch.txt"
+          python scripts/banking_release_evidence.py verify-unsigned
+      - name: Package verified sandbox release candidate
+        run: |
+          set -euo pipefail
+          python scripts/banking_release_evidence.py package \
+            --main "$RUNNER_TEMP/banking-main.txt" \
+            --restart "$RUNNER_TEMP/banking-restart.txt" \
+            --dispatch "$RUNNER_TEMP/banking-dispatch.txt" \
+            --binary "$RUNNER_TEMP/pul" \
+            --ags-revision "$(git -C ags-source rev-parse HEAD)" \
+            --pul-revision "$(git rev-parse HEAD)" \
+            --image-id "$(docker image inspect --format '{{.Id}}' ags-full-acceptance)" \
+            --output "$RUNNER_TEMP/governed-banking-release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: governed-banking-sandbox-rc
+          path: ${{ runner.temp }}/governed-banking-release/
+          if-no-files-found: error
+          retention-days: 30
       - name: Stop isolated runtimes
         if: always()
         run: |
