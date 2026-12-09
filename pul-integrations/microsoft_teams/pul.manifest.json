@@ -1,0 +1,987 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "microsoft_teams",
+  "displayName": "Microsoft Teams",
+  "version": "1.0.0",
+  "description": "The Microsoft Graph Teams API enables access to Microsoft Teams data including teams, channels, messages, and team settings. This integration allows managing Teams content and collaboration on behalf of the user.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.microsoft_teams.add_team_member",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "add_team_member",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a member to a team. This allows adding users to an existing team with specified roles.",
+        "requiredInput": [
+          "body",
+          "odata_type",
+          "path",
+          "team_id",
+          "user_odata_bind"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/members"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.archive_team",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "archive_team",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Archive a team. Archived teams are read-only and members cannot add new content, but existing content remains accessible.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/archive"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.create_team",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "create_team",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new team in Microsoft Teams. This allows creating a team with specified settings including name, description, visibility, and member permissions.",
+        "requiredInput": [
+          "body",
+          "displayname",
+          "template_odata_bind"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.delete_team",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "delete_team",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a team and its underlying Microsoft 365 group. This permanently removes the team and all its data.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/groups/{team_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.get_team",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "get_team",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the properties and relationships of the specified team. This returns more detailed information about a team than the basic joined teams list.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.list_team_members",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "list_team_members",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the members of a team. This returns all users who are part of the specified team.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/members"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.remove_team_member",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "remove_team_member",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove a member from a team. This allows removing users from team membership.",
+        "requiredInput": [
+          "member_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/members/{member_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.unarchive_team",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "unarchive_team",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Unarchive a team. This restores the team to an active state where members can add new content.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/unarchive"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.update_team",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "update_team",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update the properties of a team such as display name, description, and visibility settings.",
+        "requiredInput": [
+          "body",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/groups/{team_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.microsoft_teams.update_team_member",
+        "domain": "api",
+        "provider": "microsoft_teams",
+        "verb": "update_team_member",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a team member's role (e.g., promote to owner or demote to member). This allows changing member permissions within a team.",
+        "requiredInput": [
+          "body",
+          "member_id",
+          "odata_type",
+          "path",
+          "roles",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/members/{member_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.add_chat_member",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "add_chat_member",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a member to a group chat. This allows adding new participants to existing chat conversations.",
+        "requiredInput": [
+          "body",
+          "chat_id",
+          "odata_type",
+          "path",
+          "user_odata_bind"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/members"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.create_channel",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "create_channel",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new channel in a team. This allows creating standard or private channels within an existing team.",
+        "requiredInput": [
+          "body",
+          "displayname",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.create_chat",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "create_chat",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new chat conversation. This allows starting one-on-one or group chats with specified members.",
+        "requiredInput": [
+          "body",
+          "chattype",
+          "members"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.delete_channel",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "delete_channel",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a channel from a team. Note: This cannot be used to delete the General channel.",
+        "requiredInput": [
+          "channel_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.get_channel",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "get_channel",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the properties and relationships of a channel in a team. This provides detailed information about a specific channel.",
+        "requiredInput": [
+          "channel_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.get_chat_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "get_chat_message",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a specific message from a chat. This allows retrieving detailed information about a particular chat message.",
+        "requiredInput": [
+          "chat_id",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/messages/{message_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_channel_messages",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_channel_messages",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the list of messages in a channel. This allows you to retrieve conversation messages from a specific team channel.",
+        "requiredInput": [
+          "channel_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_chat_members",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_chat_members",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all members of a chat conversation. This shows who is participating in the chat.",
+        "requiredInput": [
+          "chat_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/members"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_chat_messages",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_chat_messages",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all messages in a specific chat. This allows viewing the conversation history in direct messages or group chats.",
+        "requiredInput": [
+          "chat_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_joined_teams",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_joined_teams",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the teams in Microsoft Teams that the user is a direct member of. This API doesn't return the host team of the shared channel that the user is a direct member of."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/joinedTeams"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_message_replies",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_message_replies",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all replies to a specific message in a channel. This allows viewing conversation threads and discussions.",
+        "requiredInput": [
+          "channel_id",
+          "message_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/replies"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_team_channels",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_team_channels",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the list of channels in a team. This allows you to see all channels within a specific team.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.list_user_chats",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "list_user_chats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all chats that the user is part of. This includes one-on-one chats, group chats, and meeting chats."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/chats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.remove_chat_member",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "remove_chat_member",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove a member from a group chat. This allows removing participants from chat conversations.",
+        "requiredInput": [
+          "chat_id",
+          "member_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/members/{member_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.send_channel_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "send_channel_message",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Send a new message to a channel in a team. This allows posting messages to team channels.",
+        "requiredInput": [
+          "body",
+          "channel_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.send_chat_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "send_chat_message",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Send a direct message to a team member or in a chat. This allows sending private messages between team members.",
+        "requiredInput": [
+          "body",
+          "chat_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.send_message_reply",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "send_message_reply",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Send a reply to a message in a channel. This allows responding to existing messages in team channels.",
+        "requiredInput": [
+          "body",
+          "channel_id",
+          "message_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/replies"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.set_channel_message_reaction",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "set_channel_message_reaction",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a reaction (emoji) to a channel message. This allows users to react to messages with emojis.",
+        "requiredInput": [
+          "body",
+          "channel_id",
+          "message_id",
+          "path",
+          "reactiontype",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/setReaction"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.set_chat_message_reaction",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "set_chat_message_reaction",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a reaction (emoji) to a chat message. This allows users to react to messages with emojis.",
+        "requiredInput": [
+          "body",
+          "chat_id",
+          "message_id",
+          "path",
+          "reactiontype"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/messages/{message_id}/setReaction"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.soft_delete_channel_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "soft_delete_channel_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Soft delete a message in a channel. This allows safely removing messages with the ability to restore them later.",
+        "requiredInput": [
+          "channel_id",
+          "message_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/softDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.soft_delete_chat_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "soft_delete_chat_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Soft delete a message in a chat using the correct Microsoft Graph API endpoint. This allows safely removing chat messages with the ability to restore them later.",
+        "requiredInput": [
+          "chat_id",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/users/me/chats/{chat_id}/messages/{message_id}/softDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.soft_delete_reply_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "soft_delete_reply_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Soft delete a reply message in a channel thread. This allows safely removing reply messages with the ability to restore them later.",
+        "requiredInput": [
+          "channel_id",
+          "message_id",
+          "path",
+          "reply_id",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/replies/{reply_id}/softDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.undo_soft_delete_channel_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "undo_soft_delete_channel_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Undo soft deletion of a message in a channel. This restores a previously soft-deleted message.",
+        "requiredInput": [
+          "channel_id",
+          "message_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/undoSoftDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.undo_soft_delete_chat_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "undo_soft_delete_chat_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Undo soft deletion of a message in a chat using the correct Microsoft Graph API endpoint. This restores a previously soft-deleted chat message.",
+        "requiredInput": [
+          "chat_id",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/users/me/chats/{chat_id}/messages/{message_id}/undoSoftDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.undo_soft_delete_reply_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "undo_soft_delete_reply_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Undo soft deletion of a reply message in a channel thread. This restores a previously soft-deleted reply message.",
+        "requiredInput": [
+          "channel_id",
+          "message_id",
+          "path",
+          "reply_id",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/replies/{reply_id}/undoSoftDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.unset_channel_message_reaction",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "unset_channel_message_reaction",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove a reaction (emoji) from a channel message. This allows users to remove their emoji reactions.",
+        "requiredInput": [
+          "body",
+          "channel_id",
+          "message_id",
+          "path",
+          "reactiontype",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}/unsetReaction"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.unset_chat_message_reaction",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "unset_chat_message_reaction",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove a reaction (emoji) from a chat message. This allows users to remove their emoji reactions.",
+        "requiredInput": [
+          "body",
+          "chat_id",
+          "message_id",
+          "path",
+          "reactiontype"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/messages/{message_id}/unsetReaction"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.update_channel",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "update_channel",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update the properties of a channel such as display name, description, or member settings.",
+        "requiredInput": [
+          "body",
+          "channel_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.update_channel_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "update_channel_message",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update an existing message in a team channel. This allows editing the content of previously sent channel messages.",
+        "requiredInput": [
+          "body",
+          "channel_id",
+          "message_id",
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/teams/{team_id}/channels/{channel_id}/messages/{message_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_teams.update_chat_message",
+        "domain": "chat",
+        "provider": "microsoft_teams",
+        "verb": "update_chat_message",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update an existing message in a chat. This allows editing the content of previously sent chat messages.",
+        "requiredInput": [
+          "body",
+          "chat_id",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/chats/{chat_id}/messages/{message_id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

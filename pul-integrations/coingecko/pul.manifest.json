@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "coingecko",
+  "displayName": "CoinGecko",
+  "version": "1.0.0",
+  "description": "CoinGecko provides a comprehensive cryptocurrency API that allows users to track price, volume, market cap, and other market data for thousands of cryptocurrencies. It offers real-time market data, historical price information, and various market metrics for digital assets.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.coingecko.get_coin_market_chart",
+        "domain": "api",
+        "provider": "coingecko",
+        "verb": "get_coin_market_chart",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves historical market data (price, market cap, 24h volume) for a specific coin over a given number of days. Data includes timestamps in UNIX format.",
+        "requiredInput": [
+          "days",
+          "id",
+          "path",
+          "query",
+          "vs_currency"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://pro-api.coingecko.com/api/v3",
+        "path": "/coins/{id}/market_chart"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.coingecko.get_coin_ohlc",
+        "domain": "api",
+        "provider": "coingecko",
+        "verb": "get_coin_ohlc",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves the OHLC (Open, High, Low, Close) chart data for a specific coin over a given number of days. Data is returned in candlestick format.",
+        "requiredInput": [
+          "days",
+          "id",
+          "path",
+          "query",
+          "vs_currency"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://pro-api.coingecko.com/api/v3",
+        "path": "/coins/{id}/ohlc"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.coingecko.get_coins_list",
+        "domain": "api",
+        "provider": "coingecko",
+        "verb": "get_coins_list",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of all supported coins on CoinGecko, including their IDs, names, and symbols. Useful for obtaining coin IDs for use in other endpoints. By default, returns active coins; set 'include_platform' to true to include platform information."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://pro-api.coingecko.com/api/v3",
+        "path": "/coins/list"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.coingecko.get_simple_price",
+        "domain": "api",
+        "provider": "coingecko",
+        "verb": "get_simple_price",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Retrieves the current price of one or more cryptocurrencies in specified fiat or other currencies. Optionally includes market cap, 24h volume, 24h change, and last updated time.",
+        "requiredInput": [
+          "ids",
+          "query",
+          "vs_currencies"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://pro-api.coingecko.com/api/v3",
+        "path": "/simple/price"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.coingecko.search",
+        "domain": "api",
+        "provider": "coingecko",
+        "verb": "search",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Searches for coins, categories, exchanges (markets), and NFTs listed on CoinGecko. You may query by name or symbol.",
+        "requiredInput": [
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://pro-api.coingecko.com/api/v3",
+        "path": "/search"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

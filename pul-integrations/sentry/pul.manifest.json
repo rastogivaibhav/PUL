@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "sentry",
+  "displayName": "Sentry",
+  "version": "1.0",
+  "description": "Sentry API integration for monitoring and error tracking, allowing you to manage issues, events, releases, and more.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.sentry.get_keys",
+        "domain": "api",
+        "provider": "sentry",
+        "verb": "get_keys",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all keys for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/keys/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sentry.get_members",
+        "domain": "api",
+        "provider": "sentry",
+        "verb": "get_members",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all members for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/members/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sentry.get_releases",
+        "domain": "api",
+        "provider": "sentry",
+        "verb": "get_releases",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all releases for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/releases/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sentry.get_tags",
+        "domain": "api",
+        "provider": "sentry",
+        "verb": "get_tags",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all tags for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/tags/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sentry.get_teams",
+        "domain": "api",
+        "provider": "sentry",
+        "verb": "get_teams",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all teams for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/teams/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sentry.get_users",
+        "domain": "api",
+        "provider": "sentry",
+        "verb": "get_users",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all users for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/users/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sentry.get_events",
+        "domain": "calendar",
+        "provider": "sentry",
+        "verb": "get_events",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all events for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/events/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.sentry.get_issues",
+        "domain": "ticket",
+        "provider": "sentry",
+        "verb": "get_issues",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all issues for the project",
+        "requiredInput": [
+          "header",
+          "organization",
+          "path",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://sentry.io/api/0",
+        "path": "/projects/{organization}/{project}/issues/"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

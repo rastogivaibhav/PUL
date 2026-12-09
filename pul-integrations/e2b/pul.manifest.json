@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "e2b",
+  "displayName": "E2B",
+  "version": "PUL_0.0.1",
+  "description": "E2B is an open-source runtime for executing AI-generated code in secure cloud sandboxes.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L0_catalog_imported",
+  "operations": [
+    {
+      "operation": {
+        "name": "repo.e2b.run_code",
+        "domain": "repo",
+        "provider": "e2b",
+        "verb": "run_code",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Runs code in an E2B.dev sandbox",
+        "requiredInput": [
+          "code"
+        ]
+      },
+      "maturity": "L0_catalog_imported",
+      "protocol": "connector",
+      "source": "external_catalog"
+    }
+  ]
+}

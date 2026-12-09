@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "agent_mail",
+  "displayName": "Agent Mail",
+  "version": "1.0.0",
+  "description": "Agent Mail is an email service that helps manage and automate email communications with features for inbox management, thread tracking, and message handling.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "email.agent_mail.create_inbox",
+        "domain": "email",
+        "provider": "agent_mail",
+        "verb": "create_inbox",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new inbox with a specified username and display name",
+        "requiredInput": [
+          "body",
+          "display_name",
+          "header",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.agentmail.to/v0",
+        "path": "/inboxes"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.agent_mail.get_inbox",
+        "domain": "email",
+        "provider": "agent_mail",
+        "verb": "get_inbox",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve information about a specific inbox by its ID (email address)",
+        "requiredInput": [
+          "header",
+          "inbox_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.agentmail.to/v0",
+        "path": "/inboxes/{inbox_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.agent_mail.list_messages",
+        "domain": "email",
+        "provider": "agent_mail",
+        "verb": "list_messages",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List messages from a specific inbox",
+        "requiredInput": [
+          "header",
+          "inbox_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.agentmail.to/v0",
+        "path": "/inboxes/{inbox_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.agent_mail.list_threads",
+        "domain": "email",
+        "provider": "agent_mail",
+        "verb": "list_threads",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List threads from a specific inbox with pagination support",
+        "requiredInput": [
+          "header",
+          "inbox_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.agentmail.to/v0",
+        "path": "/inboxes/{inbox_id}/threads"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

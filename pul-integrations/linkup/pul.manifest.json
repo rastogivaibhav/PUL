@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "linkup",
+  "displayName": "Linkup",
+  "version": "1.0.0",
+  "description": "Linkup is a context retrieval service for online content. It provides precise web search results optimized for LLMs, finding online information to ground your AI's answers with reliable sources.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.linkup.get_credits_balance",
+        "domain": "api",
+        "provider": "linkup",
+        "verb": "get_credits_balance",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the current credit balance for your Linkup account."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.linkup.so",
+        "path": "/v1/credits/balance"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.linkup.search",
+        "domain": "api",
+        "provider": "linkup",
+        "verb": "search",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for web content with Linkup's context retrieval service.  For a natural language query, it finds online information to ground your LLM’s answer, along with sources.",
+        "requiredInput": [
+          "body",
+          "depth",
+          "outputtype",
+          "q"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.linkup.so",
+        "path": "/v1/search"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

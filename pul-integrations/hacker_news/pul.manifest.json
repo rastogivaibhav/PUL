@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "hacker_news",
+  "displayName": "Hacker News",
+  "version": "1.0.0",
+  "description": "Hacker News is a social news website focusing on computer science and entrepreneurship, run by Y Combinator. This API allows you to fetch top stories, new stories, ask stories, show stories, and job postings from Hacker News.",
+  "authSchemes": [
+    "no_auth"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.hacker_news.item_get",
+        "domain": "api",
+        "provider": "hacker_news",
+        "verb": "item_get",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Fetch a specific item (story or comment) by ID.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://hacker-news.firebaseio.com/v0",
+        "path": "/item/{id}.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.hacker_news.top_stories_get",
+        "domain": "api",
+        "provider": "hacker_news",
+        "verb": "top_stories_get",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Fetch the top stories from HackerNews."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://hacker-news.firebaseio.com/v0",
+        "path": "/topstories.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.hacker_news.user_get",
+        "domain": "api",
+        "provider": "hacker_news",
+        "verb": "user_get",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Fetch user information by user ID.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://hacker-news.firebaseio.com/v0",
+        "path": "/user/{id}.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.hacker_news.user_received_get",
+        "domain": "api",
+        "provider": "hacker_news",
+        "verb": "user_received_get",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Fetch stories received (comments) by a user.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://hacker-news.firebaseio.com/v0",
+        "path": "/user/{id}/received.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.hacker_news.user_stories_get",
+        "domain": "api",
+        "provider": "hacker_news",
+        "verb": "user_stories_get",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Fetch stories submitted by a user.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://hacker-news.firebaseio.com/v0",
+        "path": "/user/{id}/submitted.json"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

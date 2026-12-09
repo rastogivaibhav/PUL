@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "accredible",
+  "displayName": "Accredible",
+  "version": "1.0",
+  "description": "Accredible integration for managing digital certificates and badges. Create, search, and generate PDFs for credentials.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.accredible.create_attribute_key",
+        "domain": "api",
+        "provider": "accredible",
+        "verb": "create_attribute_key",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new custom attribute key for use in credentials and templates",
+        "requiredInput": [
+          "attribute_key",
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.accredible.com",
+        "path": "/v1/attribute_keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.accredible.create_credential",
+        "domain": "api",
+        "provider": "accredible",
+        "verb": "create_credential",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new digital credential or badge for a recipient",
+        "requiredInput": [
+          "body",
+          "credential",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.accredible.com",
+        "path": "/v1/credentials"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.accredible.create_group",
+        "domain": "api",
+        "provider": "accredible",
+        "verb": "create_group",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new group for organizing credentials. Groups are similar to courses or folders.",
+        "requiredInput": [
+          "body",
+          "group",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.accredible.com",
+        "path": "/v1/issuer/groups"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.accredible.search_attribute_keys",
+        "domain": "api",
+        "provider": "accredible",
+        "verb": "search_attribute_keys",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for attribute keys using various criteria",
+        "requiredInput": [
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.accredible.com",
+        "path": "/v1/attribute_keys/search"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.accredible.search_credentials",
+        "domain": "api",
+        "provider": "accredible",
+        "verb": "search_credentials",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for credentials using various criteria. Supports complex queries with multiple conditions.",
+        "requiredInput": [
+          "body",
+          "header",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.accredible.com",
+        "path": "/v1/credentials/search"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

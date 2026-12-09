@@ -1,0 +1,11 @@
+services:
+  pul:
+    build: ..
+    ports:
+      - "8080:8080"
+    environment:
+      PUL_STATE: /home/pul/.pul/state.json
+    volumes:
+      - pul-data:/home/pul/.pul
+volumes:
+  pul-data:

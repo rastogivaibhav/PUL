@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "apaleo",
+  "displayName": "APALEO",
+  "version": "1.0",
+  "description": "The open platform for modern hospitality. Hotel and apartment businesses run more efficiently on Apaleo today and use innovative apps to be ready for tomorrow.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.apaleo.create_booking",
+        "domain": "api",
+        "provider": "apaleo",
+        "verb": "create_booking",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new booking with reservations",
+        "requiredInput": [
+          "body",
+          "header",
+          "reservations"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.apaleo.com",
+        "path": "/booking/v1/bookings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.apaleo.get_properties",
+        "domain": "api",
+        "provider": "apaleo",
+        "verb": "get_properties",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of properties with optional filters"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.apaleo.com",
+        "path": "/inventory/v1/properties"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.apaleo.get_rate_plans",
+        "domain": "api",
+        "provider": "apaleo",
+        "verb": "get_rate_plans",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of rate plans"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.apaleo.com",
+        "path": "/rateplan/v1/rate-plans"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.apaleo.get_reservations",
+        "domain": "api",
+        "provider": "apaleo",
+        "verb": "get_reservations",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of reservations"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.apaleo.com",
+        "path": "/booking/v1/reservations"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.apaleo.get_units",
+        "domain": "api",
+        "provider": "apaleo",
+        "verb": "get_units",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of units"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.apaleo.com",
+        "path": "/inventory/v1/units"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

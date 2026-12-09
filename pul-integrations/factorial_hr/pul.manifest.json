@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "factorial_hr",
+  "displayName": "Factorial HR",
+  "version": "2025-04-01",
+  "description": "Factorial HR API provides comprehensive HR management capabilities including employee management, task tracking, webhooks, job catalog, and finance management.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.factorial_hr.creates_a_webhook_subscription",
+        "domain": "api",
+        "provider": "factorial_hr",
+        "verb": "creates_a_webhook_subscription",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new webhook subscription",
+        "requiredInput": [
+          "body",
+          "company_id",
+          "header",
+          "subscription_type",
+          "target_url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.factorialhr.com/api/2025-04-01",
+        "path": "/resources/api_public/webhook_subscriptions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.factorial_hr.reads_all_credentials",
+        "domain": "api",
+        "provider": "factorial_hr",
+        "verb": "reads_all_credentials",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a list of all credentials"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.factorialhr.com/api/2025-04-01",
+        "path": "/resources/api_public/credentials"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.factorial_hr.reads_all_webhook_subscriptions",
+        "domain": "api",
+        "provider": "factorial_hr",
+        "verb": "reads_all_webhook_subscriptions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a list of all webhook subscriptions"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.factorialhr.com/api/2025-04-01",
+        "path": "/resources/api_public/webhook_subscriptions"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

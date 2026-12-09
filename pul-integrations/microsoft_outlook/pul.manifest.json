@@ -1,0 +1,565 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "microsoft_outlook",
+  "displayName": "Microsoft Outlook",
+  "version": "2.0.0",
+  "description": "The Microsoft Graph Outlook API enables access to Microsoft Outlook data including emails, folders, contacts, and mail settings. This integration allows reading and managing Outlook content on behalf of the user.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.copy_mail_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "copy_mail_folder",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Copy a mail folder and its contents to another mail folder. You can specify a destination folder ID or use well-known folder names like 'inbox', 'drafts', 'sentitems', 'deleteditems'. The entire folder structure and contents will be duplicated.",
+        "requiredInput": [
+          "body",
+          "destinationid",
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}/copy"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.copy_message",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "copy_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Copy a message to a folder within the user's mailbox. You can specify a destination folder ID or use well-known folder names like 'inbox', 'drafts', 'sentitems', 'deleteditems'.",
+        "requiredInput": [
+          "body",
+          "destinationid",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/copy"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_child_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_child_folder",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new child mail folder under a specific parent folder. You can set the folder name and whether it should be hidden. Hidden folders cannot be unhidden later. This is useful for organizing emails in a hierarchical structure.",
+        "requiredInput": [
+          "body",
+          "displayname",
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}/childFolders"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_draft_message",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_draft_message",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a draft of a new message in JSON format. By default, this operation saves the draft in the Drafts folder. You can update the draft later to add content or change properties, or send it in a subsequent operation.",
+        "requiredInput": [
+          "body"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_forward",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_forward",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a draft to forward an existing message. You can optionally add a comment and specify recipients. The draft can be updated later or sent in a subsequent operation.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/createForward"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_mail_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_mail_folder",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new mail folder in the root folder of the user's mailbox. You can set the folder name and whether it should be hidden. Hidden folders cannot be unhidden later.",
+        "requiredInput": [
+          "body",
+          "displayname"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_message_in_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_message_in_folder",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new message directly in a specific mail folder. This creates an actual message in the folder, not a draft. The message will appear in the specified folder immediately.",
+        "requiredInput": [
+          "body",
+          "folder_id",
+          "path",
+          "subject"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_reply",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_reply",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a draft reply to an existing message. The reply will automatically include the original sender as the recipient and reference the original message.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/createReply"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.create_reply_all",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "create_reply_all",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a draft to reply to the sender and all recipients of a message. The reply will automatically include all original recipients (To, CC) and follow proper reply-to logic.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/createReplyAll"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.delete_mail_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "delete_mail_folder",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a mail folder by its ID. The folder can be a mailSearchFolder. You can specify a mail folder by its folder ID, or by its well-known folder name. Note: You may not be able to delete items in the recoverable items deletions folder.",
+        "requiredInput": [
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.delete_message",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "delete_message",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a specific email message by its ID. This operation moves the message to the Deleted Items folder.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.delta_mail_folders",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "delta_mail_folders",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Get incremental changes (added, deleted, or updated) in mail folders since the last delta query. This allows efficient synchronization by tracking only changes rather than fetching all folders every time. Use deltatoken for completed rounds and skiptoken for pagination."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/delta"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.forward",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "forward",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Forward a message immediately (not as draft). The message will be sent right away and saved in the Sent Items folder. You can add a comment and specify recipients.",
+        "requiredInput": [
+          "body",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/forward"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.get_mail_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "get_mail_folder",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve the properties and relationships of a specific mail folder object by its ID. Returns detailed folder information including permissions and relationships.",
+        "requiredInput": [
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.get_message",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "get_message",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Get a specific email message by its ID with detailed information including sender, recipients, subject, body, and attachments.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.list_child_folders",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "list_child_folders",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the collection of child folders under a specified mail folder. By default, hidden folders are excluded unless explicitly requested. Supports OData query parameters for filtering and customization.",
+        "requiredInput": [
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}/childFolders"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.list_mail_folders",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "list_mail_folders",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the mail folder collection directly under the root folder of the signed-in user. Includes mail search folders and can optionally include hidden folders."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.list_messages",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "list_messages",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List email messages from the user's inbox."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.list_messages_in_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "list_messages_in_folder",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all messages in a specified mail folder. Supports filtering, pagination, and sorting using OData query parameters. This allows you to retrieve messages from any specific folder in the mailbox.",
+        "requiredInput": [
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}/messages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.permanent_delete",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "permanent_delete",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Permanently delete a message and place it in the purges folder in the dumpster. Unlike regular delete, this cannot be recovered by email clients and items are permanently deleted after a set period.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/permanentDelete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.reply",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "reply",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Reply to the sender of a message immediately (not as draft). The reply will be sent right away and saved in the Sent Items folder. You can add a comment or custom body.",
+        "requiredInput": [
+          "body",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/reply"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.reply_all",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "reply_all",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Reply to all recipients of a message immediately (not as draft). The reply will be sent right away to all original recipients and saved in the Sent Items folder. You can add a comment or custom body.",
+        "requiredInput": [
+          "body",
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/replyAll"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.send",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "send",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Send an existing draft message. The draft can be a new message draft, reply draft, reply-all draft, or forward draft. This saves the message in the Sent Items folder.",
+        "requiredInput": [
+          "message_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/messages/{message_id}/send"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_outlook.update_mail_folder",
+        "domain": "email",
+        "provider": "microsoft_outlook",
+        "verb": "update_mail_folder",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update the properties of a mail folder object. Currently supports updating the display name of the folder. This allows you to rename folders for better organization.",
+        "requiredInput": [
+          "body",
+          "displayname",
+          "folder_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/mailFolders/{folder_id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

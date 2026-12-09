@@ -1,0 +1,1568 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "sendgrid",
+  "displayName": "SendGrid",
+  "version": "3.0.0",
+  "description": "SendGrid is a cloud-based email service that delivers transactional and marketing emails. It provides a robust API for sending emails, managing email templates, and tracking email delivery status.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.sendgrid.create_domain_authentication",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "create_domain_authentication",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new authenticated domain",
+        "requiredInput": [
+          "body",
+          "domain",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.create_verified_sender",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "create_verified_sender",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a new verified sender identity for your SendGrid account.",
+        "requiredInput": [
+          "address",
+          "body",
+          "city",
+          "country",
+          "from_email",
+          "from_name",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/verified_senders"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.delete_branded_link",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "delete_branded_link",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a branded link.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.delete_domain_authentication",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "delete_domain_authentication",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete an authenticated domain",
+        "requiredInput": [
+          "domain_id",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains/{domain_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.delete_parse_webhook",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "delete_parse_webhook",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a specific parse webhook setting",
+        "requiredInput": [
+          "header",
+          "hostname",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/settings/{hostname}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.delete_verified_sender",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "delete_verified_sender",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a verified sender identity.",
+        "requiredInput": [
+          "header",
+          "path",
+          "sender_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/verified_senders/{sender_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.edit_verified_sender",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "edit_verified_sender",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Update the details of a verified sender.",
+        "requiredInput": [
+          "address",
+          "city",
+          "country",
+          "from_name",
+          "header",
+          "path",
+          "sender_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/verified_senders/{sender_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_all_verified_senders",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_all_verified_senders",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve all verified senders for your account.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/verified_senders"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_branded_link",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_branded_link",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific branded link by ID.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_click_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_click_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve click tracking settings for your SendGrid account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/click"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_completed_steps",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_completed_steps",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Get the completed verification steps for a sender identity.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/verified_senders/steps_completed"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_default_branded_link",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_default_branded_link",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve the default branded link. Returns the default branded link if one exists.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links/default"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_default_domain_authentication",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_default_domain_authentication",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve the default authentication for a domain. Returns default domain and its details if a default is set. If no default domain is set, returns general information about domain authentication status.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains/default"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_domain_authentication_by_id",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_domain_authentication_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific domain authentication by ID. Returns detailed information about the authenticated domain including DNS records and validation status.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_domain_warn_list",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_domain_warn_list",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a list of domains known to implement DMARC.",
+        "requiredInput": [
+          "domain",
+          "header",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/verified_senders/domains"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_google_analytics_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_google_analytics_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve Google Analytics settings for your SendGrid account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/google_analytics"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_open_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_open_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve open tracking settings for your SendGrid account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/open"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_parse_webhook",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_parse_webhook",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific parse webhook setting by hostname",
+        "requiredInput": [
+          "header",
+          "hostname",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/settings/{hostname}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_parse_webhook_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_parse_webhook_settings",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve Parse Webhook settings",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/settings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_parse_webhook_stats",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_parse_webhook_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve Inbound Parse Webhook statistics",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_subscription_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_subscription_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve subscription tracking settings for your SendGrid account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/subscription"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.get_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "get_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve all tracking settings for your SendGrid account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.list_authenticated_domains",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "list_authenticated_domains",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all authenticated domains",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.list_branded_links",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "list_branded_links",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve all branded links.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.list_parse_webhooks",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "list_parse_webhooks",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve all parse webhook settings",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/settings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_branded_link",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_branded_link",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a branded link.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_click_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_click_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Update click tracking settings for your SendGrid account",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/click"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_domain_authentication",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_domain_authentication",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update the settings for an authenticated domain",
+        "requiredInput": [
+          "domain_id",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains/{domain_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_google_analytics_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_google_analytics_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Update Google Analytics settings for your SendGrid account",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/google_analytics"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_open_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_open_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Update open tracking settings for your SendGrid account",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/open"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_parse_webhook",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_parse_webhook",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a specific parse webhook setting",
+        "requiredInput": [
+          "body",
+          "header",
+          "hostname",
+          "path",
+          "url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/settings/{hostname}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.update_subscription_tracking_settings",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "update_subscription_tracking_settings",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Update subscription tracking settings for your SendGrid account",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/tracking_settings/subscription"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.validate_branded_link",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "validate_branded_link",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Validate a branded link. Returns validation results for the DNS records.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links/{id}/validate"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.sendgrid.validate_domain_authentication",
+        "domain": "api",
+        "provider": "sendgrid",
+        "verb": "validate_domain_authentication",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Validate a domain authentication",
+        "requiredInput": [
+          "domain_id",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains/{domain_id}/validate"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.create_event_webhook",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "create_event_webhook",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a new event webhook to receive real-time event notifications from SendGrid",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header",
+          "url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.delete_event_webhook",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "delete_event_webhook",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete the event webhook",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.get_all_event_webhooks",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "get_all_event_webhooks",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve all event webhooks configured for your account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.get_event_webhook_settings",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "get_event_webhook_settings",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve current event webhook settings",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.get_signed_webhook_public_key",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "get_signed_webhook_public_key",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve the public key for signed event webhook verification",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings/signed/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.test_event_webhook",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "test_event_webhook",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Test event notification settings by sending a test event to your webhook URL",
+        "requiredInput": [
+          "body",
+          "header",
+          "url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/test"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.toggle_signature_verification",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "toggle_signature_verification",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Toggle signature verification for event webhook",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings/signed/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.sendgrid.update_event_webhook_settings",
+        "domain": "calendar",
+        "provider": "sendgrid",
+        "verb": "update_event_webhook_settings",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update event webhook settings",
+        "requiredInput": [
+          "body",
+          "enabled",
+          "header",
+          "id",
+          "path",
+          "url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/event/settings/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.associate_domain_with_subuser",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "associate_domain_with_subuser",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Associate a specific authenticated domain with a subuser. This allows subusers to send mail using their parent's authenticated domain.",
+        "requiredInput": [
+          "body",
+          "domain_id",
+          "header",
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/domains/{domain_id}/subuser"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.create_branded_link",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "create_branded_link",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a new branded link for your SendGrid account. Link branding allows all click-tracked links and images in your emails to be served from your domain rather than sendgrid.net.",
+        "requiredInput": [
+          "body",
+          "domain",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/links"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.create_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "create_design",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a new design in the SendGrid Design Library",
+        "requiredInput": [
+          "body",
+          "header",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.create_parse_webhook",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "create_parse_webhook",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new parse webhook setting for inbound email parsing",
+        "requiredInput": [
+          "body",
+          "header",
+          "hostname",
+          "url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/user/webhooks/parse/settings"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.delete_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "delete_design",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a design from the SendGrid Design Library",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.duplicate_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "duplicate_design",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Duplicate an existing design in the SendGrid Design Library",
+        "requiredInput": [
+          "header",
+          "id",
+          "name",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/duplicate/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.duplicate_prebuilt_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "duplicate_prebuilt_design",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Duplicate a SendGrid pre-built design template",
+        "requiredInput": [
+          "header",
+          "id",
+          "name",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/pre-builts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.email_dns_records",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "email_dns_records",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Share DNS records with a colleague to help them enter it into your DNS provider to validate your domain and link branding. The email includes a direct link to the DNS records which expires after some time.",
+        "requiredInput": [
+          "body",
+          "email",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/whitelabel/dns/email"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_browser_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_browser_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve email statistics by browser. Returns statistics about email activity broken down by browser (Chrome, Firefox, etc.).",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/browsers/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_client_type_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_client_type_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve email statistics by specific client type (e.g., phone). Returns statistics about email activity broken down by client type.",
+        "requiredInput": [
+          "client_type",
+          "header",
+          "path",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/clients/{client_type}/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_clients_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_clients_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve email statistics by all client types. Returns statistics about email activity broken down by all client types.",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/clients/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_design",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve a specific design from the SendGrid Design Library",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_devices_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_devices_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve email statistics by device type. Returns statistics about email activity broken down by device type (desktop, mobile, etc.).",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/devices/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_engagement_quality_scores",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_engagement_quality_scores",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve SendGrid Engagement Quality (SEQ) scores for a specified date range. SEQ scores indicate the quality of your email program based on factors like engagement recency, open rates, bounce rates, and spam rates. Scores range from 1 to 5, with higher numbers representing better engagement quality. To receive scores, you must have open tracking enabled and send at least 1,000 messages during the previous 30 days.",
+        "requiredInput": [
+          "from",
+          "header",
+          "query",
+          "to"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/engagementquality/scores"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_geo_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_geo_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve email statistics by geographical location (country and state/province). Returns statistics about email activity broken down by geographic location.",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/geo/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_global_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_global_stats",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve global email statistics for your SendGrid account. Returns statistics about your email activity including requests, deliveries, opens, clicks, bounces, spam reports, and more.",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_mailbox_providers_stats",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_mailbox_providers_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve email statistics by mailbox provider. Returns statistics about email activity broken down by recipient's mailbox provider (Gmail, Yahoo, etc.).",
+        "requiredInput": [
+          "header",
+          "query",
+          "start_date"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/mailbox_providers/stats"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_prebuilt_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_prebuilt_design",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve a SendGrid pre-built design template",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/pre-builts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.get_subusers_engagement_quality_scores",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "get_subusers_engagement_quality_scores",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieve SendGrid Engagement Quality (SEQ) scores for your Subusers or customer accounts for a specific date. SEQ scores indicate the quality of your email program based on factors like engagement recency, open rates, bounce rates, and spam rates. Scores range from 1 to 5, with higher numbers representing better engagement quality.",
+        "requiredInput": [
+          "date",
+          "header",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/engagementquality/subusers/scores"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.list_designs",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "list_designs",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "List all designs in the SendGrid Design Library",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.list_prebuilt_designs",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "list_prebuilt_designs",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "List all SendGrid pre-built design templates",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/pre-builts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.send_email",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "send_email",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Send email over SendGrid's v3 Web API",
+        "requiredInput": [
+          "body",
+          "content",
+          "from",
+          "header",
+          "personalizations",
+          "subject"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/mail/send"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.sendgrid.update_design",
+        "domain": "email",
+        "provider": "sendgrid",
+        "verb": "update_design",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Update an existing design in the SendGrid Design Library",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.sendgrid.com/v3",
+        "path": "/designs/{id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

@@ -1,0 +1,1220 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "github",
+  "displayName": "GitHub",
+  "version": "2022-11-28",
+  "description": "The GitHub API allows you to interact with GitHub programmatically, including repository management, pull requests, issues, commits, and more.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.github.get_organization",
+        "domain": "api",
+        "provider": "github",
+        "verb": "get_organization",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about an organization",
+        "requiredInput": [
+          "header",
+          "org",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/orgs/{org}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.github.get_user",
+        "domain": "api",
+        "provider": "github",
+        "verb": "get_user",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Provides publicly available information about someone with a GitHub account",
+        "requiredInput": [
+          "header",
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/users/{username}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.github.get_user_social_accounts",
+        "domain": "api",
+        "provider": "github",
+        "verb": "get_user_social_accounts",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists social media accounts for a user",
+        "requiredInput": [
+          "header",
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/users/{username}/social_accounts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.github.list_user_organizations",
+        "domain": "api",
+        "provider": "github",
+        "verb": "list_user_organizations",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists the organizations a user is a member of",
+        "requiredInput": [
+          "header",
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/users/{username}/orgs"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.github.search_users",
+        "domain": "api",
+        "provider": "github",
+        "verb": "search_users",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Searches for users on GitHub",
+        "requiredInput": [
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/search/users"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.add_collaborator",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "add_collaborator",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Adds a collaborator to a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/collaborators/{username}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.compare_commits",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "compare_commits",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Compares two commits and shows the differences between them",
+        "requiredInput": [
+          "basehead",
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/compare/{basehead}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.create_branch",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "create_branch",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new branch in a GitHub repository",
+        "requiredInput": [
+          "body",
+          "header",
+          "owner",
+          "path",
+          "ref",
+          "repo",
+          "sha"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/git/refs"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.create_commit_status",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "create_commit_status",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a status for a specific commit",
+        "requiredInput": [
+          "body",
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "sha",
+          "state"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/statuses/{sha}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.create_deploy_key",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "create_deploy_key",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a deploy key to a repository. Deploy keys are SSH keys that grant access to a single repository.",
+        "requiredInput": [
+          "body",
+          "header",
+          "key",
+          "owner",
+          "path",
+          "repo",
+          "title"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.create_or_update_file",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "create_or_update_file",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new file or updates an existing file in a repository",
+        "requiredInput": [
+          "body",
+          "content",
+          "header",
+          "message",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/contents/{path}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.create_pull_request",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "create_pull_request",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new pull request in a GitHub repository",
+        "requiredInput": [
+          "base",
+          "body",
+          "head",
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "title"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.create_repository",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "create_repository",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new repository for the authenticated user",
+        "requiredInput": [
+          "body",
+          "header",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/user/repos"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.delete_file",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "delete_file",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a file from a repository",
+        "requiredInput": [
+          "body",
+          "header",
+          "message",
+          "owner",
+          "path",
+          "repo",
+          "sha"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/contents/{path}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.delete_repository",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "delete_repository",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a repository. Deleting a repository requires admin access and cannot be undone",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.fork_repository",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "fork_repository",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Forks a repository to the authenticated user's account",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/forks"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_branch",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_branch",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets a specific branch of a repository",
+        "requiredInput": [
+          "branch",
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/branches/{branch}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_collaborator_permission",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_collaborator_permission",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets the permission level of a specific collaborator for a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/collaborators/{username}/permission"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_commit",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_commit",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets a specific commit from a repository",
+        "requiredInput": [
+          "commit_sha",
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/commits/{commit_sha}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_commit_status",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_commit_status",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets the combined status for a specific commit",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "ref",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/commits/{ref}/status"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_file_content",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_file_content",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets the content of a file from a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/contents/{path}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_pull_request",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_pull_request",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets a specific pull request from a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "pull_number",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls/{pull_number}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_repository",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_repository",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_repository_languages",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_repository_languages",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets the languages used in a repository with their percentage breakdown",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/languages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.get_repository_stats",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "get_repository_stats",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets repository statistics including code frequency and participation data",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "stat_type"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/stats/{stat_type}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_branches",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_branches",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists all branches for a repository. Use this before deployment to verify the correct branch name (main vs master) and avoid 'branch not found' deployment errors in Netlify.",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/branches"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_collaborators",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_collaborators",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists the collaborators for a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/collaborators"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_commits",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_commits",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists commits for a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/commits"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_contributors",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_contributors",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists repository contributors sorted by the number of commits",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/contributors"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_deploy_keys",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_deploy_keys",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List deploy keys for a repository.",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_pull_request_commits",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_pull_request_commits",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists commits in a pull request",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "pull_number",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls/{pull_number}/commits"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_pull_requests",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_pull_requests",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists pull requests in a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_repositories",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_repositories",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists public repositories for the specified user",
+        "requiredInput": [
+          "header",
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/users/{username}/repos"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.list_stargazers",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "list_stargazers",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists the users who have starred a specified repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/stargazers"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.merge_pull_request",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "merge_pull_request",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Merges a pull request",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "pull_number",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls/{pull_number}/merge"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.remove_collaborator",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "remove_collaborator",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Removes a collaborator from a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/collaborators/{username}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.search_code",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "search_code",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Searches for code in repositories on GitHub",
+        "requiredInput": [
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/search/code"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.search_repositories",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "search_repositories",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Searches for repositories on GitHub",
+        "requiredInput": [
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/search/repositories"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.star_repository",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "star_repository",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Stars a repository on behalf of the authenticated user",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.github.com",
+        "path": "/user/starred/{owner}/{repo}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.update_pull_request",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "update_pull_request",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Updates an existing pull request",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "pull_number",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls/{pull_number}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.update_pull_request_branch",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "update_pull_request_branch",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Updates the branch of a pull request",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "pull_number",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/pulls/{pull_number}/update-branch"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.github.update_repository",
+        "domain": "repo",
+        "provider": "github",
+        "verb": "update_repository",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Updates a repository's settings including name, description, visibility, archived status, and other properties",
+        "requiredInput": [
+          "body",
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.github.add_issue_labels",
+        "domain": "ticket",
+        "provider": "github",
+        "verb": "add_issue_labels",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Adds labels to an issue",
+        "requiredInput": [
+          "body",
+          "header",
+          "issue_number",
+          "labels",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/issues/{issue_number}/labels"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.github.create_issue",
+        "domain": "ticket",
+        "provider": "github",
+        "verb": "create_issue",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new issue in a repository",
+        "requiredInput": [
+          "body",
+          "header",
+          "owner",
+          "path",
+          "repo",
+          "title"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/issues"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.github.create_issue_comment",
+        "domain": "ticket",
+        "provider": "github",
+        "verb": "create_issue_comment",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Creates a comment on an issue",
+        "requiredInput": [
+          "body",
+          "header",
+          "issue_number",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/issues/{issue_number}/comments"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.github.get_issue",
+        "domain": "ticket",
+        "provider": "github",
+        "verb": "get_issue",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets a specific issue from a repository",
+        "requiredInput": [
+          "header",
+          "issue_number",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/issues/{issue_number}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.github.list_issues",
+        "domain": "ticket",
+        "provider": "github",
+        "verb": "list_issues",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists issues in a repository",
+        "requiredInput": [
+          "header",
+          "owner",
+          "path",
+          "repo"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.github.com",
+        "path": "/repos/{owner}/{repo}/issues"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

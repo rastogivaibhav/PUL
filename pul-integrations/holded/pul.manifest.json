@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "holded",
+  "displayName": "Holded",
+  "version": "1.0.0",
+  "description": "Holded API for managing team, employees, payroll, treasury, invoicing and other business operations.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.holded.create_employee",
+        "domain": "api",
+        "provider": "holded",
+        "verb": "create_employee",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new employee",
+        "requiredInput": [
+          "body",
+          "email",
+          "header",
+          "lastname",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.holded.com/api/team/v1",
+        "path": "/employees"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.holded.delete_employee",
+        "domain": "api",
+        "provider": "holded",
+        "verb": "delete_employee",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete an employee",
+        "requiredInput": [
+          "employeeid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.holded.com/api/team/v1",
+        "path": "/employees/{employeeId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.holded.get_employee",
+        "domain": "api",
+        "provider": "holded",
+        "verb": "get_employee",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get details of a specific employee",
+        "requiredInput": [
+          "employeeid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.holded.com/api/team/v1",
+        "path": "/employees/{employeeId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.holded.list_employees",
+        "domain": "api",
+        "provider": "holded",
+        "verb": "list_employees",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all employees with pagination",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.holded.com/api/team/v1",
+        "path": "/employees"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.holded.update_employee",
+        "domain": "api",
+        "provider": "holded",
+        "verb": "update_employee",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update an existing employee's information",
+        "requiredInput": [
+          "body",
+          "employeeid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.holded.com/api/team/v1",
+        "path": "/employees/{employeeId}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

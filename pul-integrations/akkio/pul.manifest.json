@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "akkio",
+  "displayName": "Akkio",
+  "version": "1.0.0",
+  "description": "Akkio is a no-code AI platform that enables businesses to build, deploy, and maintain AI solutions for predictive analytics, forecasting, and classification without requiring data science expertise.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.akkio.add_rows_to_dataset",
+        "domain": "api",
+        "provider": "akkio",
+        "verb": "add_rows_to_dataset",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add rows to an existing dataset",
+        "requiredInput": [
+          "body",
+          "header",
+          "id",
+          "rows"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.akkio.com/v1",
+        "path": "/datasets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.akkio.create_dataset",
+        "domain": "api",
+        "provider": "akkio",
+        "verb": "create_dataset",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a dataset with a given name",
+        "requiredInput": [
+          "body",
+          "header",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.akkio.com/v1",
+        "path": "/datasets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.akkio.delete_dataset",
+        "domain": "api",
+        "provider": "akkio",
+        "verb": "delete_dataset",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a given dataset from a given ID",
+        "requiredInput": [
+          "body",
+          "header",
+          "id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.akkio.com/v1",
+        "path": "/datasets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.akkio.delete_model",
+        "domain": "api",
+        "provider": "akkio",
+        "verb": "delete_model",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a specific model by ID",
+        "requiredInput": [
+          "body",
+          "header",
+          "id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.akkio.com/v1",
+        "path": "/models"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.akkio.list_datasets",
+        "domain": "api",
+        "provider": "akkio",
+        "verb": "list_datasets",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all datasets in your organization, or optionally get a specific dataset"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.akkio.com/v1",
+        "path": "/datasets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.akkio.list_models",
+        "domain": "api",
+        "provider": "akkio",
+        "verb": "list_models",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all models in your organization"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.akkio.com/v1",
+        "path": "/models"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

@@ -1,0 +1,689 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "resend",
+  "displayName": "Resend",
+  "version": "1.0.0",
+  "description": "Resend is the email API for developers. It provides a modern API for sending transactional emails, managing email templates, and tracking email delivery status with comprehensive analytics.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.resend.create_api_key",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "create_api_key",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Add a new API key to authenticate communications with Resend.",
+        "requiredInput": [
+          "body",
+          "header",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/api-keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.create_audience",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "create_audience",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a list of contacts.",
+        "requiredInput": [
+          "body",
+          "header",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.create_broadcast",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "create_broadcast",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Create a new broadcast to send to your audience.",
+        "requiredInput": [
+          "audience_id",
+          "body",
+          "from",
+          "header",
+          "subject"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/broadcasts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.create_contact",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "create_contact",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a contact to an audience.",
+        "requiredInput": [
+          "audience_id",
+          "body",
+          "email",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{audience_id}/contacts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.create_domain",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "create_domain",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Add a domain to your Resend account.",
+        "requiredInput": [
+          "body",
+          "header",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/domains"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.delete_api_key",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "delete_api_key",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove an existing API key.",
+        "requiredInput": [
+          "api_key_id",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.resend.com",
+        "path": "/api-keys/{api_key_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.delete_audience",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "delete_audience",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove an existing audience.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.delete_broadcast",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "delete_broadcast",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a broadcast.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.resend.com",
+        "path": "/broadcasts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.delete_contact",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "delete_contact",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove an existing contact.",
+        "requiredInput": [
+          "audience_id",
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{audience_id}/contacts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.delete_domain",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "delete_domain",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a domain.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.resend.com",
+        "path": "/domains/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.list_api_keys",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "list_api_keys",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of API keys for the authenticated user.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/api-keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.list_audiences",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "list_audiences",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of audiences.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.list_broadcasts",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "list_broadcasts",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a list of your broadcasts.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/broadcasts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.list_contacts",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "list_contacts",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a list of contacts for an audience.",
+        "requiredInput": [
+          "audience_id",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{audience_id}/contacts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.list_domains",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "list_domains",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a list of your domains.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/domains"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.retrieve_audience",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "retrieve_audience",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a single audience.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.retrieve_broadcast",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "retrieve_broadcast",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a single broadcast.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/broadcasts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.retrieve_contact",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "retrieve_contact",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a single contact.",
+        "requiredInput": [
+          "audience_id",
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{audience_id}/contacts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.retrieve_domain",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "retrieve_domain",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a single domain.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/domains/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.send_broadcast",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "send_broadcast",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Start sending broadcasts to your audience through the Resend API.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/broadcasts/{id}/send"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.update_contact",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "update_contact",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a contact.",
+        "requiredInput": [
+          "audience_id",
+          "body",
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.resend.com",
+        "path": "/audiences/{audience_id}/contacts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.update_domain",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "update_domain",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a domain.",
+        "requiredInput": [
+          "body",
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.resend.com",
+        "path": "/domains/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.resend.verify_domain",
+        "domain": "api",
+        "provider": "resend",
+        "verb": "verify_domain",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Verify a domain.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/domains/{id}/verify"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.resend.cancel_email",
+        "domain": "email",
+        "provider": "resend",
+        "verb": "cancel_email",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Cancel a scheduled email.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/emails/{id}/cancel"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.resend.retrive_email",
+        "domain": "email",
+        "provider": "resend",
+        "verb": "retrive_email",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a single email.",
+        "requiredInput": [
+          "header",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.resend.com",
+        "path": "/emails/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.resend.send_batch_emails",
+        "domain": "email",
+        "provider": "resend",
+        "verb": "send_batch_emails",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Trigger up to 100 batch emails at once.",
+        "requiredInput": [
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/emails/batch"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.resend.send_email",
+        "domain": "email",
+        "provider": "resend",
+        "verb": "send_email",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Start sending emails through the Resend Email API.",
+        "requiredInput": [
+          "body",
+          "from",
+          "header",
+          "subject",
+          "to"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.resend.com",
+        "path": "/emails"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.resend.update_email",
+        "domain": "email",
+        "provider": "resend",
+        "verb": "update_email",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a scheduled email.",
+        "requiredInput": [
+          "body",
+          "header",
+          "id",
+          "path",
+          "scheduled_at"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.resend.com",
+        "path": "/emails/{id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/model"
+	"github.com/vaibhav/pul/internal/secret"
+)
+
+type GitHub struct {
+	client     *http.Client
+	token      string
+	secrets    secret.Store
+	baseURL    string
+	maxRetries int
+}
+
+func New(secrets ...secret.Store) *GitHub {
+	var st secret.Store
+	if len(secrets) > 0 {
+		st = secrets[0]
+	}
+	return &GitHub{client: &http.Client{Timeout: 20 * time.Second}, secrets: st, baseURL: "https://api.github.com", maxRetries: 2}
+}
+func (g *GitHub) Provider() string { return "github" }
+func (g *GitHub) Operations() []model.Operation {
+	return []model.Operation{{Name: "repo.github.search_code", Domain: "repo", Provider: "github", Verb: "search_code", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Search GitHub code", RequiredInput: []string{"query"}}, {Name: "repo.github.create_issue", Domain: "repo", Provider: "github", Verb: "create_issue", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create GitHub issue", RequiredInput: []string{"owner", "repo", "title"}}, {Name: "repo.github.comment_issue", Domain: "repo", Provider: "github", Verb: "comment_issue", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Comment on GitHub issue", RequiredInput: []string{"owner", "repo", "issue_number", "body"}}}
+}
+func (g *GitHub) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+	if err := connector.MustMatch(req, "repo.github."); err != nil {
+		return nil, err
+	}
+	if g.token == "" {
+		g.token = g.lookupToken()
+	}
+	if g.token == "" {
+		return map[string]any{"provider": "github", "operation": req.Operation, "mode": "dry_run", "message": "set connector/github/token secret or PUL_CONNECTOR_GITHUB_TOKEN for live GitHub calls"}, nil
+	}
+	switch req.Operation {
+	case "repo.github.search_code":
+		return g.search(ctx, req)
+	case "repo.github.create_issue":
+		return g.createIssue(ctx, req)
+	case "repo.github.comment_issue":
+		return g.commentIssue(ctx, req)
+	default:
+		return nil, fmt.Errorf("unsupported operation %s", req.Operation)
+	}
+}
+func (g *GitHub) lookupToken() string {
+	if g.secrets != nil {
+		if b, ok, err := g.secrets.Get("connector/github/token"); err == nil && ok {
+			return string(b)
+		}
+	}
+	env := secret.EnvStore{Prefix: "PUL_"}
+	if b, ok, _ := env.Get("connector/github/token"); ok {
+		return string(b)
+	}
+	return ""
+}
+func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map[string]any, error) {
+	var body io.Reader
+	if payload != nil {
+		b, _ := json.Marshal(payload)
+		body = bytes.NewReader(b)
+	}
+	r, err := http.NewRequestWithContext(ctx, method, g.baseURL+path, body)
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("authorization", "Bearer "+g.token)
+	r.Header.Set("accept", "application/vnd.github+json")
+	if payload != nil {
+		r.Header.Set("content-type", "application/json")
+	}
+	var lastErr error
+	for attempt := 0; attempt <= g.maxRetries; attempt++ {
+		resp, err := g.client.Do(r.Clone(ctx))
+		if err != nil {
+			lastErr = err
+			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
+			continue
+		}
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+		_ = resp.Body.Close()
+		var out map[string]any
+		_ = json.Unmarshal(b, &out)
+		if resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0" {
+			return nil, fmt.Errorf("github rate limit exceeded; reset=%s", resp.Header.Get("X-RateLimit-Reset"))
+		}
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			lastErr = fmt.Errorf("github transient status %d: %s", resp.StatusCode, string(b))
+			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
+			continue
+		}
+		if resp.StatusCode >= 300 {
+			return nil, fmt.Errorf("github status %d: %s", resp.StatusCode, string(b))
+		}
+		if out == nil {
+			out = map[string]any{}
+		}
+		out["statusCode"] = resp.StatusCode
+		return out, nil
+	}
+	return nil, lastErr
+}
+func (g *GitHub) search(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+	if err := connector.Require(req.Input, "query"); err != nil {
+		return nil, err
+	}
+	return g.api(ctx, "GET", "/search/code?q="+url.QueryEscape(connector.String(req.Input, "query")), nil)
+}
+func (g *GitHub) createIssue(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+	if err := connector.Require(req.Input, "owner", "repo", "title"); err != nil {
+		return nil, err
+	}
+	payload := map[string]any{"title": connector.String(req.Input, "title"), "body": connector.String(req.Input, "body")}
+	return g.api(ctx, "POST", fmt.Sprintf("/repos/%s/%s/issues", connector.String(req.Input, "owner"), connector.String(req.Input, "repo")), payload)
+}
+func (g *GitHub) commentIssue(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+	if err := connector.Require(req.Input, "owner", "repo", "issue_number", "body"); err != nil {
+		return nil, err
+	}
+	n := fmt.Sprintf("%v", req.Input["issue_number"])
+	payload := map[string]any{"body": connector.String(req.Input, "body")}
+	return g.api(ctx, "POST", fmt.Sprintf("/repos/%s/%s/issues/%s/comments", connector.String(req.Input, "owner"), connector.String(req.Input, "repo"), n), payload)
+}
+func (g *GitHub) Health(ctx context.Context) error { return nil }

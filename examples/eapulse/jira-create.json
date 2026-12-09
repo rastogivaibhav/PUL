@@ -1,0 +1,6 @@
+{
+  "project": "EAP",
+  "summary": "EAPulse sample issue routed through PUL",
+  "issueType": "Task",
+  "description": "Created through PUL to prove shared connector runtime."
+}

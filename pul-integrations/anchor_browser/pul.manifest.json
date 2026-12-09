@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "anchor_browser",
+  "displayName": "Anchor Browser",
+  "version": "1.0.0",
+  "description": "Anchor Browser is a powerful web browser application that provides secure browsing, tabbed navigation, and built-in privacy features. It enables users to browse websites, manage bookmarks, and synchronize browsing data across multiple devices while maintaining privacy and security.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.anchor_browser.start_session",
+        "domain": "api",
+        "provider": "anchor_browser",
+        "verb": "start_session",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Allocates a new browser session with configurations for ad-blocking, captcha solving, proxy usage, and idle timeout.",
+        "requiredInput": [
+          "body",
+          "browser",
+          "session"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.anchorbrowser.io",
+        "path": "/v1/sessions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.anchor_browser.take_screenshot",
+        "domain": "api",
+        "provider": "anchor_browser",
+        "verb": "take_screenshot",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Captures a screenshot of the current browser session and returns it as a PNG image.",
+        "requiredInput": [
+          "path",
+          "sessionid"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.anchorbrowser.io",
+        "path": "/v1/sessions/{sessionId}/screenshot"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.anchor_browser.type_text",
+        "domain": "api",
+        "provider": "anchor_browser",
+        "verb": "type_text",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Types the specified text with an optional delay between keystrokes in the specified browser session.",
+        "requiredInput": [
+          "body",
+          "path",
+          "sessionid",
+          "text"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.anchorbrowser.io",
+        "path": "/v1/sessions/{sessionId}/keyboard/type"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.anchor_browser.create_profile",
+        "domain": "doc",
+        "provider": "anchor_browser",
+        "verb": "create_profile",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new browser profile from an active session. A profile stores cookies, local storage, and cache. The profile will be saved once the browser session ends.",
+        "requiredInput": [
+          "body",
+          "name",
+          "session_id",
+          "source"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.anchorbrowser.io",
+        "path": "/v1/profiles"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.anchor_browser.get_webpage_content",
+        "domain": "doc",
+        "provider": "anchor_browser",
+        "verb": "get_webpage_content",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves the content of a webpage specified by its URL. The response contains details like the webpage’s metadata, title, and other HTML content that can be parsed.",
+        "requiredInput": [
+          "body"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.anchorbrowser.io",
+        "path": "/v1/tools/fetch-webpage"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

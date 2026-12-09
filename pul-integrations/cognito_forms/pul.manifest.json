@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "cognito_forms",
+  "displayName": "Cognito Forms",
+  "version": "1.0.0",
+  "description": "Cognito Forms is a powerful online form builder that allows users to create custom forms, collect data, and automatically process payments. The tool supports complex field types, conditional logic, calculated fields, file uploads, and multiple integration options.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.cognito_forms.delete_form_entry",
+        "domain": "api",
+        "provider": "cognito_forms",
+        "verb": "delete_form_entry",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a specific entry by its ID from the given form.",
+        "requiredInput": [
+          "entryid",
+          "formid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://www.cognitoforms.com/api",
+        "path": "/forms/{formId}/entries/{entryId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cognito_forms.get_form_entry",
+        "domain": "api",
+        "provider": "cognito_forms",
+        "verb": "get_form_entry",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a single entry by its ID for a given form.",
+        "requiredInput": [
+          "entryid",
+          "formid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://www.cognitoforms.com/api",
+        "path": "/forms/{formId}/entries/{entryId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cognito_forms.get_forms",
+        "domain": "api",
+        "provider": "cognito_forms",
+        "verb": "get_forms",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of all forms within the authenticated organization."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://www.cognitoforms.com/api",
+        "path": "/forms"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cognito_forms.patch_form_entry",
+        "domain": "api",
+        "provider": "cognito_forms",
+        "verb": "patch_form_entry",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Updates an existing entry by its ID for a given form. Only the specified fields in the request body will be updated.",
+        "requiredInput": [
+          "body",
+          "entryid",
+          "formid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://www.cognitoforms.com/api",
+        "path": "/forms/{formId}/entries/{entryId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cognito_forms.post_form_entries",
+        "domain": "api",
+        "provider": "cognito_forms",
+        "verb": "post_form_entries",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Creates a new entry for the specified form. The entry fields must match the form's expected structure.",
+        "requiredInput": [
+          "body",
+          "formid",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://www.cognitoforms.com/api",
+        "path": "/forms/{formId}/entries"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

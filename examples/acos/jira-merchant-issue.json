@@ -1,0 +1,6 @@
+{
+  "project": "ACOS",
+  "summary": "Merchant checkout failure detected by ACOS",
+  "issueType": "Task",
+  "description": "Created via PUL. ACOS should not call Jira directly."
+}

@@ -1,0 +1,721 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "scrapybara",
+  "displayName": "Scrapybara",
+  "version": "1.0.0",
+  "description": "Scrapybara is a web scraping API designed for developers. It provides a powerful, fast, and simple interface to scrape any webpage and extract structured content in real time.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_authenticate",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_authenticate",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Authenticate browser using a saved authentication state",
+        "requiredInput": [
+          "auth_state_id",
+          "instance_id",
+          "path",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/authenticate"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_get_cdp_url",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_get_cdp_url",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the Chrome DevTools Protocol URL for a browser on a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/cdp_url"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_get_current_url",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_get_current_url",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the current URL of the browser on a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/current_url"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_modify_auth",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_modify_auth",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Modify a browser authentication state on a Scrapybara instance",
+        "requiredInput": [
+          "auth_state_id",
+          "instance_id",
+          "path",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/modify_auth"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_save_auth",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_save_auth",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Save the browser authentication state from a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/save_auth"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_start",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_start",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Start a browser on a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/start"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.browser_stop",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "browser_stop",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Stop a browser on a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/browser/stop"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.env_delete",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "env_delete",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete environment variables from a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "instance_id",
+          "keys",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/env/delete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.env_get",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "env_get",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get environment variables from a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/env"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.env_set",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "env_set",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Set environment variables on a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "instance_id",
+          "path",
+          "variables"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/env"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.get_instance_by_id",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "get_instance_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get details of a Scrapybara instance by its ID",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.get_stream_url",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "get_stream_url",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the stream URL for a running Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/stream_url"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.list_all_browser_auth_states",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "list_all_browser_auth_states",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all browser authentication states"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/auth_states"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.list_all_instances",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "list_all_instances",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all Scrapybara instances"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instances"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.list_notebook_kernels",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "list_notebook_kernels",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List available notebook kernels on a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/notebook/kernels"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.notebook_add_cell",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "notebook_add_cell",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a cell to a notebook on a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "content",
+          "instance_id",
+          "notebook_id",
+          "path",
+          "type"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/notebook/{notebook_id}/cell"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.notebook_create",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "notebook_create",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new notebook on a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "instance_id",
+          "name",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/notebook/create"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.notebook_delete",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "notebook_delete",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a notebook from a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "notebook_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/notebook/{notebook_id}/delete"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.notebook_execute_cell",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "notebook_execute_cell",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Execute a cell in a notebook on a Scrapybara instance",
+        "requiredInput": [
+          "cell_id",
+          "instance_id",
+          "notebook_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/notebook/{notebook_id}/cell/{cell_id}/execute"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.notebook_get",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "notebook_get",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a notebook by ID from a Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "notebook_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/notebook/{notebook_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.pause_instance",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "pause_instance",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Pause a running Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/pause"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.resume_instance",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "resume_instance",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Resume a paused Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/resume"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.run_bash_actions",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "run_bash_actions",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Run bash commands on a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/bash"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.run_computer_actions",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "run_computer_actions",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Run computer actions on a Scrapybara instance",
+        "requiredInput": [
+          "action",
+          "body",
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/computer"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.start_instance",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "start_instance",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Start a new instance of Scrapybara for web scraping",
+        "requiredInput": [
+          "body"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/start"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.stop_instance",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "stop_instance",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Stop a running Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/stop"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.scrapybara.take_screenshot",
+        "domain": "api",
+        "provider": "scrapybara",
+        "verb": "take_screenshot",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Take a screenshot of a running Scrapybara instance",
+        "requiredInput": [
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/screenshot"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.scrapybara.run_edit_actions",
+        "domain": "doc",
+        "provider": "scrapybara",
+        "verb": "run_edit_actions",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Run file editing actions on a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "command",
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/edit"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.scrapybara.run_file_actions",
+        "domain": "doc",
+        "provider": "scrapybara",
+        "verb": "run_file_actions",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Run file operations on a Scrapybara instance",
+        "requiredInput": [
+          "body",
+          "command",
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/file"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.scrapybara.code_execute",
+        "domain": "repo",
+        "provider": "scrapybara",
+        "verb": "code_execute",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Execute code on a Scrapybara instance without using a notebook",
+        "requiredInput": [
+          "body",
+          "code",
+          "instance_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.scrapybara.com/v1",
+        "path": "/instance/{instance_id}/code/execute"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

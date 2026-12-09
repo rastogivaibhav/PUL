@@ -1,0 +1,232 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "neon",
+  "displayName": "Neon",
+  "version": "PUL_0.0.1",
+  "description": "Neon is a serverless Postgres database service with a generous free tier, providing instant autoscaling and automated storage optimization.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.neon.create_api_key",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "create_api_key",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new API key for the authenticated user.",
+        "requiredInput": [
+          "body",
+          "key_name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/api_keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.create_project",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "create_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a Neon project. A project is the top-level object in the Neon object hierarchy. Plan limits define how many projects you can create.",
+        "requiredInput": [
+          "body",
+          "project"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.delete_project",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "delete_project",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes the specified project. You can obtain a project_id by listing the projects for your Neon account. Deleting a project is a permanent action. Deleting a project also deletes endpoints, branches, databases, and users that belong to the project.",
+        "requiredInput": [
+          "path",
+          "project_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects/{project_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.get_project",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "get_project",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves information about the specified project. A project is the top-level object in the Neon object hierarchy. You can obtain a project_id by listing the projects for your Neon account.",
+        "requiredInput": [
+          "path",
+          "project_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects/{project_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.list_api_keys",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "list_api_keys",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all API keys for the authenticated user."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/api_keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.list_operations",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "list_operations",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Retrieves a list of operations for the specified Neon project. Operations older than 6 months may be deleted.",
+        "requiredInput": [
+          "path",
+          "project_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects/{project_id}/operations"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.list_projects",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "list_projects",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of projects for the Neon account. A project is the top-level object in the Neon object hierarchy."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.list_shared_projects",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "list_shared_projects",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of shared projects for the Neon account. A project is the top-level object in the Neon object hierarchy."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects/shared"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.retrieve_operation_details",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "retrieve_operation_details",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves details for the specified operation. An operation is an action performed on a Neon project resource.",
+        "requiredInput": [
+          "operation_id",
+          "path",
+          "project_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/projects/{project_id}/operations/{operation_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.neon.revoke_api_key",
+        "domain": "api",
+        "provider": "neon",
+        "verb": "revoke_api_key",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Revokes the specified API key. This action cannot be reversed.",
+        "requiredInput": [
+          "key_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://console.neon.tech",
+        "path": "/api/v2/api_keys/{key_id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

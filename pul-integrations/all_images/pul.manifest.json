@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "all_images",
+  "displayName": "All-Images",
+  "version": "1.0",
+  "description": "All-Images.ai API integration for image search and AI image generation. Provides capabilities for searching stock images and generating custom images using AI.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.all_images.check_api_key",
+        "domain": "api",
+        "provider": "all_images",
+        "verb": "check_api_key",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Check if the API key is valid",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.all-images.ai",
+        "path": "/v1/api-keys/check"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.all_images.create_generation",
+        "domain": "api",
+        "provider": "all_images",
+        "verb": "create_generation",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create an AI image generation task",
+        "requiredInput": [
+          "body",
+          "header",
+          "mode",
+          "name",
+          "prompt"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.all-images.ai",
+        "path": "/v1/image-generations"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.all_images.download_image",
+        "domain": "api",
+        "provider": "all_images",
+        "verb": "download_image",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Download an image by its ID",
+        "requiredInput": [
+          "body",
+          "header",
+          "id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.all-images.ai",
+        "path": "/v1/images/download"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.all_images.get_generation",
+        "domain": "api",
+        "provider": "all_images",
+        "verb": "get_generation",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the status of an image generation task",
+        "requiredInput": [
+          "generation_id",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.all-images.ai",
+        "path": "/v1/image-generations/{generation_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.all_images.search_images",
+        "domain": "api",
+        "provider": "all_images",
+        "verb": "search_images",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for images using keywords and filters",
+        "requiredInput": [
+          "body",
+          "header",
+          "search"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.all-images.ai",
+        "path": "/v1/images/search"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

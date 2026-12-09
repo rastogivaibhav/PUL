@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "frontend_qa_agent",
+  "displayName": "Frontend QA Agent",
+  "version": "1.0.0",
+  "description": "The Frontend QA Agent helps you evaluate and debug your website.",
+  "authSchemes": [
+    "no_auth"
+  ],
+  "maturity": "L0_catalog_imported",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.frontend_qa_agent.get_website_evaluation_result",
+        "domain": "api",
+        "provider": "frontend_qa_agent",
+        "verb": "get_website_evaluation_result",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves website evaluation results. If evaluation is in progress, wait using exponential backoff (15s, 30s, 60s, 120s, 240s) up to 5 retries. If evaluation failed, use FRONTEND_QA_AGENT__EVALUATE_WEBSITE to start a new evaluation (respecting the 5-minute rate limit).",
+        "requiredInput": [
+          "url"
+        ]
+      },
+      "maturity": "L0_catalog_imported",
+      "protocol": "connector",
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.frontend_qa_agent.evaluate_website",
+        "domain": "ticket",
+        "provider": "frontend_qa_agent",
+        "verb": "evaluate_website",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Initiates an asynchronous website evaluation to identify UI/UX issues. Rate limited to one evaluation per URL per 5 minutes. Returns a confirmation message that evaluation has started - use FRONTEND_QA_AGENT__GET_WEBSITE_EVALUATION_RESULT to retrieve results.",
+        "requiredInput": [
+          "url"
+        ]
+      },
+      "maturity": "L0_catalog_imported",
+      "protocol": "connector",
+      "source": "external_catalog"
+    }
+  ]
+}

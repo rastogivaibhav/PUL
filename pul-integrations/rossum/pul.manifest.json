@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "rossum",
+  "displayName": "Rossum",
+  "version": "1.0.0",
+  "description": "Automate complex transactional workflows with Rossum's AI document processing solution. Reduce manual tasks, increase accuracy, drive efficiency.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.rossum.get_annotation",
+        "domain": "api",
+        "provider": "rossum",
+        "verb": "get_annotation",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific annotation from Rossum by ID",
+        "requiredInput": [
+          "annotation_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://{organizations}.rossum.app",
+        "path": "/api/v1/annotations/{annotation_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.rossum.get_queues",
+        "domain": "api",
+        "provider": "rossum",
+        "verb": "get_queues",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "get Rossum all queues",
+        "requiredInput": [
+          "organizations",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://{organizations}.rossum.app",
+        "path": "/api/v1/queues"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.rossum.login",
+        "domain": "api",
+        "provider": "rossum",
+        "verb": "login",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Authenticate with Rossum API using username and password credentials",
+        "requiredInput": [
+          "body",
+          "organizations",
+          "password",
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://{organizations}.rossum.app",
+        "path": "/api/v1/auth/login"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rossum.get_document",
+        "domain": "doc",
+        "provider": "rossum",
+        "verb": "get_document",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific document from Rossum by ID",
+        "requiredInput": [
+          "document_id",
+          "organizations",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://{organizations}.rossum.app",
+        "path": "/api/v1/documents/{document_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rossum.upload_to_queue",
+        "domain": "doc",
+        "provider": "rossum",
+        "verb": "upload_to_queue",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Upload a document to a specific queue in Rossum",
+        "requiredInput": [
+          "body",
+          "content",
+          "header",
+          "path",
+          "queue_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://{organizations}.rossum.app",
+        "path": "/api/v1/queues/{queue_id}/upload"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

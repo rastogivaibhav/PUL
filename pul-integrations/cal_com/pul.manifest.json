@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "cal_com",
+  "displayName": "Cal.com",
+  "version": "2.0.0",
+  "description": "Cal.com is a fully customizable scheduling platform that enables individuals and teams to automate meeting bookings, manage availability, and integrate with popular calendar and productivity tools. With Cal.com, users can streamline appointment scheduling, avoid double bookings, and enhance collaboration through flexible, privacy-focused solutions.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.cal_com.create_schedule",
+        "domain": "api",
+        "provider": "cal_com",
+        "verb": "create_schedule",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new schedule in Cal.com",
+        "requiredInput": [
+          "body",
+          "name",
+          "timezone"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.cal.com",
+        "path": "/v2/schedules"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cal_com.delete_schedule",
+        "domain": "api",
+        "provider": "cal_com",
+        "verb": "delete_schedule",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a specific schedule from Cal.com by ID",
+        "requiredInput": [
+          "path",
+          "schedule_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.cal.com",
+        "path": "/v2/schedules/{schedule_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cal_com.get_schedule",
+        "domain": "api",
+        "provider": "cal_com",
+        "verb": "get_schedule",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific schedule from Cal.com by ID",
+        "requiredInput": [
+          "path",
+          "schedule_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.cal.com",
+        "path": "/v2/schedules/{schedule_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cal_com.get_schedules",
+        "domain": "api",
+        "provider": "cal_com",
+        "verb": "get_schedules",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of schedules from the authenticated user in Cal.com"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.cal.com",
+        "path": "/v2/schedules"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cal_com.update_schedule",
+        "domain": "api",
+        "provider": "cal_com",
+        "verb": "update_schedule",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update an existing schedule in Cal.com",
+        "requiredInput": [
+          "body",
+          "path",
+          "schedule_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.cal.com",
+        "path": "/v2/schedules/{schedule_id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

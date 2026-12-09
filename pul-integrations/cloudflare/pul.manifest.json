@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "cloudflare",
+  "displayName": "Cloudflare",
+  "version": "1.0.0",
+  "description": "The Cloudflare API allows programmatic control over your Cloudflare account, including DNS, DDoS protection, and more.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.cloudflare.create_zone_dns_record",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "create_zone_dns_record",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new DNS record in a zone",
+        "requiredInput": [
+          "body",
+          "path",
+          "zone_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones/{zone_id}/dns_records"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cloudflare.delete_zone_dns_record",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "delete_zone_dns_record",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a DNS record in a zone by zone_id and dns_record_id.",
+        "requiredInput": [
+          "dns_record_id",
+          "path",
+          "zone_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones/{zone_id}/dns_records/{dns_record_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cloudflare.get_zone_details",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "get_zone_details",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get details about a zone",
+        "requiredInput": [
+          "path",
+          "zone_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones/{zone_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cloudflare.get_zone_dns_record_details",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "get_zone_dns_record_details",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get details of a DNS record in a zone by zone_id and dns_record_id.",
+        "requiredInput": [
+          "dns_record_id",
+          "path",
+          "zone_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones/{zone_id}/dns_records/{dns_record_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cloudflare.list_zone_dns_records",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "list_zone_dns_records",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List, search, sort, and filter a zones' DNS records.",
+        "requiredInput": [
+          "path",
+          "zone_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones/{zone_id}/dns_records"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cloudflare.list_zones",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "list_zones",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists, searches, sorts, and filters your zones. Listing zones across more than 500 accounts is currently not allowed."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.cloudflare.update_zone_dns_record",
+        "domain": "api",
+        "provider": "cloudflare",
+        "verb": "update_zone_dns_record",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update an existing DNS record in a zone by zone_id and dns_record_id.",
+        "requiredInput": [
+          "body",
+          "dns_record_id",
+          "path",
+          "zone_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.cloudflare.com/client/v4",
+        "path": "/zones/{zone_id}/dns_records/{dns_record_id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

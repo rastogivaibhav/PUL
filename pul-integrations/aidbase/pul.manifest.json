@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "aidbase",
+  "displayName": "AIDBASE",
+  "version": "PUL_0.0.1",
+  "description": "Integration with Aidbase API to manage resources and workflows.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "chat.aidbase.get_all_chatbots",
+        "domain": "chat",
+        "provider": "aidbase",
+        "verb": "get_all_chatbots",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all chatbots associated with the user."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.aidbase.ai",
+        "path": "/v1/chatbots"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.aidbase.get_chatbot_by_id",
+        "domain": "chat",
+        "provider": "aidbase",
+        "verb": "get_chatbot_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a specific chatbot by ID.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.aidbase.ai",
+        "path": "/v1/chatbot/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.aidbase.get_chatbot_knowledge",
+        "domain": "chat",
+        "provider": "aidbase",
+        "verb": "get_chatbot_knowledge",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all knowledge items associated with a chatbot.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.aidbase.ai",
+        "path": "/v1/chatbot/{id}/knowledge"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.aidbase.post_chatbot_reply",
+        "domain": "chat",
+        "provider": "aidbase",
+        "verb": "post_chatbot_reply",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Get an AI reply from a chatbot.",
+        "requiredInput": [
+          "body",
+          "id",
+          "message",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.aidbase.ai",
+        "path": "/v1/chatbot/{id}/reply"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.aidbase.put_chatbot_knowledge",
+        "domain": "chat",
+        "provider": "aidbase",
+        "verb": "put_chatbot_knowledge",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Add a new knowledge item to a chatbot.",
+        "requiredInput": [
+          "body",
+          "id",
+          "knowledge_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.aidbase.ai",
+        "path": "/v1/chatbot/{id}/knowledge"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.aidbase.remove_chatbot_knowledge",
+        "domain": "chat",
+        "provider": "aidbase",
+        "verb": "remove_chatbot_knowledge",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Remove a knowledge item from a chatbot.",
+        "requiredInput": [
+          "body",
+          "id",
+          "knowledge_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.aidbase.ai",
+        "path": "/v1/chatbot/{id}/knowledge"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

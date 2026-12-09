@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "baidu_map",
+  "displayName": "Baidu Map",
+  "version": "1.0.0",
+  "description": "Baidu Map API is a set of map-based application interfaces for developers, providing services such as location search, geocoding, route planning, and real-time traffic conditions.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.baidu_map.driving_directions",
+        "domain": "api",
+        "provider": "baidu_map",
+        "verb": "driving_directions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Driving route planning service",
+        "requiredInput": [
+          "destination",
+          "origin",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.map.baidu.com/direction/v2",
+        "path": "/driving"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.baidu_map.riding_directions",
+        "domain": "api",
+        "provider": "baidu_map",
+        "verb": "riding_directions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Cycling route planning service",
+        "requiredInput": [
+          "destination",
+          "origin",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.map.baidu.com/direction/v2",
+        "path": "/riding"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.baidu_map.route_matrix",
+        "domain": "api",
+        "provider": "baidu_map",
+        "verb": "route_matrix",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Route matrix service for calculating distance and duration between multiple origins and destinations",
+        "requiredInput": [
+          "destinations",
+          "origins",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.map.baidu.com/routematrix/v2",
+        "path": "/driving"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.baidu_map.transit_directions",
+        "domain": "api",
+        "provider": "baidu_map",
+        "verb": "transit_directions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Public transit route planning service",
+        "requiredInput": [
+          "destination",
+          "origin",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.map.baidu.com/direction/v2",
+        "path": "/transit"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.baidu_map.walking_directions",
+        "domain": "api",
+        "provider": "baidu_map",
+        "verb": "walking_directions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Walking route planning service",
+        "requiredInput": [
+          "destination",
+          "origin",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.map.baidu.com/direction/v2",
+        "path": "/walking"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

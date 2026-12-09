@@ -1,0 +1,208 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "notion",
+  "displayName": "Notion",
+  "version": "2022-06-28",
+  "description": "Notion API is a REST API to manage Notion workspaces which are collaborative environments where teams can organize work, manage projects, and store information in a highly customizable way.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.notion.get_me",
+        "domain": "api",
+        "provider": "notion",
+        "verb": "get_me",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves the bot User associated with the API token provided in the authorization header.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/users/me"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.notion.get_user",
+        "domain": "api",
+        "provider": "notion",
+        "verb": "get_user",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a User using the ID specified. Requires user information capabilities.",
+        "requiredInput": [
+          "header",
+          "path",
+          "user_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/users/{user_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.notion.list_users",
+        "domain": "api",
+        "provider": "notion",
+        "verb": "list_users",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a paginated list of Users for the workspace. Does not include guests. Requires user information capabilities.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/users"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.notion.create_page",
+        "domain": "doc",
+        "provider": "notion",
+        "verb": "create_page",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new page that is a child of an existing page or database. If the parent is a database, properties must match the parent database's schema.",
+        "requiredInput": [
+          "body",
+          "header",
+          "parent",
+          "properties"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/pages"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.notion.get_page",
+        "domain": "doc",
+        "provider": "notion",
+        "verb": "get_page",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a Page object using the ID specified. Returns page properties (limited to 25 references per property) but not page content. For page content, use the Retrieve block children endpoint. For properties with \u003e25 references, use the Retrieve a page property endpoint. If page's parent is a database, properties conform to database schema. If not, only title is available.",
+        "requiredInput": [
+          "header",
+          "page_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/pages/{page_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.notion.restore_page",
+        "domain": "doc",
+        "provider": "notion",
+        "verb": "restore_page",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Restores a page from trash.",
+        "requiredInput": [
+          "archived",
+          "body",
+          "header",
+          "page_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/pages/{page_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.notion.search_pages",
+        "domain": "doc",
+        "provider": "notion",
+        "verb": "search_pages",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Searches all pages that have been shared with an integration. Returns pages that have titles matching the query.",
+        "requiredInput": [
+          "body",
+          "filter",
+          "header",
+          "query",
+          "sort"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/search"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.notion.toggle_page_archive",
+        "domain": "doc",
+        "provider": "notion",
+        "verb": "toggle_page_archive",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Archives or restores a page. Note: Cannot archive workspace-level pages via API, and the API does not support permanently deleting pages.",
+        "requiredInput": [
+          "archived",
+          "body",
+          "header",
+          "page_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.notion.com/v1",
+        "path": "/pages/{page_id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "etherscan",
+  "displayName": "Etherscan",
+  "version": "1.0",
+  "description": "The Etherscan API provides access to Ethereum blockchain data, including account balances, transactions, smart contracts, and network statistics.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.etherscan.get_account_balance",
+        "domain": "api",
+        "provider": "etherscan",
+        "verb": "get_account_balance",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the Ether balance for a single address across multiple chains",
+        "requiredInput": [
+          "action",
+          "address",
+          "module",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.etherscan.io",
+        "path": "/v2/api"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.etherscan.get_gas_price",
+        "domain": "api",
+        "provider": "etherscan",
+        "verb": "get_gas_price",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the current gas prices across multiple chains",
+        "requiredInput": [
+          "action",
+          "module",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.etherscan.io",
+        "path": "/v2/api"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.etherscan.get_token_balance",
+        "domain": "api",
+        "provider": "etherscan",
+        "verb": "get_token_balance",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the token balance for a single address across multiple chains",
+        "requiredInput": [
+          "action",
+          "address",
+          "contractaddress",
+          "module",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.etherscan.io",
+        "path": "/v2/api"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.etherscan.get_transactions",
+        "domain": "api",
+        "provider": "etherscan",
+        "verb": "get_transactions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the list of transactions for a single address across multiple chains",
+        "requiredInput": [
+          "action",
+          "address",
+          "module",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.etherscan.io",
+        "path": "/v2/api"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.etherscan.get_contract_source",
+        "domain": "repo",
+        "provider": "etherscan",
+        "verb": "get_contract_source",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the source code of a verified contract across multiple chains",
+        "requiredInput": [
+          "action",
+          "address",
+          "module",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.etherscan.io",
+        "path": "/v2/api"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

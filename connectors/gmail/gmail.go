@@ -1,0 +1,137 @@
+package gmail
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/model"
+	"github.com/vaibhav/pul/internal/secret"
+)
+
+type Gmail struct {
+	client     *http.Client
+	token      string
+	secrets    secret.Store
+	baseURL    string
+	maxRetries int
+}
+
+func New(secrets ...secret.Store) *Gmail {
+	var st secret.Store
+	if len(secrets) > 0 {
+		st = secrets[0]
+	}
+	return &Gmail{client: &http.Client{Timeout: 25 * time.Second}, secrets: st, baseURL: "https://gmail.googleapis.com", maxRetries: 2}
+}
+func (g *Gmail) Provider() string { return "gmail" }
+func (g *Gmail) Operations() []model.Operation {
+	return []model.Operation{{Name: "email.gmail.search", Domain: "email", Provider: "gmail", Verb: "search", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Search Gmail", RequiredInput: []string{"query"}}, {Name: "email.gmail.read", Domain: "email", Provider: "gmail", Verb: "read", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Read Gmail message", RequiredInput: []string{"message_id"}}, {Name: "email.gmail.draft", Domain: "email", Provider: "gmail", Verb: "draft", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create Gmail draft", RequiredInput: []string{"to", "subject", "body"}}}
+}
+func (g *Gmail) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+	if err := connector.MustMatch(req, "email.gmail."); err != nil {
+		return nil, err
+	}
+	g.load()
+	if g.token == "" {
+		return map[string]any{"provider": "gmail", "operation": req.Operation, "mode": "dry_run", "message": "set connector/gmail/token encrypted secret or PUL_CONNECTOR_GMAIL_TOKEN for live Gmail calls; OAuth helper can store the access/refresh-token result into this binding"}, nil
+	}
+	switch req.Operation {
+	case "email.gmail.search":
+		if err := connector.Require(req.Input, "query"); err != nil {
+			return nil, err
+		}
+		return g.api(ctx, "GET", "/gmail/v1/users/me/messages?q="+url.QueryEscape(connector.String(req.Input, "query")), nil)
+	case "email.gmail.read":
+		if err := connector.Require(req.Input, "message_id"); err != nil {
+			return nil, err
+		}
+		return g.api(ctx, "GET", "/gmail/v1/users/me/messages/"+url.PathEscape(connector.String(req.Input, "message_id")), nil)
+	case "email.gmail.draft":
+		if err := connector.Require(req.Input, "to", "subject", "body"); err != nil {
+			return nil, err
+		}
+		raw := fmt.Sprintf("To: %s\r\nSubject: %s\r\n\r\n%s", connector.String(req.Input, "to"), connector.String(req.Input, "subject"), connector.String(req.Input, "body"))
+		payload := map[string]any{"message": map[string]any{"raw": base64.RawURLEncoding.EncodeToString([]byte(raw))}}
+		return g.api(ctx, "POST", "/gmail/v1/users/me/drafts", payload)
+	default:
+		return nil, fmt.Errorf("unsupported operation %s", req.Operation)
+	}
+}
+func (g *Gmail) load() {
+	if g.token == "" {
+		g.token = lookup(g.secrets, "gmail", "token")
+	}
+}
+func lookup(st secret.Store, provider, name string) string {
+	if st != nil {
+		if b, ok, err := st.Get("connector/" + provider + "/" + name); err == nil && ok {
+			return string(b)
+		}
+	}
+	env := secret.EnvStore{Prefix: "PUL_"}
+	if b, ok, _ := env.Get("connector/" + provider + "/" + name); ok {
+		return string(b)
+	}
+	return ""
+}
+func (g *Gmail) api(ctx context.Context, method, path string, payload any) (map[string]any, error) {
+	var body []byte
+	if payload != nil {
+		body, _ = json.Marshal(payload)
+	}
+	var lastErr error
+	for attempt := 0; attempt <= g.maxRetries; attempt++ {
+		var rdr io.Reader
+		if body != nil {
+			rdr = bytes.NewReader(body)
+		}
+		r, err := http.NewRequestWithContext(ctx, method, g.baseURL+path, rdr)
+		if err != nil {
+			return nil, err
+		}
+		r.Header.Set("authorization", "Bearer "+g.token)
+		r.Header.Set("accept", "application/json")
+		if payload != nil {
+			r.Header.Set("content-type", "application/json")
+		}
+		resp, err := g.client.Do(r)
+		if err != nil {
+			lastErr = err
+			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
+			continue
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+		_ = resp.Body.Close()
+		var out map[string]any
+		_ = json.Unmarshal(raw, &out)
+		if out == nil {
+			out = map[string]any{}
+		}
+		out["statusCode"] = resp.StatusCode
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			lastErr = fmt.Errorf("gmail transient status %d: %s", resp.StatusCode, string(raw))
+			time.Sleep(time.Duration(attempt+1) * 350 * time.Millisecond)
+			continue
+		}
+		if resp.StatusCode >= 300 {
+			return nil, fmt.Errorf("gmail status %d: %s", resp.StatusCode, string(raw))
+		}
+		return out, nil
+	}
+	return nil, lastErr
+}
+func (g *Gmail) Health(ctx context.Context) error {
+	g.load()
+	if g.token == "" {
+		return fmt.Errorf("gmail token not configured")
+	}
+	return nil
+}

@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "calendly",
+  "displayName": "Calendly",
+  "version": "1.0",
+  "description": "Calendly integration for scheduling and managing meetings. This app allows you to automate your scheduling process, embed Calendly on your website, and manage your availability.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "calendar.calendly.get_current_user",
+        "domain": "calendar",
+        "provider": "calendly",
+        "verb": "get_current_user",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get basic information about your user account",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.calendly.com",
+        "path": "/users/me"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.calendly.get_event_details",
+        "domain": "calendar",
+        "provider": "calendly",
+        "verb": "get_event_details",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get details of a specific Calendly event",
+        "requiredInput": [
+          "header",
+          "path",
+          "uuid"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.calendly.com",
+        "path": "/scheduled_events/{uuid}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.calendly.get_user_availability",
+        "domain": "calendar",
+        "provider": "calendly",
+        "verb": "get_user_availability",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get availability information for a specific user",
+        "requiredInput": [
+          "header",
+          "query",
+          "user"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.calendly.com",
+        "path": "/user_availability_schedules"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.calendly.list_event_types",
+        "domain": "calendar",
+        "provider": "calendly",
+        "verb": "list_event_types",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all event types from Calendly",
+        "requiredInput": [
+          "header",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.calendly.com",
+        "path": "/event_types"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.calendly.list_invitees",
+        "domain": "calendar",
+        "provider": "calendly",
+        "verb": "list_invitees",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all invitees for a specific event",
+        "requiredInput": [
+          "header",
+          "path",
+          "uuid"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.calendly.com",
+        "path": "/scheduled_events/{uuid}/invitees"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.calendly.list_scheduled_events",
+        "domain": "calendar",
+        "provider": "calendly",
+        "verb": "list_scheduled_events",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all scheduled events from Calendly",
+        "requiredInput": [
+          "header",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.calendly.com",
+        "path": "/scheduled_events"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

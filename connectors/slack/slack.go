@@ -1,0 +1,123 @@
+package slack
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+
+	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/model"
+	"github.com/vaibhav/pul/internal/secret"
+)
+
+type Slack struct {
+	client     *http.Client
+	token      string
+	secrets    secret.Store
+	baseURL    string
+	maxRetries int
+}
+
+func New(secrets ...secret.Store) *Slack {
+	var st secret.Store
+	if len(secrets) > 0 {
+		st = secrets[0]
+	}
+	return &Slack{client: &http.Client{Timeout: 20 * time.Second}, secrets: st, baseURL: "https://slack.com/api", maxRetries: 2}
+}
+func (s *Slack) Provider() string { return "slack" }
+func (s *Slack) Operations() []model.Operation {
+	return []model.Operation{
+		{Name: "chat.slack.post_message", Domain: "chat", Provider: "slack", Verb: "post_message", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Post Slack message", RequiredInput: []string{"channel", "text"}},
+		{Name: "chat.slack.create_channel", Domain: "chat", Provider: "slack", Verb: "create_channel", Risk: model.RiskAdmin, ApprovalDefault: model.ApprovalAlways, Description: "Create Slack channel", RequiredInput: []string{"name"}},
+	}
+}
+func (s *Slack) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+	if err := connector.MustMatch(req, "chat.slack."); err != nil {
+		return nil, err
+	}
+	if s.token == "" {
+		s.token = s.lookup("token")
+	}
+	if s.token == "" {
+		return map[string]any{"provider": "slack", "operation": req.Operation, "mode": "dry_run", "message": "set connector/slack/token secret or PUL_CONNECTOR_SLACK_TOKEN for live Slack calls"}, nil
+	}
+	switch req.Operation {
+	case "chat.slack.post_message":
+		if err := connector.Require(req.Input, "channel", "text"); err != nil {
+			return nil, err
+		}
+		return s.api(ctx, "chat.postMessage", map[string]any{"channel": connector.String(req.Input, "channel"), "text": connector.String(req.Input, "text")})
+	case "chat.slack.create_channel":
+		if err := connector.Require(req.Input, "name"); err != nil {
+			return nil, err
+		}
+		return s.api(ctx, "conversations.create", map[string]any{"name": connector.String(req.Input, "name")})
+	default:
+		return nil, fmt.Errorf("unsupported operation %s", req.Operation)
+	}
+}
+func (s *Slack) lookup(name string) string {
+	if s.secrets != nil {
+		if b, ok, err := s.secrets.Get("connector/slack/" + name); err == nil && ok {
+			return string(b)
+		}
+	}
+	env := secret.EnvStore{Prefix: "PUL_"}
+	if b, ok, _ := env.Get("connector/slack/" + name); ok {
+		return string(b)
+	}
+	return ""
+}
+func (s *Slack) api(ctx context.Context, method string, payload map[string]any) (map[string]any, error) {
+	b, _ := json.Marshal(payload)
+	var lastErr error
+	for attempt := 0; attempt <= s.maxRetries; attempt++ {
+		r, err := http.NewRequestWithContext(ctx, "POST", s.baseURL+"/"+method, bytes.NewReader(b))
+		if err != nil {
+			return nil, err
+		}
+		r.Header.Set("authorization", "Bearer "+s.token)
+		r.Header.Set("content-type", "application/json")
+		resp, err := s.client.Do(r)
+		if err != nil {
+			lastErr = err
+			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
+			continue
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+		_ = resp.Body.Close()
+		var out map[string]any
+		_ = json.Unmarshal(raw, &out)
+		if out == nil {
+			out = map[string]any{}
+		}
+		out["statusCode"] = resp.StatusCode
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			lastErr = fmt.Errorf("slack transient status %d: %s", resp.StatusCode, string(raw))
+			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
+			continue
+		}
+		if resp.StatusCode >= 300 {
+			return nil, fmt.Errorf("slack status %d: %s", resp.StatusCode, string(raw))
+		}
+		if ok, _ := out["ok"].(bool); !ok {
+			return nil, fmt.Errorf("slack api error: %v", out["error"])
+		}
+		return out, nil
+	}
+	return nil, lastErr
+}
+func (s *Slack) Health(ctx context.Context) error {
+	if s.token == "" {
+		s.token = s.lookup("token")
+	}
+	if s.token == "" {
+		return fmt.Errorf("slack token not configured")
+	}
+	return nil
+}

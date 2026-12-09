@@ -1,0 +1,7 @@
+{
+  "url": "https://governance.internal/events",
+  "body": {
+    "source": "govagn",
+    "event": "policy_exception_detected"
+  }
+}

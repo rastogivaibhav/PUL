@@ -1,0 +1,644 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "supabase_api",
+  "displayName": "Supabase API",
+  "version": "PUL_0.0.1",
+  "description": "Supabase is an open-source Firebase alternative providing real-time databases, authentication, and more.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.supabase_api.cancel_project_restoration",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "cancel_project_restoration",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Cancels the given project restoration",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/restore/cancel"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.create_edge_function",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "create_edge_function",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create an edge function (deprecated - use deploy endpoint)",
+        "requiredInput": [
+          "body",
+          "name",
+          "path",
+          "ref",
+          "slug"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/functions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.create_organization",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "create_organization",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create an organization",
+        "requiredInput": [
+          "body",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/organizations"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.create_project",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "create_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a project",
+        "requiredInput": [
+          "body",
+          "db_pass",
+          "name",
+          "organization_id",
+          "region"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.create_sso_provider",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "create_sso_provider",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new SSO provider.",
+        "requiredInput": [
+          "body",
+          "path",
+          "ref",
+          "type"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/config/auth/sso/providers"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.delete_edge_function",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "delete_edge_function",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete an edge function",
+        "requiredInput": [
+          "function_slug",
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/functions/{function_slug}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.delete_project",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "delete_project",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes the given project",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.disable_readonly_mode",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "disable_readonly_mode",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Disables project's readonly mode for the next 15 minutes.",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/readonly/temporary-disable"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.generate_typescript_types",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "generate_typescript_types",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Generates TypeScript types of your schema for use with supabase-js.",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/types/typescript"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_auth_config",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_auth_config",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets project's auth config.",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/config/auth"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_edge_function",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_edge_function",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get an edge function",
+        "requiredInput": [
+          "function_slug",
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/functions/{function_slug}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_edge_function_body",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_edge_function_body",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get an edge function body",
+        "requiredInput": [
+          "function_slug",
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/functions/{function_slug}/body"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_organization",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_organization",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about the organization",
+        "requiredInput": [
+          "path",
+          "slug"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/organizations/{slug}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_project",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_project",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a project",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_project_api_keys",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_project_api_keys",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get project api keys",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/api-keys"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_project_health_status",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_project_health_status",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets project's service health status",
+        "requiredInput": [
+          "path",
+          "query",
+          "ref",
+          "services"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/health"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.get_sso_provider",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "get_sso_provider",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets an SSO provider by its UUID.",
+        "requiredInput": [
+          "path",
+          "provider_id",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/config/auth/sso/providers/{provider_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.list_all_edge_functions",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "list_all_edge_functions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all edge functions",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/functions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.list_organization_members",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "list_organization_members",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List members of an organization",
+        "requiredInput": [
+          "path",
+          "slug"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/organizations/{slug}/members"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.list_organizations",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "list_organizations",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all organizations"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/organizations"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.list_projects",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "list_projects",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all projects"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.list_sso_providers",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "list_sso_providers",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists all SSO providers.",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/config/auth/sso/providers"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.pause_project",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "pause_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Pauses the given project",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/pause"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.remove_sso_provider",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "remove_sso_provider",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Removes an SSO provider by its UUID.",
+        "requiredInput": [
+          "path",
+          "provider_id",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/config/auth/sso/providers/{provider_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.restore_project",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "restore_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Restores the given project",
+        "requiredInput": [
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/restore"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.run_sql_query",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "run_sql_query",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "[Beta] Run sql query",
+        "requiredInput": [
+          "body",
+          "path",
+          "query",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/database/query"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.supabase_api.update_edge_function",
+        "domain": "api",
+        "provider": "supabase_api",
+        "verb": "update_edge_function",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update an edge function",
+        "requiredInput": [
+          "function_slug",
+          "path",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://api.supabase.com",
+        "path": "/v1/projects/{ref}/functions/{function_slug}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

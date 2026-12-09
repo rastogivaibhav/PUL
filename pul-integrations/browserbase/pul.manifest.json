@@ -1,0 +1,376 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "browserbase",
+  "displayName": "Browserbase",
+  "version": "1.0.0",
+  "description": "Browserbase is a platform for running headless browsers.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.browserbase.create_session",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "create_session",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new browser session with Browserbase cloud browser. Configure browser settings, fingerprinting, proxy, and more to simulate real user browsing behavior.",
+        "requiredInput": [
+          "body",
+          "projectid"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.delete_extension",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "delete_extension",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a specific browser extension by its ID.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/extensions/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.get_context",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "get_context",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get detailed information about a specific browser context by its ID. Returns context metadata including creation date and associated project.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/contexts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.get_extension",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "get_extension",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get detailed information about a specific browser extension by its ID.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/extensions/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.get_project",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "get_project",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get detailed information about a specific project by its ID.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/projects/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.get_project_usage",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "get_project_usage",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get resource usage statistics for a specific project.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/projects/{id}/usage"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.get_session",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "get_session",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get detailed information about a specific browser session by its ID. Returns complete session metadata including status, resource usage, and configuration.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.get_session_logs",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "get_session_logs",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the logs for a specific browser session.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions/{id}/logs"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.list_projects",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "list_projects",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all available projects associated with your Browserbase account."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.list_sessions",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "list_sessions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all browser sessions for a project. Returns session details including ID, status, resource usage, and metadata."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.update_context",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "update_context",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a specific browser context by its ID. Refreshes encryption keys and other security parameters.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/contexts/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.browserbase.update_session",
+        "domain": "api",
+        "provider": "browserbase",
+        "verb": "update_session",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a browser session's status, such as requesting release of a session to avoid additional charges before timeout.",
+        "requiredInput": [
+          "body",
+          "id",
+          "path",
+          "projectid",
+          "status"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.browserbase.get_session_recording",
+        "domain": "calendar",
+        "provider": "browserbase",
+        "verb": "get_session_recording",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the recording of a specific browser session. Returns a list of recorded events in the session with timestamps.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions/{id}/recording"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.browserbase.create_context",
+        "domain": "doc",
+        "provider": "browserbase",
+        "verb": "create_context",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new browser context. A browser context is a persistent browser profile that can be reused across multiple sessions.",
+        "requiredInput": [
+          "body",
+          "projectid"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/contexts"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.browserbase.get_session_debug",
+        "domain": "doc",
+        "provider": "browserbase",
+        "verb": "get_session_debug",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get debug URLs for a specific browser session, including debugger URLs and page information. Provides access to Chrome DevTools Protocol endpoints and page inspection interfaces.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions/{id}/debug"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.browserbase.get_session_downloads",
+        "domain": "doc",
+        "provider": "browserbase",
+        "verb": "get_session_downloads",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a list of files downloaded during a specific browser session. Allows access to files that were downloaded while the session was active.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.browserbase.com",
+        "path": "/v1/sessions/{id}/downloads"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

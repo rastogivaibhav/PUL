@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "arxiv",
+  "displayName": "arXiv",
+  "version": "1.0.0",
+  "description": "arXiv is an open-access repository of electronic preprints and postprints approved for posting after moderation, but not peer review. It consists of scientific papers in the fields of mathematics, physics, astronomy, electrical engineering, computer science, quantitative biology, statistics, mathematical finance and economics.",
+  "authSchemes": [
+    "no_auth"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.arxiv.download_paper",
+        "domain": "api",
+        "provider": "arxiv",
+        "verb": "download_paper",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Download a paper from arXiv in PDF format.",
+        "requiredInput": [
+          "paper_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://arxiv.org",
+        "path": "/pdf/{paper_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.arxiv.get_categories",
+        "domain": "api",
+        "provider": "arxiv",
+        "verb": "get_categories",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of all available categories on arXiv."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://arxiv.org",
+        "path": "/category_taxonomy"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.arxiv.get_daily_updates",
+        "domain": "api",
+        "provider": "arxiv",
+        "verb": "get_daily_updates",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Retrieve the latest papers from specific categories, published within the last day.",
+        "requiredInput": [
+          "query",
+          "search_query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://export.arxiv.org",
+        "path": "/api/query"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.arxiv.get_paper_metadata",
+        "domain": "api",
+        "provider": "arxiv",
+        "verb": "get_paper_metadata",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve detailed metadata for a specific paper on arXiv by its ID.",
+        "requiredInput": [
+          "id_list",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://export.arxiv.org",
+        "path": "/api/query/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.arxiv.search_papers",
+        "domain": "api",
+        "provider": "arxiv",
+        "verb": "search_papers",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for papers on arXiv by query, category, and other criteria. Returns results in Atom XML format that needs to be parsed into JSON.",
+        "requiredInput": [
+          "query",
+          "search_query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://export.arxiv.org",
+        "path": "/api/query"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

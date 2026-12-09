@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "youtube",
+  "displayName": "YouTube",
+  "version": "1.0.0",
+  "description": "YouTube API provides access to Google's streaming video repository, allowing you to search for videos, retrieve standard feeds, and manage YouTube subscriptions and playlists.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.youtube.get_video_categories",
+        "domain": "api",
+        "provider": "youtube",
+        "verb": "get_video_categories",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of video categories that can be associated with YouTube videos. Quota impact: 1 unit per call.",
+        "requiredInput": [
+          "part",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://www.googleapis.com/youtube/v3",
+        "path": "/videoCategories"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.youtube.get_video_details",
+        "domain": "api",
+        "provider": "youtube",
+        "verb": "get_video_details",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get detailed information about specific YouTube videos by ID. Quota impact: 1 unit per call.",
+        "requiredInput": [
+          "part",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://www.googleapis.com/youtube/v3",
+        "path": "/videos"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.youtube.rate_video",
+        "domain": "api",
+        "provider": "youtube",
+        "verb": "rate_video",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Add a like or dislike rating to a video or remove a rating from a video.",
+        "requiredInput": [
+          "id",
+          "query",
+          "rating"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://www.googleapis.com/youtube/v3",
+        "path": "/videos/rate"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.youtube.search",
+        "domain": "chat",
+        "provider": "youtube",
+        "verb": "search",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for YouTube resources including videos, channels, and playlists using various criteria. Quota impact: 100 units per call.",
+        "requiredInput": [
+          "part",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://www.googleapis.com/youtube/v3",
+        "path": "/search"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

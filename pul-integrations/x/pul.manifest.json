@@ -1,0 +1,471 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "x",
+  "displayName": "X",
+  "version": "1.0.0",
+  "description": "X API v2 integration for accessing posts, users, communities, trends, and social interactions. Provides programmatic access to X's global conversation with real-time data and advanced analytics.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.x.get_list_by_id",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_list_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve detailed information about a specific list by its ID. Returns list metadata and settings.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/lists/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_list_members",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_list_members",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get members of a specific list. Returns user information for list members.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/lists/{id}/members"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_list_posts",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_list_posts",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get posts from a specific list. Returns recent posts from list members.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/lists/{id}/tweets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_post_by_id",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_post_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a specific post by its ID. Returns detailed post information including metrics and context.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/tweets/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_post_retweets",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_post_retweets",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get users who have retweeted a specific post. Returns user information for those who retweeted.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/tweets/{id}/retweeted_by"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_posts_by_ids",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_posts_by_ids",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve multiple posts by their IDs. Returns detailed information for up to 100 posts.",
+        "requiredInput": [
+          "ids",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/tweets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_space_by_id",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_space_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve detailed information about a specific Space by its ID. Returns Space metadata and settings.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/spaces/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_spaces_by_creator_ids",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_spaces_by_creator_ids",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Get Spaces created by specific users. Returns Space information for Spaces they created.",
+        "requiredInput": [
+          "query",
+          "user_ids"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/spaces/by/creator_ids"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_spaces_by_ids",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_spaces_by_ids",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve multiple Spaces by their IDs. Returns detailed information for up to 100 Spaces.",
+        "requiredInput": [
+          "ids",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/spaces"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_user_followed_lists",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_user_followed_lists",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get lists that a specific user follows. Returns list information for lists they follow.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/{id}/followed_lists"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_user_list_memberships",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_user_list_memberships",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get lists that a specific user is a member of. Returns list information for their memberships.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/{id}/list_memberships"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_user_owned_lists",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_user_owned_lists",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Get lists owned by a specific user. Returns list information for lists they created.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/{id}/owned_lists"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.get_user_posts",
+        "domain": "api",
+        "provider": "x",
+        "verb": "get_user_posts",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get posts from a specific user's timeline. Returns the user's recent posts with engagement metrics.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/{id}/tweets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.publish_post",
+        "domain": "api",
+        "provider": "x",
+        "verb": "publish_post",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Creates and publishes a text post on X.com with optional poll support. For basic text posts, only provide the 'text' field. To create a poll, include both 'text' and 'poll' fields. The poll field should only be included when creating a poll with valid options (2-4 options) and duration.",
+        "requiredInput": [
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.x.com",
+        "path": "/2/tweets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.search_posts",
+        "domain": "api",
+        "provider": "x",
+        "verb": "search_posts",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for posts published in the last 7 days using a query. Returns matching posts with comprehensive metadata.",
+        "requiredInput": [
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/tweets/search/recent"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.x.search_spaces",
+        "domain": "api",
+        "provider": "x",
+        "verb": "search_spaces",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for live or scheduled Spaces matching specified search terms. Returns matching Spaces.",
+        "requiredInput": [
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/spaces/search"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.x.get_user_by_id",
+        "domain": "doc",
+        "provider": "x",
+        "verb": "get_user_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve user information by user ID. Returns detailed user profile data including metrics and verification status.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.x.get_user_by_username",
+        "domain": "doc",
+        "provider": "x",
+        "verb": "get_user_by_username",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve user information by username. Returns detailed user profile data including metrics and verification status.",
+        "requiredInput": [
+          "path",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/by/username/{username}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.x.get_users_by_ids",
+        "domain": "doc",
+        "provider": "x",
+        "verb": "get_users_by_ids",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve multiple users by their IDs. Returns detailed user profile data for up to 100 users.",
+        "requiredInput": [
+          "ids",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.x.get_users_by_usernames",
+        "domain": "doc",
+        "provider": "x",
+        "verb": "get_users_by_usernames",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve multiple users by their usernames. Returns detailed user profile data for up to 100 users.",
+        "requiredInput": [
+          "query",
+          "usernames"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.twitter.com",
+        "path": "/2/users/by"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

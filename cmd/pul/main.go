@@ -1,0 +1,555 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/vaibhav/pul/connectors/github"
+	"github.com/vaibhav/pul/connectors/gmail"
+	"github.com/vaibhav/pul/connectors/jira"
+	"github.com/vaibhav/pul/connectors/rest"
+	"github.com/vaibhav/pul/connectors/servicenow"
+	"github.com/vaibhav/pul/connectors/slack"
+	"github.com/vaibhav/pul/internal/catalog"
+	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/model"
+	"github.com/vaibhav/pul/internal/pack"
+	"github.com/vaibhav/pul/internal/secret"
+	"github.com/vaibhav/pul/internal/server"
+	"github.com/vaibhav/pul/internal/sqlstore"
+	"github.com/vaibhav/pul/internal/store"
+)
+
+const defaultURL = "http://localhost:8080"
+
+func dataPath() string {
+	if p := os.Getenv("PUL_STATE"); p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".pul", "pul.db.json")
+}
+func secretPath() string {
+	if p := os.Getenv("PUL_SECRETS"); p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".pul", "secrets.json")
+}
+func localSecrets() secret.Store {
+	if os.Getenv("PUL_SECRET_MODE") == "env" {
+		return secret.EnvStore{Prefix: "PUL_"}
+	}
+	s, err := secret.NewEncryptedFileStore(secretPath())
+	if err != nil {
+		log.Printf("warning: encrypted secret store unavailable: %v", err)
+		return secret.EnvStore{Prefix: "PUL_"}
+	}
+	return s
+}
+func registry() *connector.Registry {
+	secrets := localSecrets()
+	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets))
+	if dir := os.Getenv("PUL_PACKS_DIR"); dir != "" {
+		manifests, err := pack.LoadDir(dir)
+		if err != nil {
+			log.Printf("warning: cannot load integration packs from %s: %v", dir, err)
+		} else {
+			for _, m := range manifests {
+				if errs := pack.Validate(m); len(errs) > 0 {
+					log.Printf("warning: skipping invalid pack %s: %s", m.Provider, strings.Join(errs, "; "))
+					continue
+				}
+				r.Register(pack.NewConnector(m))
+			}
+		}
+	}
+	return r
+}
+func usage() {
+	fmt.Println(`PUL - Portable Utility Layer
+
+Commands:
+  pul init
+  pul start [addr]
+  pul status
+
+  pul app register <name>
+  pul app list
+  pul app allow <app-id> <operation>
+  pul app deny <app-id> <operation>
+  pul app approval-required <app-id> <operation>
+
+  pul connector list
+  pul connector test <provider>
+  pul connector auth set <provider> --token <token> [--base-url <url>] [--email <email>] [--user <user>] [--password <password>]
+
+  pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]
+  pul catalog import-dir --source <apps-dir> --out <packs-dir>
+
+  pul pack list --dir <packs-dir>
+  pul pack validate --dir <packs-dir>
+  pul pack docs --dir <packs-dir> --out <docs-dir>
+
+  pul operation list
+  pul operation describe <operation>
+
+  pul run <operation> --app <app-id> --input '<json>' [--idempotency-key <key>]
+
+  pul approvals list
+  pul approve <approval-id>
+  pul reject <approval-id>
+  pul receipts list
+  pul receipt show <receipt-id>
+
+Env:
+  PUL_URL       runtime URL, default http://localhost:8080
+  PUL_STATE     local state path, default ~/.pul/pul.db.json
+  PUL_STORE     storage mode: auto|sql|file, default auto
+  PUL_DB_DRIVER sql driver name: sqlite/postgres when linked into the binary
+  PUL_DB_DSN    SQL DSN. If unset, PUL uses ~/.pul/pul.sqlite when a SQLite driver is linked; otherwise file fallback
+  PUL_SECRETS   encrypted secrets file path, default ~/.pul/secrets.json
+  PUL_APP_TOKEN bearer token used by pul run / write commands
+  PUL_PACKS_DIR  directory containing PUL integration packs
+
+Live connector env examples:
+  PUL_GITHUB_TOKEN, PUL_SLACK_TOKEN, PUL_GMAIL_TOKEN
+  PUL_CONNECTOR_JIRA_BASE_URL, PUL_CONNECTOR_JIRA_EMAIL, PUL_CONNECTOR_JIRA_TOKEN
+  PUL_CONNECTOR_SERVICENOW_BASE_URL, PUL_CONNECTOR_SERVICENOW_USER, PUL_CONNECTOR_SERVICENOW_PASSWORD
+  PUL_REST_ALLOWLIST comma-separated host allowlist for api.rest.*`)
+}
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		return
+	}
+	switch os.Args[1] {
+	case "init":
+		initCmd()
+	case "start":
+		startCmd()
+	case "status":
+		get("/health")
+	case "app":
+		appCmd(os.Args[2:])
+	case "connector", "connectors":
+		connectorCmd(os.Args[2:])
+	case "catalog":
+		catalogCmd(os.Args[2:])
+	case "pack", "packs":
+		packCmd(os.Args[2:])
+	case "operation", "operations":
+		opsCmd(os.Args[2:])
+	case "run":
+		runCmd(os.Args[2:])
+	case "approvals":
+		approvalsCmd(os.Args[2:])
+	case "approve":
+		decide(os.Args[2:], "approve")
+	case "reject":
+		decide(os.Args[2:], "reject")
+	case "receipts":
+		get("/v1/receipts")
+	case "receipt":
+		receiptCmd(os.Args[2:])
+	default:
+		usage()
+	}
+}
+func initCmd() {
+	path := dataPath()
+	_ = os.MkdirAll(filepath.Dir(path), 0755)
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		_ = os.WriteFile(path, []byte(`{"apps":{},"receipts":{},"approvals":{},"idempotency":{}}`), 0600)
+	}
+	_, _ = localSecrets().List("")
+	fmt.Println("PUL initialized")
+	fmt.Println("state:", path)
+	fmt.Println("secrets:", secretPath())
+}
+func startCmd() {
+	addr := ":8080"
+	if len(os.Args) > 2 {
+		addr = os.Args[2]
+	}
+	st, mode, err := openStore()
+	if err != nil {
+		log.Fatal(err)
+	}
+	srv := server.New(st, registry())
+	fmt.Println("PUL runtime listening on", addr, "store=", mode)
+	log.Fatal(http.ListenAndServe(addr, srv.Handler()))
+}
+
+func defaultSQLitePath() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".pul", "pul.sqlite")
+}
+
+func openStore() (server.StoreAPI, string, error) {
+	mode := strings.ToLower(os.Getenv("PUL_STORE"))
+	driver := os.Getenv("PUL_DB_DRIVER")
+	dsn := os.Getenv("PUL_DB_DSN")
+	if mode == "" {
+		mode = "auto"
+	}
+	if mode == "sql" || driver != "" || dsn != "" {
+		if driver == "" {
+			driver = "sqlite"
+		}
+		if dsn == "" {
+			dsn = defaultSQLitePath()
+		}
+		_ = os.MkdirAll(filepath.Dir(dsn), 0755)
+		st, err := sqlstore.Open(context.Background(), driver, dsn)
+		if err != nil {
+			if mode == "sql" {
+				return nil, "sql", err
+			}
+			log.Printf("warning: SQL store unavailable (%v); falling back to file store. Link a driver build or set PUL_STORE=file.", err)
+		} else {
+			return st, "sql:" + driver, nil
+		}
+	}
+	st, err := store.New(dataPath())
+	return st, "file", err
+}
+func base() string {
+	if u := os.Getenv("PUL_URL"); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	return defaultURL
+}
+func get(path string) {
+	resp, err := http.Get(base() + path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+	copyPretty(resp.Body)
+}
+func post(path string, v any) {
+	b, _ := json.Marshal(v)
+	req, err := http.NewRequest("POST", base()+path, bytes.NewReader(b))
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("content-type", "application/json")
+	if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+	copyPretty(resp.Body)
+}
+func copyPretty(r io.Reader) {
+	var v any
+	b, _ := io.ReadAll(r)
+	if json.Unmarshal(b, &v) == nil {
+		out, _ := json.MarshalIndent(v, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	fmt.Println(string(b))
+}
+func appCmd(args []string) {
+	if len(args) < 1 {
+		usage()
+		return
+	}
+	switch args[0] {
+	case "register":
+		if len(args) < 2 {
+			log.Fatal("missing app name")
+		}
+		name := args[1]
+		id := "app_" + strings.ToLower(strings.ReplaceAll(name, " ", "_"))
+		post("/v1/apps", model.App{ID: id, Name: name, Environment: "local", Status: "active", AllowedOperations: []string{}, DeniedOperations: []string{}, ApprovalRequired: []string{}})
+	case "list":
+		get("/v1/apps")
+	case "allow", "deny", "approval-required":
+		if len(args) < 3 {
+			log.Fatalf("usage: pul app %s <app-id> <operation>", args[0])
+		}
+		post("/v1/apps/"+args[1]+"/"+args[0]+"/"+args[2], map[string]any{})
+	default:
+		usage()
+	}
+}
+func connectorCmd(args []string) {
+	if len(args) == 0 || args[0] == "list" {
+		get("/v1/connectors")
+		return
+	}
+	if args[0] == "test" && len(args) >= 2 {
+		get("/v1/connectors/" + args[1])
+		return
+	}
+	if len(args) >= 3 && args[0] == "auth" && args[1] == "set" {
+		provider := args[2]
+		values := map[string]string{}
+		for i := 3; i < len(args); i++ {
+			if strings.HasPrefix(args[i], "--") && i+1 < len(args) {
+				key := strings.TrimPrefix(args[i], "--")
+				key = strings.ReplaceAll(key, "-", "_")
+				values[key] = args[i+1]
+				i++
+			}
+		}
+		if len(values) == 0 {
+			log.Fatal("provide at least one credential field, e.g. --token, --base-url, --email")
+		}
+		secrets := localSecrets()
+		for k, v := range values {
+			if err := secrets.Put("connector/"+provider+"/"+k, []byte(v)); err != nil {
+				log.Fatal(err)
+			}
+		}
+		fmt.Printf("stored %d encrypted credential field(s) for %s\n", len(values), provider)
+		return
+	}
+	usage()
+}
+func opsCmd(args []string) {
+	if len(args) == 0 || args[0] == "list" {
+		get("/v1/operations")
+		return
+	}
+	if args[0] == "describe" && len(args) >= 2 {
+		get("/v1/operations/" + args[1])
+		return
+	}
+	usage()
+}
+func runCmd(args []string) {
+	if len(args) < 1 {
+		log.Fatal("missing operation")
+	}
+	op := args[0]
+	app := ""
+	idem := ""
+	input := map[string]any{}
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "--app":
+			if i+1 < len(args) {
+				app = args[i+1]
+				i++
+			}
+		case "--input":
+			if i+1 < len(args) {
+				raw := args[i+1]
+				if strings.HasPrefix(raw, "@") {
+					b, err := os.ReadFile(strings.TrimPrefix(raw, "@"))
+					if err != nil {
+						log.Fatal(err)
+					}
+					raw = string(b)
+				}
+				if err := json.Unmarshal([]byte(raw), &input); err != nil {
+					log.Fatal(err)
+				}
+				i++
+			}
+		case "--idempotency-key":
+			if i+1 < len(args) {
+				idem = args[i+1]
+				i++
+			}
+		}
+	}
+	if app == "" {
+		log.Fatal("--app required")
+	}
+	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app, User: os.Getenv("USER")}, IdempotencyKey: idem})
+}
+func approvalsCmd(args []string) {
+	if len(args) == 0 || args[0] == "list" {
+		get("/v1/approvals")
+		return
+	}
+	usage()
+}
+func decide(args []string, action string) {
+	if len(args) < 1 {
+		log.Fatal("missing approval id")
+	}
+	post("/v1/approvals/"+args[0]+"/"+action, map[string]any{})
+}
+func receiptCmd(args []string) {
+	if len(args) == 2 && args[0] == "show" {
+		get("/v1/receipts/" + args[1])
+		return
+	}
+	usage()
+}
+
+func catalogCmd(args []string) {
+	if len(args) == 0 {
+		usage()
+		return
+	}
+	switch args[0] {
+	case "import":
+		appFile := ""
+		functionsFile := ""
+		asPack := false
+		for i := 1; i < len(args); i++ {
+			switch args[i] {
+			case "--app-file":
+				if i+1 < len(args) {
+					appFile = args[i+1]
+					i++
+				}
+			case "--functions-file":
+				if i+1 < len(args) {
+					functionsFile = args[i+1]
+					i++
+				}
+			case "--pack":
+				asPack = true
+			}
+		}
+		if appFile == "" || functionsFile == "" {
+			log.Fatal("usage: pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]")
+		}
+		var v any
+		var err error
+		if asPack {
+			v, err = catalog.ImportPack(appFile, functionsFile)
+		} else {
+			v, err = catalog.Import(appFile, functionsFile)
+		}
+		if err != nil {
+			log.Fatal(err)
+		}
+		out, _ := json.MarshalIndent(v, "", "  ")
+		fmt.Println(string(out))
+	case "import-dir":
+		source, outDir := "", ""
+		for i := 1; i < len(args); i++ {
+			switch args[i] {
+			case "--source":
+				if i+1 < len(args) {
+					source = args[i+1]
+					i++
+				}
+			case "--out":
+				if i+1 < len(args) {
+					outDir = args[i+1]
+					i++
+				}
+			}
+		}
+		if source == "" || outDir == "" {
+			log.Fatal("usage: pul catalog import-dir --source <apps-dir> --out <packs-dir>")
+		}
+		manifests, err := catalog.ImportDir(source, outDir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("Imported %d integration packs into %s\n", len(manifests), outDir)
+		for _, m := range manifests {
+			fmt.Printf("- %s (%d operations, %s)\n", m.Provider, len(m.Operations), m.Maturity)
+		}
+	default:
+		usage()
+	}
+}
+
+func packCmd(args []string) {
+	if len(args) == 0 {
+		usage()
+		return
+	}
+	dir := os.Getenv("PUL_PACKS_DIR")
+	outDir := ""
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "--dir":
+			if i+1 < len(args) {
+				dir = args[i+1]
+				i++
+			}
+		case "--out":
+			if i+1 < len(args) {
+				outDir = args[i+1]
+				i++
+			}
+		}
+	}
+	if dir == "" {
+		log.Fatal("--dir or PUL_PACKS_DIR required")
+	}
+	manifests, err := pack.LoadDir(dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	switch args[0] {
+	case "list":
+		for _, m := range manifests {
+			fmt.Printf("%s\t%d ops\t%s\n", m.Provider, len(m.Operations), m.Maturity)
+		}
+	case "validate":
+		failed := false
+		for _, m := range manifests {
+			errs := pack.Validate(m)
+			if len(errs) == 0 {
+				fmt.Printf("OK  %s\n", m.Provider)
+				continue
+			}
+			failed = true
+			fmt.Printf("BAD %s\n", m.Provider)
+			for _, e := range errs {
+				fmt.Println("  -", e)
+			}
+		}
+		if failed {
+			os.Exit(1)
+		}
+	case "docs":
+		if outDir == "" {
+			log.Fatal("--out required")
+		}
+		if err := writePackDocs(manifests, outDir); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("Generated integration-pack docs in", outDir)
+	default:
+		usage()
+	}
+}
+
+func writePackDocs(manifests []pack.Manifest, outDir string) error {
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		return err
+	}
+	for _, m := range manifests {
+		var b strings.Builder
+		fmt.Fprintf(&b, "# %s PUL integration pack\n\n", m.DisplayName)
+		fmt.Fprintf(&b, "Provider: `%s`  \nMaturity: `%s`  \nOperations: `%d`\n\n", m.Provider, m.Maturity, len(m.Operations))
+		if m.Description != "" {
+			fmt.Fprintf(&b, "%s\n\n", m.Description)
+		}
+		fmt.Fprintln(&b, "| Operation | Risk | Maturity | Protocol |")
+		fmt.Fprintln(&b, "|---|---|---|---|")
+		for _, op := range m.Operations {
+			fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` |\n", op.Operation.Name, op.Operation.Risk, op.Maturity, op.Protocol)
+		}
+		if err := os.WriteFile(filepath.Join(outDir, m.Provider+".md"), []byte(b.String()), 0644); err != nil {
+			return err
+		}
+	}
+	return nil
+}

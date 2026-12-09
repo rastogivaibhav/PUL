@@ -1,0 +1,526 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "microsoft_calendar",
+  "displayName": "Microsoft Calendar",
+  "version": "2.0.0",
+  "description": "The Microsoft Graph Calendar API enables access to Microsoft Calendar data including events, calendars, and scheduling. This integration allows reading and managing calendar content on behalf of the user.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.accept_event",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "accept_event",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Accept the specified event in a user calendar. Optionally include a comment and choose whether to send a response to the organizer.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/accept"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.create_calendar",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "create_calendar",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new calendar for the user. This creates a calendar in the user's default calendar group with the specified name and optional properties like color.",
+        "requiredInput": [
+          "body",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.create_event",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "create_event",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new event in a calendar. This allows creating meetings, appointments, and events with attendees, locations, recurrence patterns, and online meeting details.",
+        "requiredInput": [
+          "body",
+          "calendar_id",
+          "end",
+          "path",
+          "start",
+          "subject"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars/{calendar_id}/events"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.create_event_default",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "create_event_default",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create an event in the user's default calendar with simplified parameters. Perfect for quick event creation without specifying a calendar ID. Supports all event features including attendees, locations, recurrence patterns, and online meeting details.",
+        "requiredInput": [
+          "body",
+          "end",
+          "start",
+          "subject"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.delete_calendar",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "delete_calendar",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a calendar other than the default calendar. This permanently removes the calendar and all its events. The default calendar cannot be deleted.",
+        "requiredInput": [
+          "calendar_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars/{calendar_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.delta_events",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "delta_events",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Get a set of event resources that have been added, deleted, or updated in a calendarView (a range of events defined by start and end dates) of the user's primary calendar. Supports delta query for incremental sync."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendarView/delta"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.dismiss_reminder",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "dismiss_reminder",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Dismiss a reminder that has been triggered for an event in a user calendar.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/dismissReminder"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.forward_event",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "forward_event",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Forward a meeting event to new recipients. Allows the organizer or attendee to forward the meeting request, optionally including a comment. The new recipients will be added to the event and notified.",
+        "requiredInput": [
+          "body",
+          "eventid",
+          "path",
+          "torecipients"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/forward"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.get_calendar",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "get_calendar",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the properties and relationships of a specific calendar object by its ID. This retrieves detailed information about a calendar including permissions, settings, and metadata.",
+        "requiredInput": [
+          "calendar_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars/{calendar_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.get_event",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "get_event",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the properties and relationships of a specific event. Returns event details including subject, body, attendees, location, start/end times, and all other event properties. Supports timezone preferences and custom property selection.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.get_schedule",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "get_schedule",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the free/busy availability information for a collection of users, distribution lists, or resources (rooms or equipment) for a specified time period. Perfect for finding available meeting times and checking when people are free.",
+        "requiredInput": [
+          "body",
+          "endtime",
+          "schedules",
+          "starttime"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendar/getSchedule"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.list_calendar_view",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "list_calendar_view",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get events, occurrences, exceptions and single instances from a calendar within a specified time range. This returns actual calendar events/appointments between the start and end dates.",
+        "requiredInput": [
+          "calendar_id",
+          "enddatetime",
+          "path",
+          "query",
+          "startdatetime"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars/{calendar_id}/calendarView"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.list_calendars",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "list_calendars",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get all the user's calendars. This retrieves calendars from the default calendar group and allows filtering, sorting, and selecting specific properties using OData query parameters."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.list_events",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "list_events",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of all events in a calendar without date restrictions. This returns single instance meetings, series masters, and recurring events. Use this to get all events in a calendar regardless of time range.",
+        "requiredInput": [
+          "calendar_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars/{calendar_id}/events"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.list_instances",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "list_instances",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get the instances (occurrences) of an event for a specified time range. If the event is a seriesMaster, returns the occurrences and exceptions in the range.",
+        "requiredInput": [
+          "enddatetime",
+          "eventid",
+          "path",
+          "query",
+          "startdatetime"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/instances"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.snooze_reminder",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "snooze_reminder",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Postpone a reminder for an event in a user calendar until a new time.",
+        "requiredInput": [
+          "body",
+          "eventid",
+          "newremindertime",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/snoozeReminder"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.tentatively_accept_event",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "tentatively_accept_event",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Tentatively accept the specified event in a user calendar. Optionally include a comment, propose a new time, and choose whether to send a response to the organizer.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/tentativelyAccept"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.update_calendar",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "update_calendar",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update the properties of an existing calendar object. You can modify the calendar name, color theme, or default calendar status. Only include properties you want to update.",
+        "requiredInput": [
+          "body",
+          "calendar_id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/calendars/{calendar_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "calendar.microsoft_calendar.update_event",
+        "domain": "calendar",
+        "provider": "microsoft_calendar",
+        "verb": "update_event",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update the properties of an existing event. Can modify subject, attendees, times, location, body, importance, reminders, online meeting settings, and other event properties. Use PATCH to update only specified fields while preserving others.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PATCH",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.microsoft_calendar.delete_event",
+        "domain": "chat",
+        "provider": "microsoft_calendar",
+        "verb": "delete_event",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Delete a specific event from the calendar. If the event is a meeting, deleting it on the organizer's calendar sends a cancellation message to all attendees. This action cannot be undone.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_calendar.list_all_events",
+        "domain": "email",
+        "provider": "microsoft_calendar",
+        "verb": "list_all_events",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a comprehensive list of all event objects across all calendars in the user's mailbox. This provides a unified view of all events from every calendar, supporting timezone preferences and OData query parameters for filtering, sorting, and pagination. Complements the specific calendar LIST_EVENTS function."
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "email.microsoft_calendar.permanent_delete_event",
+        "domain": "email",
+        "provider": "microsoft_calendar",
+        "verb": "permanent_delete_event",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Permanently delete an event and place it in the purges folder in the dumpster. Unlike regular delete, this action moves the event to a deeper deletion state that cannot be recovered by standard means. Email clients cannot access permanently deleted items.",
+        "requiredInput": [
+          "eventid",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://graph.microsoft.com/v1.0",
+        "path": "/me/events/{eventId}/permanentDelete"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

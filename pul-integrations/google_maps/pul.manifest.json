@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "google_maps",
+  "displayName": "Google MAPS",
+  "version": "2025-04-09",
+  "description": "Navigate your world faster and easier with Google Maps. Over 220 countries and territories mapped and hundreds of millions of businesses and places on the map. Get real-time GPS navigation, traffic, and transit info, and find what you need by getting the latest information on businesses, including grocery stores, pharmPULes and other important places.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.google_maps.get_directions",
+        "domain": "api",
+        "provider": "google_maps",
+        "verb": "get_directions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get walking directions between two locations using Google Maps API",
+        "requiredInput": [
+          "destination",
+          "origin",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://maps.googleapis.com",
+        "path": "/maps/api/directions/json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.google_maps.get_elevation",
+        "domain": "api",
+        "provider": "google_maps",
+        "verb": "get_elevation",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve elevation data for specific locations using Google Maps Elevation API",
+        "requiredInput": [
+          "locations",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://maps.googleapis.com",
+        "path": "/maps/api/elevation/json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.google_maps.get_static_map",
+        "domain": "api",
+        "provider": "google_maps",
+        "verb": "get_static_map",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Generate a static map image using Google Maps Static API",
+        "requiredInput": [
+          "center",
+          "query",
+          "size"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://maps.googleapis.com",
+        "path": "/maps/api/staticmap"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.google_maps.text_search",
+        "domain": "api",
+        "provider": "google_maps",
+        "verb": "text_search",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a list of places based on a text string (e.g. 'pizza in Sydney' or 'shops near Main St').",
+        "requiredInput": [
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://maps.googleapis.com",
+        "path": "/maps/api/place/textsearch/json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.google_maps.reverse_geocode",
+        "domain": "repo",
+        "provider": "google_maps",
+        "verb": "reverse_geocode",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get address information from latitude/longitude coordinates using Google Maps Geocoding API",
+        "requiredInput": [
+          "latlng",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://maps.googleapis.com",
+        "path": "/maps/api/geocode/json"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

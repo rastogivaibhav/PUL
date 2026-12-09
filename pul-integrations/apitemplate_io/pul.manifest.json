@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "apitemplate_io",
+  "displayName": "APITemplate.io",
+  "version": "1.0.0",
+  "description": "APITemplate.io is a template-based document generation service that allows you to create PDFs and other documents from HTML templates.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.apitemplate_io.get_template",
+        "domain": "api",
+        "provider": "apitemplate_io",
+        "verb": "get_template",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get a specific template details from APITemplate.io",
+        "requiredInput": [
+          "header",
+          "query",
+          "template_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://rest.apitemplate.io/v2",
+        "path": "/get-template"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.apitemplate_io.list_templates",
+        "domain": "api",
+        "provider": "apitemplate_io",
+        "verb": "list_templates",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "List all templates from APITemplate.io",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://rest.apitemplate.io/v2",
+        "path": "/list-templates"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.apitemplate_io.update_template",
+        "domain": "api",
+        "provider": "apitemplate_io",
+        "verb": "update_template",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Update a specific template in APITemplate.io",
+        "requiredInput": [
+          "body",
+          "css",
+          "header",
+          "template_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://rest.apitemplate.io/v2",
+        "path": "/update-template"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "goco",
+  "displayName": "GoCo",
+  "version": "1.0.0",
+  "description": "GoCo API for managing HR, benefits, and payroll operations.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.goco.get_companies",
+        "domain": "api",
+        "provider": "goco",
+        "verb": "get_companies",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of companies",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.goco.io/public/api/v1",
+        "path": "/companies"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.goco.get_custom_fields",
+        "domain": "api",
+        "provider": "goco",
+        "verb": "get_custom_fields",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of custom fields for a company",
+        "requiredInput": [
+          "companyurlname",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.goco.io/public/api/v1",
+        "path": "/companies/{companyUrlName}/custom_fields"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.goco.get_departments",
+        "domain": "api",
+        "provider": "goco",
+        "verb": "get_departments",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of departments",
+        "requiredInput": [
+          "companyurlname",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.goco.io/public/api/v1",
+        "path": "/companies/{companyUrlName}/departments"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.goco.get_job_titles",
+        "domain": "api",
+        "provider": "goco",
+        "verb": "get_job_titles",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of job titles",
+        "requiredInput": [
+          "companyurlname",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.goco.io/public/api/v1",
+        "path": "/companies/{companyUrlName}/job_titles"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.goco.get_locations",
+        "domain": "api",
+        "provider": "goco",
+        "verb": "get_locations",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve a list of locations",
+        "requiredInput": [
+          "companyurlname",
+          "header",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.goco.io/public/api/v1",
+        "path": "/companies/{companyUrlName}/locations"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

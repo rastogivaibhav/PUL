@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "feishu",
+  "displayName": "Feishu",
+  "version": "1.0.0",
+  "description": "Feishu (Lark) is a suite of workplace collaboration tools developed by ByteDance. It provides APIs for messaging, document collaboration, and workplace automation.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "chat.feishu.edit_message",
+        "domain": "chat",
+        "provider": "feishu",
+        "verb": "edit_message",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Edit an existing message in Feishu",
+        "requiredInput": [
+          "body",
+          "content",
+          "header",
+          "message_id",
+          "msg_type",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://open.feishu.cn/open-apis/im/v1",
+        "path": "/messages/{message_id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.feishu.forward_message",
+        "domain": "chat",
+        "provider": "feishu",
+        "verb": "forward_message",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Forward a message to another user or chat in Feishu",
+        "requiredInput": [
+          "body",
+          "header",
+          "message_id",
+          "path",
+          "query",
+          "receive_id",
+          "receive_id_type"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://open.feishu.cn/open-apis/im/v1",
+        "path": "/messages/{message_id}/forward"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.feishu.merge_forward_message",
+        "domain": "chat",
+        "provider": "feishu",
+        "verb": "merge_forward_message",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Merge and forward multiple messages to another user or chat in Feishu",
+        "requiredInput": [
+          "body",
+          "header",
+          "message_id_list",
+          "query",
+          "receive_id",
+          "receive_id_type"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://open.feishu.cn/open-apis/im/v1",
+        "path": "/messages/merge_forward"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.feishu.reply_message",
+        "domain": "chat",
+        "provider": "feishu",
+        "verb": "reply_message",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Reply to a specific message in Feishu",
+        "requiredInput": [
+          "body",
+          "content",
+          "header",
+          "message_id",
+          "msg_type",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://open.feishu.cn/open-apis/im/v1",
+        "path": "/messages/{message_id}/reply"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "chat.feishu.send_message",
+        "domain": "chat",
+        "provider": "feishu",
+        "verb": "send_message",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Send a message to a Feishu user or chat using their open_id.",
+        "requiredInput": [
+          "body",
+          "content",
+          "header",
+          "msg_type",
+          "receive_id",
+          "receive_id_type"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://open.feishu.cn/open-apis/im/v1",
+        "path": "/messages"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

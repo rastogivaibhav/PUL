@@ -1,0 +1,195 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "rocketreach",
+  "displayName": "RocketReach",
+  "version": "1.0.0",
+  "description": "RocketReach API lets you search and retrieve contact info for 700M+ professionals and 60M+ companies. Access accurate email addresses, phone numbers, and professional details.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.rocketreach.account_info",
+        "domain": "api",
+        "provider": "rocketreach",
+        "verb": "account_info",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve \u0026 manage RocketReach API account details, view usage metrics, and access account configuration.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/account/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.rocketreach.company_search",
+        "domain": "api",
+        "provider": "rocketreach",
+        "verb": "company_search",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Search Companies by Criteria. Find and filter millions of business records with fast name, domain, industry, and location queries for any size company.",
+        "requiredInput": [
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/searchCompany"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.rocketreach.create_api_key",
+        "domain": "api",
+        "provider": "rocketreach",
+        "verb": "create_api_key",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Create a new API key for your RocketReach account. Your previous API key will immediately be invalidated.",
+        "requiredInput": [
+          "api_key",
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/account/key/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rocketreach.check_lookup_status",
+        "domain": "doc",
+        "provider": "rocketreach",
+        "verb": "check_lookup_status",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Check the status of person lookup requests. Returns complete, failed, waiting, searching, or in progress status with available profile data.",
+        "requiredInput": [
+          "header",
+          "ids",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/person/checkStatus"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rocketreach.company_lookup",
+        "domain": "doc",
+        "provider": "rocketreach",
+        "verb": "company_lookup",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Company Lookup API. Retrieve detailed metadata information for a specific company using domain, name, LinkedIn URL, ID, or ticker symbol. Provides comprehensive company profile data.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/company/lookup/"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rocketreach.people_lookup",
+        "domain": "doc",
+        "provider": "rocketreach",
+        "verb": "people_lookup",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Person Enrichment API. Provide identifiers such as name, employer, or location to quickly retrieve matching professional profiles.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/person/lookup"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rocketreach.people_search",
+        "domain": "doc",
+        "provider": "rocketreach",
+        "verb": "people_search",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Search for people by criteria such as name, company, title, location, and more. Discover and filter over 700M professional profiles. Returns a list of possible matches without contact information.",
+        "requiredInput": [
+          "body",
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/person/search"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.rocketreach.profile_company_lookup",
+        "domain": "doc",
+        "provider": "rocketreach",
+        "verb": "profile_company_lookup",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Person and Company Lookup API. Retrieve both profile data and company data for a person in a single request. Provides comprehensive professional and organizational information.",
+        "requiredInput": [
+          "header"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.rocketreach.co/api/v2",
+        "path": "/profile-company/lookup"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

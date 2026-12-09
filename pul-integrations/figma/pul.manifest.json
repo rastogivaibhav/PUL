@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "figma",
+  "displayName": "Figma",
+  "version": "1.0.0",
+  "description": "Figma is a browser-based collaborative interface design tool. This integration allows access to and processing of Figma design files and resources.",
+  "authSchemes": [
+    "api_key",
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.figma.get_team_projects",
+        "domain": "api",
+        "provider": "figma",
+        "verb": "get_team_projects",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a list of projects within a team based on the given team ID.",
+        "requiredInput": [
+          "path",
+          "team_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/teams/{team_id}/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_comments",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_comments",
+        "risk": "external_write",
+        "approvalDefault": "required",
+        "description": "Retrieves all comments from a Figma file, including their content and author information.",
+        "requiredInput": [
+          "file_key",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/comments"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_component",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_component",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a specific component node from a Figma file based on the given file key and node ID. Returns detailed information about the component, including its properties and metadata.",
+        "requiredInput": [
+          "file_key",
+          "ids",
+          "path",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/components"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_file",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_file",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves the document structure of a Figma file based on the given file key. Returns the entire document as JSON including nodes, their names, and types.",
+        "requiredInput": [
+          "file_key",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_file_component_sets",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_file_component_sets",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a list of component sets in a file, indicating which components belong to which component set.",
+        "requiredInput": [
+          "file_key",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/component_sets"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_file_nodes",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_file_nodes",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves the nodes present in a Figma file based on the given file key and node IDs.",
+        "requiredInput": [
+          "file_key",
+          "ids",
+          "path",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/nodes"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_file_versions",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_file_versions",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves the version history of a Figma file based on the given file key.",
+        "requiredInput": [
+          "file_key",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/versions"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_image",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_image",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves images rendered from a Figma file based on the given file key and node IDs.",
+        "requiredInput": [
+          "file_key",
+          "ids",
+          "path",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/images/{file_key}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_image_fills",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_image_fills",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns download links for all images present in image fills in a document.",
+        "requiredInput": [
+          "file_key",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/images"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_project_files",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_project_files",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists the files in a given project based on the project ID.",
+        "requiredInput": [
+          "path",
+          "project_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/projects/{project_id}/files"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.figma.get_style",
+        "domain": "doc",
+        "provider": "figma",
+        "verb": "get_style",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieves a specific style node from a Figma file based on the given file key and node ID. Returns detailed information about the style, including its properties and metadata.",
+        "requiredInput": [
+          "file_key",
+          "ids",
+          "path",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.figma.com",
+        "path": "/v1/files/{file_key}/styles"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

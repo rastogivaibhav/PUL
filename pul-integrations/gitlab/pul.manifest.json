@@ -1,0 +1,393 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "gitlab",
+  "displayName": "GitLab",
+  "version": "2024-01-01",
+  "description": "The GitLab API allows you to interact with GitLab programmatically, including repository management, merge requests, issues, commits, pipelines, and more.",
+  "authSchemes": [
+    "oauth2"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.gitlab.archive_project",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "archive_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Archives a project. Requires administrator access or Owner role on the project.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/archive"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.create_project",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "create_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new project for the authenticated user",
+        "requiredInput": [
+          "body",
+          "name"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.delete_project",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "delete_project",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a project including all associated resources. The project is marked for deletion and deleted after 7 days by default. If the project is already marked for deletion, it will be deleted immediately (GitLab 15.11+).",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.get_current_user",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "get_current_user",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about the authenticated user"
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/user"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.get_project",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "get_project",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about a specific project",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.get_user_by_id",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "get_user_by_id",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about a user by numeric user ID",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/users/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.get_user_by_username",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "get_user_by_username",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets information about a user by username using query parameter",
+        "requiredInput": [
+          "query",
+          "username"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/users"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.list_user_projects",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "list_user_projects",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists projects for a specific user",
+        "requiredInput": [
+          "path",
+          "user_id"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/users/{user_id}/projects"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.restore_project",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "restore_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Restore a project that is marked for deletion",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/restore"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.gitlab.unarchive_project",
+        "domain": "api",
+        "provider": "gitlab",
+        "verb": "unarchive_project",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Unarchives a project. Requires administrator access or Owner role on the project. This endpoint is idempotent - unarchiving a project that isn't archived doesn't change the project.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/unarchive"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.gitlab.create_branch",
+        "domain": "repo",
+        "provider": "gitlab",
+        "verb": "create_branch",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new branch from another branch or commit",
+        "requiredInput": [
+          "branch",
+          "id",
+          "path",
+          "query",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/repository/branches"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.gitlab.create_file",
+        "domain": "repo",
+        "provider": "gitlab",
+        "verb": "create_file",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Creates a new file in the repository",
+        "requiredInput": [
+          "body",
+          "branch",
+          "commit_message",
+          "content",
+          "file_path",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/repository/files/{file_path}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.gitlab.get_file_content",
+        "domain": "repo",
+        "provider": "gitlab",
+        "verb": "get_file_content",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Gets the content of a file from the repository",
+        "requiredInput": [
+          "file_path",
+          "id",
+          "path",
+          "query",
+          "ref"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/repository/files/{file_path}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.gitlab.list_branches",
+        "domain": "repo",
+        "provider": "gitlab",
+        "verb": "list_branches",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists repository branches for a project",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/repository/branches"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "repo.gitlab.update_file",
+        "domain": "repo",
+        "provider": "gitlab",
+        "verb": "update_file",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Updates an existing file in the repository",
+        "requiredInput": [
+          "body",
+          "branch",
+          "commit_message",
+          "content",
+          "file_path",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/repository/files/{file_path}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "ticket.gitlab.list_project_issues",
+        "domain": "ticket",
+        "provider": "gitlab",
+        "verb": "list_project_issues",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Lists issues for a project",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://gitlab.com/api/v4",
+        "path": "/projects/{id}/issues"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

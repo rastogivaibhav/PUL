@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "lmnt",
+  "displayName": "LMNT",
+  "version": "PUL_0.0.1",
+  "description": "LMNT is an API for text-to-speech and voice cloning.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.lmnt.delete_voice",
+        "domain": "api",
+        "provider": "lmnt",
+        "verb": "delete_voice",
+        "risk": "destructive",
+        "approvalDefault": "required",
+        "description": "Deletes a voice and cancels any pending operations on it. Cannot be undone.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "DELETE",
+        "serverUrl": "https://api.lmnt.com",
+        "path": "/v1/ai/voice/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.lmnt.list_voices",
+        "domain": "api",
+        "provider": "lmnt",
+        "verb": "list_voices",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns a list of voices available to you.",
+        "requiredInput": [
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.lmnt.com",
+        "path": "/v1/ai/voice/list"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.lmnt.speech_advanced",
+        "domain": "api",
+        "provider": "lmnt",
+        "verb": "speech_advanced",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Synthesizes speech from a text string and provides advanced information about the synthesis.",
+        "requiredInput": [
+          "body",
+          "text",
+          "voice"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.lmnt.com",
+        "path": "/v1/ai/speech"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.lmnt.speech_bytes",
+        "domain": "api",
+        "provider": "lmnt",
+        "verb": "speech_bytes",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Synthesizes speech from a text string and returns the audio data as a binary stream.",
+        "requiredInput": [
+          "body",
+          "text",
+          "voice"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.lmnt.com",
+        "path": "/v1/ai/speech/bytes"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.lmnt.update_voice",
+        "domain": "api",
+        "provider": "lmnt",
+        "verb": "update_voice",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Updates metadata for a specific voice. Only provided fields will be changed.",
+        "requiredInput": [
+          "body",
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "PUT",
+        "serverUrl": "https://api.lmnt.com",
+        "path": "/v1/ai/voice/{id}"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.lmnt.voice_info",
+        "domain": "api",
+        "provider": "lmnt",
+        "verb": "voice_info",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Returns details of a specific voice.",
+        "requiredInput": [
+          "id",
+          "path"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://api.lmnt.com",
+        "path": "/v1/ai/voice/{id}"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

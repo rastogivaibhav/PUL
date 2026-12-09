@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "exa_ai",
+  "displayName": "Exa AI",
+  "version": "PUL_0.0.1",
+  "description": "Exa is a search engine made for AIs. Exa finds the exact content you are looking for on the web, with three core functionalities: search, contents, find similar.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.exa_ai.answer",
+        "domain": "api",
+        "provider": "exa_ai",
+        "verb": "answer",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Get an LLM answer to a question informed by Exa search results.",
+        "requiredInput": [
+          "body",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.exa.ai",
+        "path": "/answer"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.exa_ai.findsimilar",
+        "domain": "doc",
+        "provider": "exa_ai",
+        "verb": "findsimilar",
+        "risk": "write",
+        "approvalDefault": "required",
+        "description": "Find similar links to the link provided and optionally get page contents.",
+        "requiredInput": [
+          "body",
+          "url"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.exa.ai",
+        "path": "/findSimilar"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.exa_ai.get_contents",
+        "domain": "doc",
+        "provider": "exa_ai",
+        "verb": "get_contents",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Retrieve contents of documents based on a list of document IDs.",
+        "requiredInput": [
+          "body",
+          "ids"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.exa.ai",
+        "path": "/contents"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "doc.exa_ai.search",
+        "domain": "doc",
+        "provider": "exa_ai",
+        "verb": "search",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Find webpages using Exa’s embeddings-based or Google-style keyword search.",
+        "requiredInput": [
+          "body",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "POST",
+        "serverUrl": "https://api.exa.ai",
+        "path": "/search"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}

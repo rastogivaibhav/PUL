@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "pul.integration-pack/v1",
+  "provider": "serpapi",
+  "displayName": "SerpApi",
+  "version": "1.0",
+  "description": "SerpApi integration for web search, images, news, academic papers, and trends, providing access to Google Search, Images, News, Scholar, and Trends APIs.",
+  "authSchemes": [
+    "api_key"
+  ],
+  "maturity": "L1_generic_rest",
+  "operations": [
+    {
+      "operation": {
+        "name": "api.serpapi.google_images",
+        "domain": "api",
+        "provider": "serpapi",
+        "verb": "google_images",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search for images using Google Images API",
+        "requiredInput": [
+          "engine",
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://serpapi.com",
+        "path": "/search"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.serpapi.google_news",
+        "domain": "api",
+        "provider": "serpapi",
+        "verb": "google_news",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search news articles using Google News API",
+        "requiredInput": [
+          "engine",
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://serpapi.com",
+        "path": "/search.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.serpapi.google_scholar",
+        "domain": "api",
+        "provider": "serpapi",
+        "verb": "google_scholar",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Search academic papers using Google Scholar API",
+        "requiredInput": [
+          "engine",
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://serpapi.com",
+        "path": "/search.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.serpapi.google_search",
+        "domain": "api",
+        "provider": "serpapi",
+        "verb": "google_search",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Perform web searches using Google Search API",
+        "requiredInput": [
+          "engine",
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://serpapi.com",
+        "path": "/search.json"
+      },
+      "source": "external_catalog"
+    },
+    {
+      "operation": {
+        "name": "api.serpapi.google_trends",
+        "domain": "api",
+        "provider": "serpapi",
+        "verb": "google_trends",
+        "risk": "read",
+        "approvalDefault": "none",
+        "description": "Get trending topics and search analytics using Google Trends API",
+        "requiredInput": [
+          "engine",
+          "header",
+          "q",
+          "query"
+        ]
+      },
+      "maturity": "L1_generic_rest",
+      "protocol": "rest",
+      "rest": {
+        "method": "GET",
+        "serverUrl": "https://serpapi.com",
+        "path": "/search.json"
+      },
+      "source": "external_catalog"
+    }
+  ]
+}
