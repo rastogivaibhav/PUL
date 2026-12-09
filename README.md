@@ -183,3 +183,7 @@ See `docs/INTEGRATION_PACKS.md`.
 This build includes the second GA hardening slice: optional SQL repositories with embedded migrations, Alembic migration assets, encrypted local secrets, GitHub connector hardening, transactional approval/receipt helpers, connector credential CLI, minimal MCP bridge, and a minimal admin shell.
 
 See `docs/GA_SLICE2.md`.
+
+## December recovery increment
+
+See [recovery notes](docs/RECOVERY-2026-12-09.md) for security changes, new public-data operations and remaining pilot gates.

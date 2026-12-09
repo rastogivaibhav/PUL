@@ -88,7 +88,7 @@ func cors(next http.Handler) http.Handler {
 				w.Header().Add("Vary", "Origin")
 			}
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-PUL-App-Token, X-PUL-App, X-Request-ID")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-PUL-App-Token, X-PUL-App, X-PUL-Admin-Token, X-Request-ID")
 			w.Header().Set("Access-Control-Expose-Headers", "X-Request-ID")
 			w.Header().Set("Access-Control-Max-Age", "600")
 		}
@@ -129,6 +129,10 @@ func publicApp(a model.App) model.App {
 }
 
 func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
+	if ok, reason := s.authorizeAdmin(r); !ok {
+		write(w, 401, map[string]string{"error": reason})
+		return
+	}
 	var a model.App
 	if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
 		write(w, 400, map[string]string{"error": err.Error()})
@@ -153,6 +157,7 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		a.ApprovalRequired = []string{}
 	}
 	token := ""
+	a.TokenHash = ""
 	if a.TokenHash == "" {
 		token = model.GenerateToken()
 		a.TokenHash = model.HashToken(token)
@@ -180,7 +185,7 @@ func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
 		write(w, 404, map[string]string{"error": "app not found"})
 		return
 	}
-	if ok, reason := s.authorizeExecution(r, app.ID); !ok {
+	if ok, reason := s.authorizeAdmin(r); !ok {
 		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
 		return
 	}
@@ -312,16 +317,17 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 	return s.executeInternal(ctx, req, "none", started, receiptID)
 }
 func (s *Server) authorizeExecution(r *http.Request, appID string) (bool, string) {
-	if os.Getenv("PUL_AUTH_DISABLED") == "true" {
-		return true, "auth disabled"
-	}
+
 	app, ok := s.st.GetApp(appID)
 	if !ok {
 		// Let policy path create the canonical unknown-app receipt/status.
 		return true, "app lookup deferred"
 	}
 	if app.TokenHash == "" {
-		return true, "legacy app without token"
+		if os.Getenv("PUL_ALLOW_LEGACY_TOKENLESS") == "true" {
+			return true, "legacy local mode"
+		}
+		return false, "application has no token"
 	}
 	token := model.BearerToken(r.Header.Get("Authorization"))
 	if token == "" {
@@ -330,7 +336,7 @@ func (s *Server) authorizeExecution(r *http.Request, appID string) (bool, string
 	if token == "" {
 		return false, "missing app token"
 	}
-	if model.HashToken(token) != app.TokenHash {
+	if subtle.ConstantTimeCompare([]byte(model.HashToken(token)), []byte(app.TokenHash)) != 1 {
 		return false, "invalid app token"
 	}
 	return true, "authenticated"
@@ -371,10 +377,19 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", err.Error(), started, forcedApprovalStatus)
 		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: err.Error()}, 500
 	}
+	if os.Getenv("PUL_REQUIRE_LIVE") == "true" && (out["mode"] == "dry_run" || out["mode"] == "catalog_only" || out["mode"] == "synthetic_sandbox") {
+		reason := "provider execution is not live"
+		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", reason, started, forcedApprovalStatus)
+		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason}, 503
+	}
 	s.saveReceipt(receiptID, req, op, dec, model.ExecCompleted, summary(out), "", started, forcedApprovalStatus)
 	return model.ExecutionResult{Status: model.ExecCompleted, ReceiptID: receiptID, Output: out}, 200
 }
 func summary(out map[string]any) string {
+	if digest, ok := out["responseSha256"].(string); ok {
+		b, _ := json.Marshal(map[string]any{"provider": out["provider"], "mode": out["mode"], "responseSha256": digest, "retrievedAt": out["retrievedAt"], "statusCode": out["statusCode"]})
+		return string(b)
+	}
 	b, _ := json.Marshal(out)
 	if len(b) > 220 {
 		return string(b[:220]) + "..."
@@ -467,12 +482,12 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
 		write(w, 400, map[string]string{"error": "expected /v1/approvals/{id}/approve|reject"})
 		return
 	}
-	pending, found := s.st.GetApproval(parts[0])
+	_, found := s.st.GetApproval(parts[0])
 	if !found {
 		write(w, 404, map[string]string{"error": "approval not found"})
 		return
 	}
-	if ok, reason := s.authorizeExecution(r, pending.App); !ok {
+	if ok, reason := s.authorizeAdmin(r); !ok {
 		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
 		return
 	}

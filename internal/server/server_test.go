@@ -21,6 +21,8 @@ import (
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
+	t.Setenv("PUL_ALLOW_LEGACY_TOKENLESS", "true")
+	t.Setenv("PUL_ADMIN_TOKEN", "admin-secret")
 	st, err := store.New(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +86,9 @@ func TestApproveExecutesPendingWrite(t *testing.T) {
 		t.Fatalf("expected one approval")
 	}
 	rr = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/approvals/"+approvals[0].ID+"/approve", nil))
+	reqAdmin := httptest.NewRequest("POST", "/v1/approvals/"+approvals[0].ID+"/approve", nil)
+	reqAdmin.Header.Set("X-PUL-Admin-Token", "admin-secret")
+	s.Handler().ServeHTTP(rr, reqAdmin)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -109,7 +113,9 @@ func TestRejectMarksReceiptRejected(t *testing.T) {
 	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/execute", bytes.NewReader(b)))
 	approvals := s.st.ListApprovals()
 	rr = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/approvals/"+approvals[0].ID+"/reject", nil))
+	reqAdmin := httptest.NewRequest("POST", "/v1/approvals/"+approvals[0].ID+"/reject", nil)
+	reqAdmin.Header.Set("X-PUL-Admin-Token", "admin-secret")
+	s.Handler().ServeHTTP(rr, reqAdmin)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rr.Code)
 	}
@@ -176,7 +182,9 @@ func TestAppRegistrationDoesNotExposeTokenHash(t *testing.T) {
 	s := newTestServer(t)
 	body := bytes.NewBufferString(`{"id":"app_agentcraft","name":"AgentCraft"}`)
 	rr := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/v1/apps", body))
+	adminReq := httptest.NewRequest(http.MethodPost, "/v1/apps", body)
+	adminReq.Header.Set("X-PUL-Admin-Token", "admin-secret")
+	s.Handler().ServeHTTP(rr, adminReq)
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -193,7 +201,7 @@ func TestAppRegistrationDoesNotExposeTokenHash(t *testing.T) {
 	}
 }
 
-func TestSecureAppMutationRequiresItsToken(t *testing.T) {
+func TestSecureAppMutationRequiresAdminToken(t *testing.T) {
 	s := newTestServer(t)
 	token := model.GenerateToken()
 	_ = s.st.UpsertApp(model.App{ID: "app_secure", Status: "active", TokenHash: model.HashToken(token)})
@@ -208,8 +216,15 @@ func TestSecureAppMutationRequiresItsToken(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/v1/apps/app_secure/allow/email.gmail.search", bytes.NewBufferString(`{}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	s.Handler().ServeHTTP(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200 with token, got %d: %s", rr.Code, rr.Body.String())
+	if rr.Code != 401 {
+		t.Fatalf("app self-grant allowed: %d", rr.Code)
+	}
+	rr = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/v1/apps/app_secure/allow/email.gmail.search", nil)
+	req.Header.Set("X-PUL-Admin-Token", "admin-secret")
+	s.Handler().ServeHTTP(rr, req)
+	if rr.Code != 200 {
+		t.Fatalf("admin grant failed %d", rr.Code)
 	}
 }
 
@@ -349,6 +364,7 @@ func TestIdempotencyRejectsDifferentInputWithinApplication(t *testing.T) {
 }
 
 func TestConcurrentIdempotentRequestsExecuteConnectorOnce(t *testing.T) {
+	t.Setenv("PUL_ALLOW_LEGACY_TOKENLESS", "true")
 	st, err := store.New(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -394,7 +410,9 @@ func TestDuplicateAppRegistrationCannotOverwriteIdentity(t *testing.T) {
 	s := newTestServer(t)
 	body := bytes.NewBufferString(`{"id":"app_fixed","name":"First registration"}`)
 	rr := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/v1/apps", body))
+	adminReq := httptest.NewRequest(http.MethodPost, "/v1/apps", body)
+	adminReq.Header.Set("X-PUL-Admin-Token", "admin-secret")
+	s.Handler().ServeHTTP(rr, adminReq)
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("expected first registration to succeed, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -404,7 +422,9 @@ func TestDuplicateAppRegistrationCannotOverwriteIdentity(t *testing.T) {
 	}
 
 	rr = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/v1/apps", bytes.NewBufferString(`{"id":"app_fixed","name":"Attacker replacement"}`)))
+	adminReq = httptest.NewRequest(http.MethodPost, "/v1/apps", bytes.NewBufferString(`{"id":"app_fixed","name":"Attacker replacement"}`))
+	adminReq.Header.Set("X-PUL-Admin-Token", "admin-secret")
+	s.Handler().ServeHTTP(rr, adminReq)
 	if rr.Code != http.StatusConflict {
 		t.Fatalf("expected duplicate registration to return 409, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -504,5 +524,59 @@ func TestMCPCallUsesApplicationScopedIdempotency(t *testing.T) {
 	rrConflict, _ := call("mcp_a", "different")
 	if rrConflict.Code != http.StatusConflict {
 		t.Fatalf("expected same-app MCP key mismatch to return 409, got %d: %s", rrConflict.Code, rrConflict.Body.String())
+	}
+}
+
+func TestAppCannotRegisterOrApproveItself(t *testing.T) {
+	s := newTestServer(t)
+	token := model.GenerateToken()
+	_ = s.st.UpsertApp(model.App{ID: "app_test", Status: "active", TokenHash: model.HashToken(token), AllowedOperations: []string{"ticket.jira.create"}})
+	for _, path := range []string{"/v1/apps", "/v1/apps/app_test/allow/api.rest.post"} {
+		r := httptest.NewRequest("POST", path, strings.NewReader(`{"name":"rogue"}`))
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		if w.Code != 401 {
+			t.Fatalf("privilege escalation %s: %d", path, w.Code)
+		}
+	}
+	body := `{"operation":"ticket.jira.create","caller":{"app":"app_test"},"input":{"summary":"test"}}`
+	r := httptest.NewRequest("POST", "/v1/execute", strings.NewReader(body))
+	r.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 202 {
+		t.Fatalf("expected pending approval: %d", w.Code)
+	}
+	a := s.st.ListApprovals()[0]
+	r = httptest.NewRequest("POST", "/v1/approvals/"+a.ID+"/approve", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 401 {
+		t.Fatalf("self approval: %d", w.Code)
+	}
+	saved, _ := s.st.GetApproval(a.ID)
+	if saved.Status != "pending" {
+		t.Fatal("approval changed")
+	}
+}
+func TestStrictLiveRejectsDryRun(t *testing.T) {
+	s := newTestServer(t)
+	t.Setenv("PUL_REQUIRE_LIVE", "true")
+	t.Setenv("PUL_CONNECTOR_GMAIL_TOKEN", "")
+	_ = s.st.UpsertApp(model.App{ID: "app_test", Status: "active", AllowedOperations: []string{"email.gmail.search"}})
+	w, result := executeRequest(t, s, model.ExecutionRequest{Operation: "email.gmail.search", Caller: model.Caller{App: "app_test"}, Input: map[string]any{"query": "fixture"}})
+	if w.Code != 503 || result.Status != model.ExecFailed {
+		t.Fatalf("false success %d %v", w.Code, result)
+	}
+}
+func TestTokenlessAppDeniedByDefault(t *testing.T) {
+	s := newTestServer(t)
+	t.Setenv("PUL_ALLOW_LEGACY_TOKENLESS", "")
+	_ = s.st.UpsertApp(model.App{ID: "legacy", Status: "active", AllowedOperations: []string{"email.gmail.search"}})
+	w, _ := executeRequest(t, s, model.ExecutionRequest{Operation: "email.gmail.search", Caller: model.Caller{App: "legacy"}})
+	if w.Code != 401 {
+		t.Fatalf("tokenless access allowed: %d", w.Code)
 	}
 }

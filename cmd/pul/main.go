@@ -15,6 +15,7 @@ import (
 	"github.com/vaibhav/pul/connectors/github"
 	"github.com/vaibhav/pul/connectors/gmail"
 	"github.com/vaibhav/pul/connectors/jira"
+	"github.com/vaibhav/pul/connectors/publicdata"
 	"github.com/vaibhav/pul/connectors/rest"
 	"github.com/vaibhav/pul/connectors/servicenow"
 	"github.com/vaibhav/pul/connectors/slack"
@@ -57,7 +58,7 @@ func localSecrets() secret.Store {
 }
 func registry() *connector.Registry {
 	secrets := localSecrets()
-	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets))
+	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets), publicdata.New("ons", secrets), publicdata.New("environment_agency", secrets), publicdata.New("companies_house", secrets))
 	if dir := os.Getenv("PUL_PACKS_DIR"); dir != "" {
 		manifests, err := pack.LoadDir(dir)
 		if err != nil {
@@ -229,7 +230,12 @@ func base() string {
 	return defaultURL
 }
 func get(path string) {
-	resp, err := http.Get(base() + path)
+	req, err := http.NewRequest("GET", base()+path, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	setAuth(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -243,15 +249,21 @@ func post(path string, v any) {
 		log.Fatal(err)
 	}
 	req.Header.Set("content-type", "application/json")
-	if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	setAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer resp.Body.Close()
 	copyPretty(resp.Body)
+}
+func setAuth(req *http.Request) {
+	if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if token := os.Getenv("PUL_ADMIN_TOKEN"); token != "" {
+		req.Header.Set("X-PUL-Admin-Token", token)
+	}
 }
 func copyPretty(r io.Reader) {
 	var v any
