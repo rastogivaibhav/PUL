@@ -1,4 +1,4 @@
-name: Revolut sandbox read smoke
+name: Revolut signed sandbox read smoke
 on:
   workflow_dispatch:
   push:
@@ -23,3 +23,5 @@ jobs:
         env:
           PUL_TEST_REVOLUT_LIVE: "1"
           PUL_CONNECTOR_REVOLUT_TOKEN: ${{ secrets.PUL_CONNECTOR_REVOLUT_TOKEN }}
+
+          PUL_CONNECTOR_REVOLUT_SIGNING_KEY: ${{ secrets.PUL_CONNECTOR_REVOLUT_SIGNING_KEY }}

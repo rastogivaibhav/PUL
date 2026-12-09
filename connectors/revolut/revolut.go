@@ -33,7 +33,10 @@ func(p *Provider)token()(string,error){
  if err!=nil||!ok||strings.TrimSpace(string(b))==""{return "",fmt.Errorf("Revolut sandbox token missing")}
  return strings.TrimSpace(string(b)),nil
 }
-func(p *Provider)Health(context.Context)error{_,err:=p.token();return err}
+func(p *Provider)Health(context.Context)error{
+ if _,err:=p.token();err!=nil{return err}
+ _,err:=p.signingKey();return err
+}
 func(p *Provider)Execute(ctx context.Context,req model.ExecutionRequest)(map[string]any,error){
  path:="/accounts"
  switch req.Operation{
@@ -47,6 +50,7 @@ func(p *Provider)Execute(ctx context.Context,req model.ExecutionRequest)(map[str
  token,err:=p.token();if err!=nil{return nil,err}
  r,err:=http.NewRequestWithContext(ctx,http.MethodGet,origin+path,nil);if err!=nil{return nil,fmt.Errorf("invalid Revolut request")}
  r.Header.Set("Authorization","Bearer "+token);r.Header.Set("Accept","application/json");r.Header.Set("User-Agent","Rasvai-PUL-Sandbox/1.0")
+ if err:=p.signRead(r);err!=nil{return nil,err}
  res,err:=p.client.Do(r);if err!=nil{return nil,fmt.Errorf("Revolut sandbox transport failed")}
  defer res.Body.Close()
  if res.StatusCode!=200{return nil,fmt.Errorf("Revolut sandbox HTTP %d",res.StatusCode)}
@@ -64,7 +68,7 @@ func(p *Provider)Execute(ctx context.Context,req model.ExecutionRequest)(map[str
  data=account
  }
  h:=sha256.Sum256(body)
- return map[string]any{"provider":"revolut","mode":"provider_sandbox","statusCode":res.StatusCode,"retrievedAt":time.Now().UTC().Format(time.RFC3339Nano),"responseSha256":hex.EncodeToString(h[:]),"data":data},nil
+ return map[string]any{"provider":"revolut","mode":"provider_sandbox","requestSigning":"ed25519","statusCode":res.StatusCode,"retrievedAt":time.Now().UTC().Format(time.RFC3339Nano),"responseSha256":hex.EncodeToString(h[:]),"data":data},nil
 }
 func validAccount(a map[string]any)bool{
  id,ok:=a["id"].(string);if !ok||!uid.MatchString(id){return false}

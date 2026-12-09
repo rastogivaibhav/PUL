@@ -3,6 +3,7 @@ import("bytes";"encoding/base64";"encoding/json";"net/http";"net/http/httptest";
 func TestRevolutLiveSandboxRead(t *testing.T){
  if os.Getenv("PUL_TEST_REVOLUT_LIVE")!="1"{t.Skip("explicit sandbox smoke only")}
  if os.Getenv("PUL_CONNECTOR_REVOLUT_TOKEN")==""{t.Fatal("PUL_CONNECTOR_REVOLUT_TOKEN not configured")}
+ if os.Getenv("PUL_CONNECTOR_REVOLUT_SIGNING_KEY")==""{t.Fatal("PUL_CONNECTOR_REVOLUT_SIGNING_KEY not configured")}
  raw,e:=exec.Command("python3","testdata/ags/generate.py").Output();if e!=nil{t.Fatal("fixture signing failed")}
  var f struct{Public string `json:"public"`;Body string `json:"body"`;Grant string `json:"grant"`}
  if json.Unmarshal(raw,&f)!=nil{t.Fatal("fixture invalid")}
@@ -17,7 +18,7 @@ func TestRevolutLiveSandboxRead(t *testing.T){
  var result model.ExecutionResult
  if json.Unmarshal(w.Body.Bytes(),&result)!=nil{t.Fatal("invalid PUL response")}
  if w.Code!=200{t.Fatalf("sandbox read failed: HTTP %d; %s",w.Code,result.Error)}
- if result.Status!=model.ExecCompleted||result.Output["provider"]!="revolut"||result.Output["mode"]!="provider_sandbox"||result.Output["responseSha256"]==nil{t.Fatal("provider evidence missing")}
+ if result.Status!=model.ExecCompleted||result.Output["provider"]!="revolut"||result.Output["mode"]!="provider_sandbox"||result.Output["requestSigning"]!="ed25519"||result.Output["responseSha256"]==nil{t.Fatal("provider evidence missing")}
  receipt,ok:=st.GetReceipt(result.ReceiptID);if !ok||receipt.ExecutionStatus!=model.ExecCompleted||receipt.PolicyReason!="AGS PERMIT decision ags-python-decision"{t.Fatal("correlated receipt missing")}
- t.Log("Revolut Business Sandbox GET /accounts completed through PUL with fixture AGS grant and correlated receipt; account data withheld")
+ t.Log("Revolut Business Sandbox GET /accounts completed through PUL with fixture AGS grant, Revolut Ed25519 request signature and correlated receipt; account data withheld")
 }
