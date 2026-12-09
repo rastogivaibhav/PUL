@@ -19,6 +19,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install cryptography httpx
+      # Validate normalised signing secret without logging key material.
       - run: go test -count=1 -v ./internal/server -run '^TestRevolutLiveSandboxRead$'
         env:
           PUL_TEST_REVOLUT_LIVE: "1"
