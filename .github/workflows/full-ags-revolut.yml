@@ -42,13 +42,28 @@ jobs:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
         run: |
           test -n "$AGS_REPO_READ_TOKEN" || { echo "::error::Configure AGS_REPO_READ_TOKEN with read-only Contents access to ags-sovereign1"; exit 1; }
-      - uses: actions/checkout@v4
-        with:
-          repository: rastogivaibhav/ags-sovereign1
-          ref: 8c324926b004c09a75dec48271eeee4c627ee866
-          token: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          path: ags-source
-          persist-credentials: false
+      - name: Fetch exact AGS revision without unrelated gitlinks
+        env:
+          AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
+          AGS_REVISION: 5f47d3a7e73eab2768a876ff1cf645e0656bf60f
+        run: |
+          set -euo pipefail
+          # Read only the pinned AGS source. NewAGS is a legacy gitlink without
+          # .gitmodules; it is not a dependency of the control-plane Docker build.
+          # Do not store the access token in git config or pass it to either runtime.
+          auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git init ags-source
+          git -C ags-source remote add origin https://github.com/rastogivaibhav/ags-sovereign1.git
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git -C ags-source fetch --no-recurse-submodules --depth=1 origin "$AGS_REVISION"
+          unset auth AGS_REPO_READ_TOKEN
+          git -C ags-source -c submodule.recurse=false checkout --detach FETCH_HEAD
+          test "$(git -C ags-source rev-parse HEAD)" = "$AGS_REVISION"
+          test -f ags-source/services/control-plane/api/server.py
+          test -f ags-source/services/control-plane/Dockerfile
+          test -f ags-source/tests/acceptance/full_governance_http.py
+          echo "PASS exact AGS revision checked out; unrelated gitlinks not initialised"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
