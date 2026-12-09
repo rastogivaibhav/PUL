@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/agsgate"
 	"github.com/vaibhav/pul/internal/model"
 	"github.com/vaibhav/pul/internal/policy"
 )
@@ -371,7 +372,16 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 		}
 		return model.ExecutionResult{Status: model.ExecApprovalRequired, ReceiptID: receiptID, ApprovalID: approvalID}, 202
 	}
-	c, _ := s.reg.ConnectorForOperation(req.Operation)
+	if op.Provider == "starling" || strings.HasPrefix(req.Operation, "banking.starling.") {
+        verdict, err := agsgate.Authorize(ctx, req)
+        if err != nil {
+            denied := model.PolicyDecision{Decision:"deny", Reason:"AGS banking evaluation blocked"}
+            s.saveReceipt(receiptID, req, op, denied, model.ExecFailed, "", "AGS banking evaluation blocked", started, forcedApprovalStatus)
+            return model.ExecutionResult{Status:model.ExecFailed, ReceiptID:receiptID, Error:"AGS banking evaluation blocked"}, 403
+        }
+        dec.Reason = "AGS " + verdict.Verdict + " decision " + verdict.ID
+    }
+    c, _ := s.reg.ConnectorForOperation(req.Operation)
 	out, err := c.Execute(ctx, req)
 	if err != nil {
 		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", err.Error(), started, forcedApprovalStatus)
