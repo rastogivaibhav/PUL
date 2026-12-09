@@ -61,7 +61,7 @@ jobs:
           git -C ags-source -c submodule.recurse=false checkout --detach FETCH_HEAD
           test "$(git -C ags-source rev-parse HEAD)" = "$AGS_REVISION"
           test -f ags-source/services/control-plane/api/server.py
-          test -f ags-source/services/control-plane/Dockerfile
+          test -f ags-source/Dockerfile
           test -f ags-source/tests/acceptance/full_governance_http.py
           echo "PASS exact AGS revision checked out; unrelated gitlinks not initialised"
       - uses: actions/setup-go@v5
