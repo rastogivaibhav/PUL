@@ -22,24 +22,24 @@ import (
 )
 
 type bankingProbe struct {calls int}
-func (*bankingProbe) Provider() string{return "starling"}
-func (*bankingProbe) Operations() []model.Operation{return []model.Operation{{Name:"banking.starling.accounts",Provider:"starling",Risk:model.RiskRead,ApprovalDefault:model.ApprovalNone}}}
+func (*bankingProbe) Provider() string{return "revolut"}
+func (*bankingProbe) Operations() []model.Operation{return []model.Operation{{Name:"banking.revolut.accounts",Provider:"revolut",Risk:model.RiskRead,ApprovalDefault:model.ApprovalNone}}}
 func (*bankingProbe) Health(context.Context)error{return nil}
 func(p *bankingProbe) Execute(context.Context,model.ExecutionRequest)(map[string]any,error){p.calls++;return map[string]any{"mode":"provider_sandbox"},nil}
 
-func TestStarlingRequiresAGSGate(t *testing.T){
+func TestRevolutRequiresAGSGate(t *testing.T){
  t.Setenv("PUL_AGS_URL","")
  t.Setenv("PUL_AGS_API_KEY","")
  t.Setenv("PUL_ALLOW_LEGACY_TOKENLESS","false")
  st,err:=store.New(filepath.Join(t.TempDir(),"state.json"));if err!=nil{t.Fatal(err)}
  token:=model.GenerateToken()
- if err=st.UpsertApp(model.App{ID:"bank-app",Status:"active",TokenHash:model.HashToken(token),AllowedOperations:[]string{"banking.starling.accounts"}});err!=nil{t.Fatal(err)}
+ if err=st.UpsertApp(model.App{ID:"bank-app",Status:"active",TokenHash:model.HashToken(token),AllowedOperations:[]string{"banking.revolut.accounts"}});err!=nil{t.Fatal(err)}
  probe:=&bankingProbe{}
  s:=New(st,connector.NewRegistry(probe))
- body,_:=json.Marshal(model.ExecutionRequest{Operation:"banking.starling.accounts",Caller:model.Caller{App:"bank-app",Agent:"bank-agent"}})
+ body,_:=json.Marshal(model.ExecutionRequest{Operation:"banking.revolut.accounts",Caller:model.Caller{App:"bank-app",Agent:"bank-agent"}})
  for _,path:=range []string{"/v1/execute","/mcp/call"}{
  b:=body
- if path=="/mcp/call"{b=[]byte(`{"tool":"banking_starling_accounts","input":{},"caller":{"app":"bank-app","agent":"bank-agent"}}`)}
+ if path=="/mcp/call"{b=[]byte(`{"tool":"banking_revolut_accounts","input":{},"caller":{"app":"bank-app","agent":"bank-agent"}}`)}
  r:=httptest.NewRequest(http.MethodPost,path,bytes.NewReader(b));r.Header.Set("Authorization","Bearer "+token)
  w:=httptest.NewRecorder();s.Handler().ServeHTTP(w,r)
  if w.Code!=403{t.Fatalf("%s: expected 403, got %d: %s",path,w.Code,w.Body.String())}
@@ -50,7 +50,7 @@ func TestStarlingRequiresAGSGate(t *testing.T){
  for _,r:=range receipts{if r.PolicyDecision!="deny"||r.ExecutionStatus!=model.ExecFailed{t.Fatal("incorrect denial receipt")}}
 }
 
-func TestSignedStarlingExecutionRejectsReplay(t *testing.T){
+func TestSignedRevolutExecutionRejectsReplay(t *testing.T){
  pub,priv,_:=ed25519.GenerateKey(rand.Reader)
  enc:=base64.RawURLEncoding
  t.Setenv("PUL_AGS_ED25519_PUBLIC_KEY",enc.EncodeToString(pub))
@@ -59,12 +59,12 @@ func TestSignedStarlingExecutionRejectsReplay(t *testing.T){
  t.Setenv("PUL_AGS_BANKING_AGENT","bank-agent")
  st,err:=store.New(filepath.Join(t.TempDir(),"state.json"));if err!=nil{t.Fatal(err)}
  token:=model.GenerateToken()
- if err=st.UpsertApp(model.App{ID:"bank-app",Status:"active",TokenHash:model.HashToken(token),AllowedOperations:[]string{"banking.starling.accounts"}});err!=nil{t.Fatal(err)}
+ if err=st.UpsertApp(model.App{ID:"bank-app",Status:"active",TokenHash:model.HashToken(token),AllowedOperations:[]string{"banking.revolut.accounts"}});err!=nil{t.Fatal(err)}
  probe:=&bankingProbe{}
  s:=New(st,connector.NewRegistry(probe))
- req:=model.ExecutionRequest{Operation:"banking.starling.accounts",Caller:model.Caller{App:"bank-app",Agent:"bank-agent"},IdempotencyKey:"unique-grant"}
+ req:=model.ExecutionRequest{Operation:"banking.revolut.accounts",Caller:model.Caller{App:"bank-app",Agent:"bank-agent"},IdempotencyKey:"unique-grant"}
  body,_:=json.Marshal(req);h:=sha256.Sum256(body);now:=time.Now().Unix()
- claims:=agsgate.Claims{Issuer:"ags-sovereign",Audience:"pul-starling-sandbox-v1",Tenant:"tenant",App:"bank-app",Agent:"bank-agent",Operation:req.Operation,DecisionID:"d1",Verdict:"PERMIT",Nonce:req.IdempotencyKey,BodySHA256:hex.EncodeToString(h[:]),IssuedAt:now,ExpiresAt:now+30}
+ claims:=agsgate.Claims{Issuer:"ags-sovereign",Audience:"pul-revolut-sandbox-v1",Tenant:"tenant",App:"bank-app",Agent:"bank-agent",Operation:req.Operation,DecisionID:"d1",Verdict:"PERMIT",Nonce:req.IdempotencyKey,BodySHA256:hex.EncodeToString(h[:]),IssuedAt:now,ExpiresAt:now+30}
  payload,_:=json.Marshal(claims);grant:=enc.EncodeToString(payload)+"."+enc.EncodeToString(ed25519.Sign(priv,payload))
  call:=func(b []byte,g string)int{
  r:=httptest.NewRequest(http.MethodPost,"/v1/execute",bytes.NewReader(b));r.Header.Set("Authorization","Bearer "+token);r.Header.Set("X-AGS-Execution-Grant",g)

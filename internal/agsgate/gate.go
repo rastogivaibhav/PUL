@@ -34,7 +34,7 @@ func WithVerifiedGrant(ctx context.Context,c Claims) context.Context {return con
 func VerifiedGrant(ctx context.Context)(Claims,bool){c,ok:=ctx.Value(ctxKey{}).(Claims);return c,ok}
 func Verify(token string,body []byte,req model.ExecutionRequest,now time.Time)(Claims,error){
  fail:=func()(Claims,error){return Claims{},fmt.Errorf("missing or invalid AGS execution grant")}
- if len(token)>8192{return fail()}
+ if len(token)>8192 || !strings.HasPrefix(req.Operation,"banking.revolut.") {return fail()}
  tenant,app,agent:=os.Getenv("PUL_AGS_TENANT"),os.Getenv("PUL_AGS_BANKING_APP"),os.Getenv("PUL_AGS_BANKING_AGENT")
  if tenant==""||app==""||agent==""||req.Caller.App!=app||req.Caller.Agent!=agent{return fail()}
  enc:=base64.RawURLEncoding.Strict()
@@ -45,6 +45,6 @@ func Verify(token string,body []byte,req model.ExecutionRequest,now time.Time)(C
  var c Claims
  if json.Unmarshal(payload,&c)!=nil{return fail()}
  h:=sha256.Sum256(body);n:=now.Unix()
- if c.Issuer!="ags-sovereign"||c.Audience!="pul-starling-sandbox-v1"||c.Tenant!=tenant||c.App!=app||c.Agent!=agent||c.Operation!=req.Operation||c.DecisionID==""||c.Nonce==""||len(c.Nonce)>128||c.Nonce!=req.IdempotencyKey||c.BodySHA256!=hex.EncodeToString(h[:])||c.IssuedAt<=0||c.IssuedAt>n+5||c.ExpiresAt<=n||c.ExpiresAt<=c.IssuedAt||c.ExpiresAt-c.IssuedAt>60||(c.Verdict!="PERMIT"&&c.Verdict!="PERMIT_LOG"){return fail()}
+ if c.Issuer!="ags-sovereign"||c.Audience!="pul-revolut-sandbox-v1"||c.Tenant!=tenant||c.App!=app||c.Agent!=agent||c.Operation!=req.Operation||c.DecisionID==""||c.Nonce==""||len(c.Nonce)>128||c.Nonce!=req.IdempotencyKey||c.BodySHA256!=hex.EncodeToString(h[:])||c.IssuedAt<=0||c.IssuedAt>n+5||c.ExpiresAt<=n||c.ExpiresAt<=c.IssuedAt||c.ExpiresAt-c.IssuedAt>60||(c.Verdict!="PERMIT"&&c.Verdict!="PERMIT_LOG"){return fail()}
  return c,nil
 }

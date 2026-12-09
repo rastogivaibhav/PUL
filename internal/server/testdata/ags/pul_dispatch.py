@@ -1,4 +1,4 @@
-"""Server-owned, read-only AGS to PUL execution grants for Starling sandbox."""
+"""Server-owned, read-only AGS to PUL execution grants for Revolut sandbox."""
 from __future__ import annotations
 
 import base64
@@ -15,9 +15,8 @@ import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 OPERATIONS = {
-    "banking.starling.accounts": set(),
-    "banking.starling.balance": {"account_uid"},
-    "banking.starling.transactions": {"account_uid", "category_uid", "from", "to"},
+    "banking.revolut.accounts": set(),
+    "banking.revolut.balance": {"account_id"},
 }
 
 
@@ -83,7 +82,7 @@ def grant(c: Config, payload: dict[str, Any], decision: dict[str, Any]) -> tuple
     raw = encode(payload)
     now = int(time.time())
     claims = encode({
-        "iss": "ags-sovereign", "aud": "pul-starling-sandbox-v1", "tenant": c.tenant,
+        "iss": "ags-sovereign", "aud": "pul-revolut-sandbox-v1", "tenant": c.tenant,
         "app": c.app, "agent": c.agent, "operation": payload["operation"],
         "decision_id": decision["id"], "verdict": verdict, "nonce": payload["idempotencyKey"],
         "body_sha256": hashlib.sha256(raw).hexdigest(), "iat": now, "exp": now + 30,
@@ -111,6 +110,6 @@ async def dispatch(c: Config, raw: bytes, signed: str) -> dict[str, Any]:
     if not isinstance(result, dict) or result.get("status") != "completed" or not result.get("receiptId"):
         raise RuntimeError("PUL did not confirm execution")
     output = result.get("output")
-    if not isinstance(output, dict) or output.get("provider") != "starling" or output.get("mode") != "provider_sandbox" or not output.get("responseSha256"):
+    if not isinstance(output, dict) or output.get("provider") != "revolut" or output.get("mode") != "provider_sandbox" or not output.get("responseSha256"):
         raise RuntimeError("PUL did not confirm provider sandbox response")
     return result

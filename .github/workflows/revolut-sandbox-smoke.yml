@@ -1,0 +1,25 @@
+name: Revolut sandbox read smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/starling-governed-read"]
+    paths:
+      - ".github/workflows/revolut-sandbox-smoke.yml"
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install cryptography httpx
+      - run: go test -count=1 -v ./internal/server -run '^TestRevolutLiveSandboxRead$'
+        env:
+          PUL_TEST_REVOLUT_LIVE: "1"
+          PUL_CONNECTOR_REVOLUT_TOKEN: ${{ secrets.PUL_CONNECTOR_REVOLUT_TOKEN }}

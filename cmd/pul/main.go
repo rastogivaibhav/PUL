@@ -19,7 +19,7 @@ import (
 	"github.com/vaibhav/pul/connectors/rest"
 	"github.com/vaibhav/pul/connectors/servicenow"
 	"github.com/vaibhav/pul/connectors/slack"
-	"github.com/vaibhav/pul/connectors/starling"
+	"github.com/vaibhav/pul/connectors/revolut"
 	"github.com/vaibhav/pul/internal/catalog"
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/model"
@@ -59,7 +59,7 @@ func localSecrets() secret.Store {
 }
 func registry() *connector.Registry {
 	secrets := localSecrets()
-	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets), publicdata.New("ons", secrets), publicdata.New("environment_agency", secrets), publicdata.New("companies_house", secrets), starling.New(secrets))
+	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets), publicdata.New("ons", secrets), publicdata.New("environment_agency", secrets), publicdata.New("companies_house", secrets), revolut.New(secrets))
 	if dir := os.Getenv("PUL_PACKS_DIR"); dir != "" {
 		manifests, err := pack.LoadDir(dir)
 		if err != nil {

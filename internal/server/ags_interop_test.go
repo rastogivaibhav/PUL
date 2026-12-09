@@ -28,7 +28,7 @@ func TestAGSInteroperability(t *testing.T) {
  t.Setenv("PUL_AGS_TENANT","tenant");t.Setenv("PUL_AGS_BANKING_APP","bank-app");t.Setenv("PUL_AGS_BANKING_AGENT","bank-agent")
  st,err:=store.New(filepath.Join(t.TempDir(),"state.json"));if err!=nil{t.Fatal(err)}
  token:=model.GenerateToken()
- if err=st.UpsertApp(model.App{ID:"bank-app",Status:"active",TokenHash:model.HashToken(token),AllowedOperations:[]string{"banking.starling.accounts"}});err!=nil{t.Fatal(err)}
+ if err=st.UpsertApp(model.App{ID:"bank-app",Status:"active",TokenHash:model.HashToken(token),AllowedOperations:[]string{"banking.revolut.accounts"}});err!=nil{t.Fatal(err)}
  probe:=&bankingProbe{};s:=New(st,connector.NewRegistry(probe))
  call:=func(body []byte,grant string)int{r:=httptest.NewRequest(http.MethodPost,"/v1/execute",bytes.NewReader(body));r.Header.Set("Authorization","Bearer "+token);r.Header.Set("X-AGS-Execution-Grant",grant);w:=httptest.NewRecorder();s.Handler().ServeHTTP(w,r);return w.Code}
  if got:=call(body,"");got!=403{t.Fatalf("unsigned: %d",got)}

@@ -295,7 +295,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx:=r.Context()
-    if s.isStarling(req.Operation) {
+    if s.isBankingSandbox(req.Operation) {
         app,exists:=s.st.GetApp(req.Caller.App)
         grant,err:=agsgate.Verify(r.Header.Get("X-AGS-Execution-Grant"),body,req,started)
         if !exists || app.TokenHash=="" || err!=nil {
@@ -312,21 +312,21 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	write(w, code, res)
 }
 
-func (s *Server) isStarling(operation string) bool {
+func (s *Server) isBankingSandbox(operation string) bool {
     op,ok:=findOp(s.reg.Operations(),operation)
-    return strings.HasPrefix(operation,"banking.starling.") || (ok && op.Provider=="starling")
+    return strings.HasPrefix(operation,"banking.revolut.") || strings.HasPrefix(operation,"banking.starling.") || (ok && (op.Provider=="revolut" || op.Provider=="starling"))
 }
 func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (model.ExecutionResult, int) {
     // The dedicated banking app is never a generic tool executor.
-    if bankApp:=os.Getenv("PUL_AGS_BANKING_APP");bankApp!="" && req.Caller.App==bankApp && !s.isStarling(req.Operation) {
-        reason:="banking application is restricted to Starling"
+    if bankApp:=os.Getenv("PUL_AGS_BANKING_APP");bankApp!="" && req.Caller.App==bankApp && !s.isBankingSandbox(req.Operation) {
+        reason:="banking application is restricted to the selected sandbox"
         req.IdempotencyKey=""
         id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
         s.saveReceipt(id,req,model.Operation{Name:req.Operation},model.PolicyDecision{Decision:"deny",Reason:reason},model.ExecFailed,"",reason,started,"none")
         return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,Error:reason},403
     }
 
-	if s.isStarling(req.Operation) {
+	if s.isBankingSandbox(req.Operation) {
         if _,ok:=agsgate.VerifiedGrant(ctx);!ok {
             reason:="AGS signed execution grant required"
             id:=fmt.Sprintf("rec_%d",time.Now().UnixNano())
@@ -344,7 +344,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 			return model.ExecutionResult{Status: model.ExecFailed, Error: err.Error()}, http.StatusInternalServerError
 		}
 		if exists {
-            if s.isStarling(req.Operation) {return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:rec.ID,Error:"AGS grant already used"},409}
+            if s.isBankingSandbox(req.Operation) {return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:rec.ID,Error:"AGS grant already used"},409}
 			if rec.Operation != req.Operation || rec.InputHash != requestHash {
 				return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: rec.ID, Error: "idempotency key already used for a different request"}, http.StatusConflict
 			}
@@ -403,7 +403,7 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", dec.Reason, started, "none")
 		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: dec.Reason}, 403
 	}
-	if s.isStarling(req.Operation) {
+	if s.isBankingSandbox(req.Operation) {
         grant,ok:=agsgate.VerifiedGrant(ctx)
         if !ok || forcedApprovalStatus=="approved" || dec.ApprovalRequired {
             reason:="AGS grant required; local banking approval unavailable"
