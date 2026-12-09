@@ -1,0 +1,19 @@
+name: AGS Python to PUL Go contract
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  interoperability:
+    runs-on: ubuntu-latest
+    env:
+      PUL_TEST_AGS_INTEROP: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install cryptography httpx
+      - run: go test -race -count=1 -v ./internal/server -run TestAGSInteroperability

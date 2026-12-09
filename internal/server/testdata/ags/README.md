@@ -1,0 +1,3 @@
+# Cross-language acceptance fixture
+
+pul_dispatch.py is an exact test-only snapshot of AGS Sovereign services/control-plane/api/pul_dispatch.py at commit caf2397773944032a1c77d87eab4fe29a89e5644. It is not imported by the PUL production runtime. generate.py uses the original Python signing functions with an ephemeral key. The real Go server validates the result, checks request tampering, replay, unsigned rejection and correlated receipt creation. The Starling connector is replaced by a counting test double. This is an interoperability contract test, not full live AGS governance or bank API execution. Update the pinned snapshot whenever the AGS signing contract changes.
