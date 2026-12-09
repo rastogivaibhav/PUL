@@ -1,44 +1,50 @@
-// Package agsgate makes a server-to-server governance evaluation before banking reads.
+// Package agsgate verifies one-time, action-bound Ed25519 grants issued by AGS.
 package agsgate
 
 import (
- "bytes"
  "context"
+ "crypto/ed25519"
+ "crypto/sha256"
+ "encoding/base64"
+ "encoding/hex"
  "encoding/json"
  "fmt"
- "io"
- "net/http"
- "net/url"
  "os"
  "strings"
  "time"
 
  "github.com/vaibhav/pul/internal/model"
 )
-
-type Decision struct { ID string `json:"id"`; AgentID string `json:"agent_id"`; Verdict string `json:"verdict"` }
-func Authorize(ctx context.Context, req model.ExecutionRequest) (Decision,error) {
- base:=strings.TrimRight(os.Getenv("PUL_AGS_URL"),"/")
- key:=os.Getenv("PUL_AGS_API_KEY")
- app:=os.Getenv("PUL_AGS_BANKING_APP")
- agent:=os.Getenv("PUL_AGS_BANKING_AGENT")
- if key==""||app==""||agent==""||req.Caller.App!=app||req.Caller.Agent!=agent {return Decision{},fmt.Errorf("AGS banking identity or configuration missing")}
- u,err:=url.Parse(base)
- if err!=nil||u.Scheme!="https"||u.Host==""||u.User!=nil||u.RawQuery!=""||u.Fragment!=""||u.Path!="" {return Decision{},fmt.Errorf("AGS HTTPS origin required")}
- client:=&http.Client{Timeout:10*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
- return evaluate(ctx,client,base,key,agent,req)
+type Claims struct {
+ Issuer string `json:"iss"`
+ Audience string `json:"aud"`
+ Tenant string `json:"tenant"`
+ App string `json:"app"`
+ Agent string `json:"agent"`
+ Operation string `json:"operation"`
+ DecisionID string `json:"decision_id"`
+ Verdict string `json:"verdict"`
+ Nonce string `json:"nonce"`
+ BodySHA256 string `json:"body_sha256"`
+ IssuedAt int64 `json:"iat"`
+ ExpiresAt int64 `json:"exp"`
 }
-func evaluate(ctx context.Context, client *http.Client, base,key,agent string,req model.ExecutionRequest)(Decision,error){
- payload:=map[string]any{"agent_id":agent,"action_type":req.Operation,"target":"starling_sandbox","parameters":req.Input,"context":map[string]any{"pul_app":req.Caller.App,"input_hash":model.HashInput(req.Input),"environment":"sandbox"},"side_effect":"REVERSIBLE"}
- b,err:=json.Marshal(payload);if err!=nil{return Decision{},fmt.Errorf("invalid AGS request")}
- r,err:=http.NewRequestWithContext(ctx,http.MethodPost,base+"/evaluate",bytes.NewReader(b));if err!=nil{return Decision{},fmt.Errorf("invalid AGS request")}
- r.Header.Set("X-AGS-KEY",key);r.Header.Set("Content-Type","application/json");r.Header.Set("Accept","application/json")
- res,err:=client.Do(r);if err!=nil{return Decision{},fmt.Errorf("AGS unavailable")}
- defer res.Body.Close()
- if res.StatusCode!=200{return Decision{},fmt.Errorf("AGS returned HTTP %d",res.StatusCode)}
- raw,err:=io.ReadAll(io.LimitReader(res.Body,65537));if err!=nil||len(raw)>65536{return Decision{},fmt.Errorf("invalid AGS response")}
- var d Decision
- if json.Unmarshal(raw,&d)!=nil||d.ID==""||d.AgentID!=agent{return Decision{},fmt.Errorf("invalid AGS decision")}
- if d.Verdict!="PERMIT"&&d.Verdict!="PERMIT_LOG"{return d,fmt.Errorf("AGS did not permit action")}
- return d,nil
+type ctxKey struct{}
+func WithVerifiedGrant(ctx context.Context,c Claims) context.Context {return context.WithValue(ctx,ctxKey{},c)}
+func VerifiedGrant(ctx context.Context)(Claims,bool){c,ok:=ctx.Value(ctxKey{}).(Claims);return c,ok}
+func Verify(token string,body []byte,req model.ExecutionRequest,now time.Time)(Claims,error){
+ fail:=func()(Claims,error){return Claims{},fmt.Errorf("missing or invalid AGS execution grant")}
+ if len(token)>8192{return fail()}
+ tenant,app,agent:=os.Getenv("PUL_AGS_TENANT"),os.Getenv("PUL_AGS_BANKING_APP"),os.Getenv("PUL_AGS_BANKING_AGENT")
+ if tenant==""||app==""||agent==""||req.Caller.App!=app||req.Caller.Agent!=agent{return fail()}
+ enc:=base64.RawURLEncoding.Strict()
+ pub,err:=enc.DecodeString(os.Getenv("PUL_AGS_ED25519_PUBLIC_KEY"));if err!=nil||len(pub)!=ed25519.PublicKeySize{return fail()}
+ parts:=strings.Split(token,".");if len(parts)!=2{return fail()}
+ payload,e:=enc.DecodeString(parts[0]);sig,e2:=enc.DecodeString(parts[1])
+ if e!=nil||e2!=nil||len(sig)!=ed25519.SignatureSize||!ed25519.Verify(ed25519.PublicKey(pub),payload,sig){return fail()}
+ var c Claims
+ if json.Unmarshal(payload,&c)!=nil{return fail()}
+ h:=sha256.Sum256(body);n:=now.Unix()
+ if c.Issuer!="ags-sovereign"||c.Audience!="pul-starling-sandbox-v1"||c.Tenant!=tenant||c.App!=app||c.Agent!=agent||c.Operation!=req.Operation||c.DecisionID==""||c.Nonce==""||len(c.Nonce)>128||c.Nonce!=req.IdempotencyKey||c.BodySHA256!=hex.EncodeToString(h[:])||c.IssuedAt<=0||c.IssuedAt>n+5||c.ExpiresAt<=n||c.ExpiresAt<=c.IssuedAt||c.ExpiresAt-c.IssuedAt>60||(c.Verdict!="PERMIT"&&c.Verdict!="PERMIT_LOG"){return fail()}
+ return c,nil
 }
