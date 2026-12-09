@@ -30,9 +30,9 @@ func TestStarlingRequiresAGSGate(t *testing.T){
  probe:=&bankingProbe{}
  s:=New(st,connector.NewRegistry(probe))
  body,_:=json.Marshal(model.ExecutionRequest{Operation:"banking.starling.accounts",Caller:model.Caller{App:"bank-app",Agent:"bank-agent"}})
- for _,path:=range []string{"/v1/execute","/v1/mcp/call"}{
+ for _,path:=range []string{"/v1/execute","/mcp/call"}{
  b:=body
- if path=="/v1/mcp/call"{b=[]byte(`{"tool":"banking_starling_accounts","input":{},"caller":{"app":"bank-app","agent":"bank-agent"}}`)}
+ if path=="/mcp/call"{b=[]byte(`{"tool":"banking_starling_accounts","input":{},"caller":{"app":"bank-app","agent":"bank-agent"}}`)}
  r:=httptest.NewRequest(http.MethodPost,path,bytes.NewReader(b));r.Header.Set("Authorization","Bearer "+token)
  w:=httptest.NewRecorder();s.Handler().ServeHTTP(w,r)
  if w.Code!=403{t.Fatalf("%s: expected 403, got %d: %s",path,w.Code,w.Body.String())}
