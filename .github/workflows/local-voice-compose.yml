@@ -1,4 +1,4 @@
-name: Local full stack compose validation
+name: One-click Docker voice app
 on:
   workflow_dispatch:
   push:
@@ -9,15 +9,16 @@ permissions:
 jobs:
   local-compose:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 478c7fd620f10a6d2f3cfc8d494193e524377e5e
           persist-credentials: false
       - name: Fetch exact AGS source
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: e5a3f96fd9badbb3de37d285c948cecb9bd58e1b
+          AGS_REVISION: 44aaaed8eb6a9e0e40c878e5deec118e5c7904a1
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
@@ -29,27 +30,65 @@ jobs:
           unset auth AGS_REPO_READ_TOKEN
           git -C ags-source -c submodule.recurse=false checkout --detach FETCH_HEAD
           test "$(git -C ags-source rev-parse HEAD)" = "$AGS_REVISION"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python -m pip install httpx==0.28.1 cryptography==45.0.7
-      - name: Build and start exact local compose stack, without provider credentials
+      - name: Assemble private source-only Windows distribution
         run: |
           set -euo pipefail
-          config=$(python ags-source/examples/voice_identity_lab/local-stack/local_config.py)
+          dest="$RUNNER_TEMP/rasvai-voice-one-click"
+          mkdir -p "$dest/ags-source" "$dest/pul-source"
+          git -C ags-source archive HEAD Dockerfile requirements.txt alembic.ini alembic libs services ags_cli ags_connectors examples/voice_identity_lab | tar -xf - -C "$dest/ags-source"
+          git archive HEAD | tar -xf - -C "$dest/pul-source"
+          lab="$dest/ags-source/examples/voice_identity_lab/local-stack"
+          cp "$lab/Start.cmd" "$lab/Stop.cmd" "$lab/Launch.ps1" "$dest/"
+          cp "$lab/ONE-CLICK.md" "$dest/README.md"
+          git -C ags-source rev-parse HEAD > "$dest/AGS_REVISION"
+          git rev-parse HEAD > "$dest/PUL_REVISION"
+          pwsh -NoProfile -Command '$e=$null;$t=$null;[System.Management.Automation.Language.Parser]::ParseFile("'"$dest"'/Launch.ps1",[ref]$t,[ref]$e)|Out-Null;if($e){$e|Out-String|Write-Error;exit 1}'
+          test -f "$dest/ags-source/Dockerfile" && test -f "$dest/pul-source/Dockerfile"
+          echo "PASS package sources and PowerShell syntax"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rasvai-voice-one-click-source-candidate
+          path: ${{ runner.temp }}/rasvai-voice-one-click/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build real Docker voice image and exercise offline models
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/rasvai-voice-one-click/ags-source/examples/voice_identity_lab"
+          image="rasvai-voice-models:44aaaed8eb6a9e0e40c878e5deec118e5c7904a1"
+          docker build -t "$image" -f "$lab/local-stack/Dockerfile.voice" "$lab"
+          docker run --rm --network none "$image" python smoke_models.py
+          docker run --rm --network none "$image" python smoke_conversation.py
+      - name: Start complete packaged app and test actual private runtime
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/rasvai-voice-one-click"
+          export VOICE_LOCAL_PUL_DIR="$dest/pul-source"
+          export VOICE_LOCAL_IMAGE="rasvai-voice-models:44aaaed8eb6a9e0e40c878e5deec118e5c7904a1"
+          config=$(docker run --rm --network none --entrypoint python "$VOICE_LOCAL_IMAGE" /app/local_config.py)
           while IFS= read -r item; do
             echo "::add-mask::${item#*=}"
             export "$item"
-          done < <(printf '%s' "$config" | python -c 'import json,sys;print("\n".join(k+"="+v for k,v in json.load(sys.stdin).items()))')
+          done < <(printf '%s' "$config" | python3 -c 'import json,sys;print("\n".join(k+"="+v for k,v in json.load(sys.stdin).items()))')
           unset config
-          export VOICE_LOCAL_PUL_DIR="$GITHUB_WORKSPACE"
-          export AGS_API_KEYS="$VOICE_LOCAL_OPERATOR"
-          export AGS_ADMIN_KEYS="$VOICE_LOCAL_ADMIN"
-          compose=ags-source/examples/voice_identity_lab/local-stack/compose.yml
+          compose="$dest/ags-source/examples/voice_identity_lab/local-stack/compose-one-click.yml"
           trap 'docker compose -f "$compose" down -v' EXIT
-          docker compose -f "$compose" up -d --build --wait
+          docker compose -f "$compose" up -d --build --wait --wait-timeout 360
           docker compose -f "$compose" ps
-          python ags-source/examples/voice_identity_lab/smoke_ags_identity.py
-          python -c 'import httpx,os;r=httpx.post("http://127.0.0.1:8000/v1/banking/revolut/execute",headers={"X-AGS-KEY":os.environ["AGS_API_KEYS"]},json={"operation":"banking.revolut.accounts","input":{}},trust_env=False);assert r.status_code in (403,503);print("PASS local verification-only stack cannot execute banking")'
-          test -z "$(docker compose -f "$compose" port pul 8080 2>/dev/null || true)"
-          echo "PASS full local AGS, PUL and PostgreSQL compose services; no exposed PUL port or provider secrets"
+          curl --noproxy '*' -fsS http://localhost:8765/state | python3 -c 'import sys,json;s=json.load(sys.stdin);assert s["execution_enabled"] is False and s["registered"] is False'
+          test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:8765/state)" = "403"
+          test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' -H 'Origin: http://localhost:8765' -H 'Content-Type: application/json' -d '{"purpose":"verify"}' http://localhost:8765/voice/challenge)" = "401"
+          docker compose -f "$compose" exec -T voice python check-container.py
+          for service in ags pul postgres voice; do
+            cid=$(docker compose -f "$compose" ps -q "$service")
+            docker inspect --format '{{json .HostConfig.PortBindings}}' "$cid" | python3 -c 'import json,sys;assert not json.load(sys.stdin)'
+          done
+          cid=$(docker compose -f "$compose" ps -q browser)
+          docker inspect --format '{{json .HostConfig.PortBindings}}' "$cid" | python3 -c 'import json,sys;p=json.load(sys.stdin);assert p=={"8080/tcp":[{"HostIp":"127.0.0.1","HostPort":"8765"}]}'
+          docker compose -f "$compose" restart ags
+          for attempt in $(seq 1 40); do
+            if docker compose -f "$compose" exec -T ags python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=2)" >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker compose -f "$compose" exec -T voice python check-container.py
+          echo "PASS full Docker stack; only localhost UI published; proof verification works after AGS restart"
