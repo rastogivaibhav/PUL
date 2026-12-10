@@ -18,7 +18,7 @@ jobs:
       - name: Fetch exact AGS source
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: 7d75193044a046019c8f4c9078a64ee6c6c7711a
+          AGS_REVISION: d7fe4f0ef8a348637e1203af853ebf17d19a24c5
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/rasvai-voice-one-click/ags-source/examples/voice_identity_lab"
-          image="rasvai-voice-models:7d75193044a046019c8f4c9078a64ee6c6c7711a"
+          image="rasvai-voice-models:d7fe4f0ef8a348637e1203af853ebf17d19a24c5"
           docker build -t "$image" -f "$lab/local-stack/Dockerfile.voice" "$lab"
           docker run --rm --network none "$image" python test_offline_speaker.py
           docker run --rm --network none "$image" python smoke_models.py
@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           dest="$RUNNER_TEMP/rasvai-voice-one-click"
           export VOICE_LOCAL_PUL_DIR="$dest/pul-source"
-          export VOICE_LOCAL_IMAGE="rasvai-voice-models:7d75193044a046019c8f4c9078a64ee6c6c7711a"
+          export VOICE_LOCAL_IMAGE="rasvai-voice-models:d7fe4f0ef8a348637e1203af853ebf17d19a24c5"
           config=$(docker run --rm --network none --entrypoint python "$VOICE_LOCAL_IMAGE" /app/local_config.py)
           while IFS= read -r item; do
             echo "::add-mask::${item#*=}"
