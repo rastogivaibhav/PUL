@@ -18,7 +18,7 @@ jobs:
       - name: Fetch exact AGS source
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: d024c2b8352bb7e9817708bbced40194860b76fc
+          AGS_REVISION: f45def3d2acfdf6c1ee848d94e1ef5e4df0a85a7
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
@@ -55,11 +55,11 @@ jobs:
           path: ${{ runner.temp }}/rasvai-voice-one-click/
           if-no-files-found: error
           retention-days: 30
-      - name: Build real Docker voice image and exercise offline models
+      - name: Build real Docker LFM3 Audio image and exercise offline models
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/rasvai-voice-one-click/ags-source/examples/voice_identity_lab"
-          image="rasvai-voice-models:d024c2b8352bb7e9817708bbced40194860b76fc"
+          image="rasvai-voice-models:f45def3d2acfdf6c1ee848d94e1ef5e4df0a85a7"
           docker build -t "$image" -f "$lab/local-stack/Dockerfile.voice" "$lab"
           docker run --rm --network none "$image" python test_offline_speaker.py
           docker run --rm --network none "$image" python smoke_models.py
@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           dest="$RUNNER_TEMP/rasvai-voice-one-click"
           export VOICE_LOCAL_PUL_DIR="$dest/pul-source"
-          export VOICE_LOCAL_IMAGE="rasvai-voice-models:d024c2b8352bb7e9817708bbced40194860b76fc"
+          export VOICE_LOCAL_IMAGE="rasvai-voice-models:f45def3d2acfdf6c1ee848d94e1ef5e4df0a85a7"
           config=$(docker run --rm --network none --entrypoint python "$VOICE_LOCAL_IMAGE" /app/local_config.py)
           while IFS= read -r item; do
             echo "::add-mask::${item#*=}"
@@ -124,41 +124,6 @@ jobs:
         with:
           name: rasvai-voice-synthetic-test-evidence
           path: ${{ runner.temp }}/voice-test-evidence/
-          if-no-files-found: warn
-          retention-days: 30
-
-  quantization-research:
-    # Independent experiment; failure cannot approve or block the FP32 release.
-    needs: local-compose
-    if: ${{ always() && !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    continue-on-error: true
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: rasvai-voice-one-click-internal-candidate
-          path: package
-      - name: Verify identical source and build experimental comparison
-        run: |
-          set -euo pipefail
-          (cd package && sha256sum -c SHA256SUMS >/dev/null)
-          lab="package/ags-source/examples/voice_identity_lab"
-          docker build -t voice-precision-research -f "$lab/local-stack/Dockerfile.voice" "$lab"
-      - name: Compare FP32 and experimental dynamic INT8 using identical CPU and synthetic cases
-        run: |
-          set -uo pipefail
-          mkdir -p precision-evidence
-          for precision in fp32 int8-experimental; do
-            docker run --rm --network none -e VOICE_CHAT_PRECISION="$precision" voice-precision-research python test_spoken_intents.py 2>&1 | tee "precision-evidence/$precision.jsonl"
-            result=${PIPESTATUS[0]}
-            printf '%s exit_code=%s\n' "$precision" "$result" | tee -a precision-evidence/outcomes.txt
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: rasvai-voice-precision-research
-          path: precision-evidence/
           if-no-files-found: warn
           retention-days: 30
 
