@@ -18,7 +18,7 @@ jobs:
       - name: Fetch exact AGS source
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: 58309727810a08f6b1d39d4689b2b1a2390dcb9d
+          AGS_REVISION: 696c768a3bc1fa2415900815393a7bb5b2a96bee
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
@@ -55,11 +55,11 @@ jobs:
           path: ${{ runner.temp }}/rasvai-voice-one-click/
           if-no-files-found: error
           retention-days: 30
-      - name: Build real Docker LFM3 Audio image and exercise offline models
+      - name: Build real Docker voice image and exercise offline models
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/rasvai-voice-one-click/ags-source/examples/voice_identity_lab"
-          image="rasvai-voice-models:58309727810a08f6b1d39d4689b2b1a2390dcb9d"
+          image="rasvai-voice-models:696c768a3bc1fa2415900815393a7bb5b2a96bee"
           docker build -t "$image" -f "$lab/local-stack/Dockerfile.voice" "$lab"
           docker run --rm --network none "$image" python test_offline_speaker.py
           docker run --rm --network none "$image" python smoke_models.py
@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           dest="$RUNNER_TEMP/rasvai-voice-one-click"
           export VOICE_LOCAL_PUL_DIR="$dest/pul-source"
-          export VOICE_LOCAL_IMAGE="rasvai-voice-models:58309727810a08f6b1d39d4689b2b1a2390dcb9d"
+          export VOICE_LOCAL_IMAGE="rasvai-voice-models:696c768a3bc1fa2415900815393a7bb5b2a96bee"
           config=$(docker run --rm --network none --entrypoint python "$VOICE_LOCAL_IMAGE" /app/local_config.py)
           while IFS= read -r item; do
             echo "::add-mask::${item#*=}"
@@ -87,7 +87,7 @@ jobs:
           done < <(printf '%s' "$config" | python3 -c 'import json,sys;print("\n".join(k+"="+v for k,v in json.load(sys.stdin).items()))')
           unset config
           compose="$dest/ags-source/examples/voice_identity_lab/local-stack/compose-one-click.yml"
-          trap 'docker compose -f "$compose" down -v' EXIT
+          trap 'docker compose -f "$compose" logs --no-color voice 2>/dev/null | grep -E '"'"'"type": "(startup_performance|conversation_performance)"'"'"' > "$RUNNER_TEMP/voice-test-evidence/packaged-performance.txt" || true; docker compose -f "$compose" down -v' EXIT
           docker compose -f "$compose" up -d --build --wait --wait-timeout 360
           docker compose -f "$compose" ps
           docker compose -f "$compose" logs --no-color voice | grep '"type": "startup_performance"' | tee "$RUNNER_TEMP/voice-test-evidence/packaged-startup.txt"
