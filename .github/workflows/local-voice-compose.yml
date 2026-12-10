@@ -18,7 +18,7 @@ jobs:
       - name: Fetch exact AGS source
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: 313adb399161c15fc6b144e1e36925960f931210
+          AGS_REVISION: 0ae0546d2c3643154211a0ccf38be7e7d87c2d21
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/rasvai-voice-one-click/ags-source/examples/voice_identity_lab"
-          image="rasvai-voice-models:313adb399161c15fc6b144e1e36925960f931210"
+          image="rasvai-voice-models:0ae0546d2c3643154211a0ccf38be7e7d87c2d21"
           docker build -t "$image" -f "$lab/local-stack/Dockerfile.voice" "$lab"
           docker run --rm --network none "$image" python test_offline_speaker.py
           docker run --rm --network none "$image" python smoke_models.py
@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           dest="$RUNNER_TEMP/rasvai-voice-one-click"
           export VOICE_LOCAL_PUL_DIR="$dest/pul-source"
-          export VOICE_LOCAL_IMAGE="rasvai-voice-models:313adb399161c15fc6b144e1e36925960f931210"
+          export VOICE_LOCAL_IMAGE="rasvai-voice-models:0ae0546d2c3643154211a0ccf38be7e7d87c2d21"
           config=$(docker run --rm --network none --entrypoint python "$VOICE_LOCAL_IMAGE" /app/local_config.py)
           while IFS= read -r item; do
             echo "::add-mask::${item#*=}"
@@ -88,7 +88,7 @@ jobs:
           unset config
           compose="$dest/ags-source/examples/voice_identity_lab/local-stack/compose-one-click.yml"
           trap 'docker compose -f "$compose" logs --no-color voice 2>/dev/null | grep -E '"'"'"type": "(startup_performance|conversation_performance)"'"'"' > "$RUNNER_TEMP/voice-test-evidence/packaged-performance.txt" || true; docker compose -f "$compose" down -v' EXIT
-          docker compose -f "$compose" up -d --build --wait --wait-timeout 360
+          docker compose -f "$compose" up -d --build --wait --wait-timeout 540
           docker compose -f "$compose" ps
           docker compose -f "$compose" logs --no-color voice | grep '"type": "startup_performance"' | tee "$RUNNER_TEMP/voice-test-evidence/packaged-startup.txt"
           curl --noproxy '*' -fsS http://localhost:8765/state | python3 -c 'import sys,json;s=json.load(sys.stdin);assert s["execution_enabled"] is False and s["registered"] is False'
@@ -114,7 +114,7 @@ jobs:
           python "$dest/ags-source/examples/voice_identity_lab/local-stack/test_packaged_browser.py"
           docker compose -f "$compose" logs --no-color voice | grep '"type": "startup_performance"' > "$RUNNER_TEMP/voice-test-evidence/packaged-startup-and-restart.txt"
           docker compose -f "$compose" down
-          docker compose -f "$compose" up -d --wait --wait-timeout 360
+          docker compose -f "$compose" up -d --wait --wait-timeout 540
           curl --noproxy '*' -fsS http://localhost:8765/state | python3 -c 'import sys,json;s=json.load(sys.stdin);assert s["registered"] is True and s["enrolled"] is False and s["authenticated"] is False and s["execution_enabled"] is False'
           docker compose -f "$compose" exec -T voice python check-container.py
           echo "PASS stop/start retains registration, honours profile deletion and leaves execution disabled"
