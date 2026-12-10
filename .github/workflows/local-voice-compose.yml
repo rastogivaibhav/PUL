@@ -44,6 +44,9 @@ jobs:
           git rev-parse HEAD > "$dest/PUL_REVISION"
           pwsh -NoProfile -Command '$e=$null;$t=$null;[System.Management.Automation.Language.Parser]::ParseFile("'"$dest"'/Launch.ps1",[ref]$t,[ref]$e)|Out-Null;if($e){$e|Out-String|Write-Error;exit 1}'
           test -f "$dest/ags-source/Dockerfile" && test -f "$dest/pul-source/Dockerfile"
+          rm -rf "$dest/pul-source/.github"
+          rm -f "$dest/pul-source/.gitignore" "$dest/ags-source/examples/voice_identity_lab/.gitignore"
+          test -z "$(find "$dest" -mindepth 1 -name '.*' -print -quit)"
           (cd "$dest"; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS >/dev/null)
           echo "PASS package sources, content manifest and PowerShell syntax"
       - uses: actions/upload-artifact@v4
