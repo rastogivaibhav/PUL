@@ -9,7 +9,7 @@ permissions:
 jobs:
   local-compose:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +18,7 @@ jobs:
       - name: Fetch exact AGS source
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: 44aaaed8eb6a9e0e40c878e5deec118e5c7904a1
+          AGS_REVISION: 889fae1c7404fc229f8f486839af1e22bf7278f2
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "$AGS_REPO_READ_TOKEN" | base64 -w0)
@@ -44,10 +44,11 @@ jobs:
           git rev-parse HEAD > "$dest/PUL_REVISION"
           pwsh -NoProfile -Command '$e=$null;$t=$null;[System.Management.Automation.Language.Parser]::ParseFile("'"$dest"'/Launch.ps1",[ref]$t,[ref]$e)|Out-Null;if($e){$e|Out-String|Write-Error;exit 1}'
           test -f "$dest/ags-source/Dockerfile" && test -f "$dest/pul-source/Dockerfile"
-          echo "PASS package sources and PowerShell syntax"
+          (cd "$dest"; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS >/dev/null)
+          echo "PASS package sources, content manifest and PowerShell syntax"
       - uses: actions/upload-artifact@v4
         with:
-          name: rasvai-voice-one-click-source-candidate
+          name: rasvai-voice-one-click-internal-candidate
           path: ${{ runner.temp }}/rasvai-voice-one-click/
           if-no-files-found: error
           retention-days: 30
@@ -55,16 +56,23 @@ jobs:
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/rasvai-voice-one-click/ags-source/examples/voice_identity_lab"
-          image="rasvai-voice-models:44aaaed8eb6a9e0e40c878e5deec118e5c7904a1"
+          image="rasvai-voice-models:889fae1c7404fc229f8f486839af1e22bf7278f2"
           docker build -t "$image" -f "$lab/local-stack/Dockerfile.voice" "$lab"
           docker run --rm --network none "$image" python smoke_models.py
           docker run --rm --network none "$image" python smoke_conversation.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y espeak-ng
       - name: Start complete packaged app and test actual private runtime
         run: |
           set -euo pipefail
           dest="$RUNNER_TEMP/rasvai-voice-one-click"
           export VOICE_LOCAL_PUL_DIR="$dest/pul-source"
-          export VOICE_LOCAL_IMAGE="rasvai-voice-models:44aaaed8eb6a9e0e40c878e5deec118e5c7904a1"
+          export VOICE_LOCAL_IMAGE="rasvai-voice-models:889fae1c7404fc229f8f486839af1e22bf7278f2"
           config=$(docker run --rm --network none --entrypoint python "$VOICE_LOCAL_IMAGE" /app/local_config.py)
           while IFS= read -r item; do
             echo "::add-mask::${item#*=}"
@@ -92,3 +100,62 @@ jobs:
           done
           docker compose -f "$compose" exec -T voice python check-container.py
           echo "PASS full Docker stack; only localhost UI published; proof verification works after AGS restart"
+          export VOICE_TEST_COMPOSE="$compose"
+          python "$dest/ags-source/examples/voice_identity_lab/local-stack/test_packaged_browser.py"
+          docker compose -f "$compose" down
+          docker compose -f "$compose" up -d --wait --wait-timeout 360
+          curl --noproxy '*' -fsS http://localhost:8765/state | python3 -c 'import sys,json;s=json.load(sys.stdin);assert s["registered"] is True and s["enrolled"] is False and s["authenticated"] is False and s["execution_enabled"] is False'
+          docker compose -f "$compose" exec -T voice python check-container.py
+          echo "PASS stop/start retains registration, honours profile deletion and leaves execution disabled"
+
+  windows-launcher:
+    runs-on: windows-2025
+    needs: local-compose
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rasvai-voice-one-click-internal-candidate
+          path: package
+      - name: Validate actual Windows PowerShell and protected configuration
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = (Resolve-Path package).Path
+          $errors = $null; $tokens = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root "Launch.ps1"),[ref]$tokens,[ref]$errors) | Out-Null
+          if ($errors) { throw ($errors | Out-String) }
+          $secret = [guid]::NewGuid().ToString()
+          $protected = $secret | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString
+          if ($protected.Contains($secret)) { throw "DPAPI output contains plaintext" }
+          $path = Join-Path $env:RUNNER_TEMP "voice-dpapi-test"
+          $protected | Set-Content $path
+          $secure = (Get-Content -Raw $path).Trim() | ConvertTo-SecureString
+          $credential = New-Object System.Management.Automation.PSCredential("local",$secure)
+          if ($credential.GetNetworkCredential().Password -ne $secret) { throw "DPAPI roundtrip failed" }
+          Remove-Item $path
+          if (!(Test-Path (Join-Path $root "Start.cmd")) -or !(Test-Path (Join-Path $root "Stop.cmd"))) { throw "Launch files missing" }
+          Get-Content (Join-Path $root "SHA256SUMS") | ForEach-Object {
+            if ($_ -notmatch '^([a-f0-9]{64})  \./(.+)$') { throw "Invalid manifest row" }
+            $expected = $Matches[1]; $relative = $Matches[2]
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $root $relative)).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "Package checksum mismatch: $relative" }
+          }
+          Write-Host "PASS Windows PowerShell syntax, current-user DPAPI roundtrip, package integrity and launcher files"
+          Write-Host "No Windows Docker Desktop or physical microphone test claimed"
+  publish-validated:
+    runs-on: ubuntu-24.04
+    needs: [local-compose, windows-launcher]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rasvai-voice-one-click-internal-candidate
+          path: package
+      - name: Verify source bundle checksums
+        run: cd package && sha256sum -c SHA256SUMS >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rasvai-voice-one-click-validated-linux-windows-preflight
+          path: package/
+          if-no-files-found: error
+          retention-days: 30
