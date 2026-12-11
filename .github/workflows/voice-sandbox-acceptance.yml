@@ -50,7 +50,7 @@ jobs:
       - name: Fetch exact AGS revision without unrelated gitlinks
         env:
           AGS_REPO_READ_TOKEN: ${{ secrets.AGS_REPO_READ_TOKEN }}
-          AGS_REVISION: 07bd13c312d416c201287ede742e165ff437ba34
+          AGS_REVISION: d579d422314d54e5c6da15d38f56532943ddbd2b
         run: |
           set -euo pipefail
           # Read only the pinned AGS source. NewAGS is a legacy gitlink without
