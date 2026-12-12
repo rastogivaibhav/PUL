@@ -94,6 +94,8 @@ Commands:
   pul app revoke <app-id>
   pul app allow <app-id> <operation>
   pul app deny <app-id> <operation>
+  pul app undeny <app-id> <operation>
+  pul app policy <app-id> <rules.json>
   pul app approval-required <app-id> <operation>
 
   pul connect github|gmail|slack [--oauth (GitHub only)] --name <name> --app <app-id> [--environment local] [--operations op1,op2]
@@ -336,7 +338,9 @@ func appCmd(args []string) {
 	case "rotate", "revoke":
 		if len(args) != 2 { log.Fatal("app id required") }
 		post("/v1/apps/"+args[1]+"/"+args[0], map[string]any{})
-	case "allow", "deny", "approval-required":
+	case "policy":
+ if len(args)!=3{log.Fatal("usage: pul app policy <app-id> <rules.json>")};raw,err:=os.ReadFile(args[2]);if err!=nil{log.Fatal(err)};if !json.Valid(raw){log.Fatal("invalid policy JSON")};post("/v1/apps/"+args[1]+"/policy",json.RawMessage(raw))
+ case "allow", "deny", "undeny", "approval-required":
 		if len(args) < 3 {
 			log.Fatalf("usage: pul app %s <app-id> <operation>", args[0])
 		}

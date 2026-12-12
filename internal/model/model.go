@@ -2,6 +2,8 @@ package model
 
 import (
 	"crypto/rand"
+ "bytes"
+ "reflect"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -34,12 +36,16 @@ const (
 	ExecFailed           ExecutionStatus = "failed"
 	ExecApprovalRequired ExecutionStatus = "approval_required"
 	ExecRejected         ExecutionStatus = "rejected"
+	ExecExpired ExecutionStatus = "expired"
+	ExecCancelled ExecutionStatus = "cancelled"
 	ExecInProgress       ExecutionStatus = "in_progress"
 	ExecUncertain ExecutionStatus = "uncertain"
 	ExecSimulated ExecutionStatus = "simulated"
 )
 
 type App struct {
+ PolicyRules []PolicyRule `json:"policyRules"`
+ PolicyRevision uint64 `json:"policyRevision,omitempty"`
 	ID                string    `json:"id"`
 	Name              string    `json:"name"`
 	Environment       string    `json:"environment"`
@@ -105,6 +111,11 @@ type PolicyDecision struct {
 }
 
 type ApprovalRequest struct {
+ RequestDigest string `json:"requestDigest,omitempty"`
+ PolicyVersion string `json:"policyVersion,omitempty"`
+ ConnectorVersion string `json:"connectorVersion,omitempty"`
+ ConnectionVersion string `json:"connectionVersion,omitempty"`
+ ExpiresAt time.Time `json:"expiresAt,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	Environment string `json:"environment,omitempty"`
@@ -124,6 +135,7 @@ type ApprovalRequest struct {
 }
 
 type Receipt struct {
+ PolicyVersion string `json:"policyVersion,omitempty"`
 	ProviderEffect string `json:"providerEffect,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	ApprovalID string `json:"approvalId,omitempty"`
@@ -188,4 +200,37 @@ func RequestFingerprint(req ExecutionRequest) string {
  version:=req.OperationVersion;if version==""{version="legacy-v1"}
  b,_:=json.Marshal([]any{"pul-request-v1",req.Caller.App,req.Operation,version,req.Connection,req.Environment,req.Mode,req.Input})
  sum:=sha256.Sum256(b);return "pul-request-v1:"+hex.EncodeToString(sum[:])
+}
+
+// PolicyRule uses exact matches only. Nil PolicyRules preserves legacy grants;
+// a non-nil set is authoritative (including an empty deny-all set).
+type PolicyRule struct {
+ Effect string `json:"effect"`
+ Operation string `json:"operation"`
+ Connection string `json:"connection,omitempty"`
+ Environment string `json:"environment,omitempty"`
+ Resources map[string]string `json:"resources,omitempty"`
+}
+func(a ApprovalRequest) Request()ExecutionRequest{return ExecutionRequest{Operation:a.Operation,Input:a.Input,Caller:Caller{App:a.App},IdempotencyKey:a.IdempotencyKey,Connection:a.Connection,Mode:a.Mode,Environment:a.Environment,OperationVersion:a.OperationVersion}}
+func Digest(v any)string{b,err:=json.Marshal(v);if err!=nil{return ""};sum:=sha256.Sum256(b);return "sha256:"+hex.EncodeToString(sum[:])}
+func(a ApprovalRequest) Binding()string{return Digest([]any{"pul-approval-v1",a.ID,a.ReceiptID,RequestFingerprint(a.Request()),a.IdempotencyKey,a.PolicyVersion,a.ConnectorVersion,a.ConnectionVersion,a.ExpiresAt})}
+// Claim validation is repeated within each repository's atomic transaction.
+func ValidApprovalClaim(current,expected,next ApprovalRequest,r Receipt,now time.Time)bool{
+ if current.Status!="pending"||Digest(current)!=Digest(expected)||current.ID!=next.ID||current.ReceiptID!=r.ID||current.Binding()!=next.Binding()||r.App!=current.App||r.Operation!=current.Operation||r.ApprovalID!=current.ID{return false}
+ switch next.Status{
+ case "approved":return current.RequestDigest!=""&&current.RequestDigest==current.Binding()&&now.Before(current.ExpiresAt)&&r.InputHash==RequestFingerprint(current.Request())&&r.PolicyVersion==current.PolicyVersion&&r.Connection==current.Connection&&r.IdempotencyKey==current.IdempotencyKey&&r.ExecutionStatus==ExecInProgress&&r.ProviderEffect=="attempted_unknown"
+ case "expired":return r.ExecutionStatus==ExecExpired&&r.ProviderEffect=="not_attempted"
+ case "rejected":return r.ExecutionStatus==ExecRejected&&r.ProviderEffect=="not_attempted"
+ case "cancelled":return r.ExecutionStatus==ExecCancelled&&r.ProviderEffect=="not_attempted"
+ default:return false
+ }
+}
+
+func(r *PolicyRule)UnmarshalJSON(raw []byte)error{
+ var fields map[string]json.RawMessage
+ if err:=json.Unmarshal(raw,&fields);err!=nil{return err}
+ for k:=range fields{switch k{case "effect","operation","connection","environment","resources":default:return &json.UnmarshalTypeError{Value:"unknown policy field",Type:reflect.TypeOf(PolicyRule{})}}}
+ type wire PolicyRule
+ d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
+ var v wire;if err:=d.Decode(&v);err!=nil{return err};*r=PolicyRule(v);return nil
 }

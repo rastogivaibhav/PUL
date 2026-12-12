@@ -257,3 +257,14 @@ func (s *Store) DecideApproval(id, status, by string) (model.ApprovalRequest, er
 	if err:=s.save();err!=nil{s.state.Approvals[id]=old;return a,err}
 	return a,nil
 }
+
+func(s *Store) ClaimApproval(expected,next model.ApprovalRequest,r model.Receipt)error{
+ s.mu.Lock();defer s.mu.Unlock()
+ current,ok:=s.state.Approvals[expected.ID]
+ if !ok||!model.ValidApprovalClaim(current,expected,next,r,time.Now().UTC()){return errors.New("approval claim rejected")}
+ old,ok:=s.state.Receipts[r.ID];if !ok||old.ApprovalID!=expected.ID||old.ExecutionStatus!=model.ExecApprovalRequired{return errors.New("approval receipt unavailable")}
+ if next.Status=="approved"&&(old.InputHash!=r.InputHash||old.PolicyVersion!=r.PolicyVersion||old.Connection!=r.Connection||old.IdempotencyKey!=r.IdempotencyKey){return errors.New("approval receipt binding mismatch")}
+ if r.IdempotencyKey!=""&&s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)]!=r.ID{return errors.New("approval idempotency binding mismatch")}
+ s.state.Approvals[next.ID]=next;s.applyReceipt(r)
+ if err:=s.save();err!=nil{s.state.Approvals[current.ID]=current;s.state.Receipts[old.ID]=old;return err};return nil
+}

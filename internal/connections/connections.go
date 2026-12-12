@@ -88,12 +88,13 @@ func(m *Manager) List()([]Connection,error){
  return out,nil
 }
 func(m *Manager) Resolve(id string,app model.App,op model.Operation)(connector.Connector,error){return m.ResolveContext(context.Background(),id,app,op)}
-func(m *Manager) ResolveContext(ctx context.Context,id string,app model.App,op model.Operation)(connector.Connector,error){
+func(m *Manager) ResolveContext(ctx context.Context,id string,app model.App,op model.Operation)(connector.Connector,error){c,_,err:=m.ResolveBound(ctx,id,app,op);return c,err}
+func(m *Manager) ResolveBound(ctx context.Context,id string,app model.App,op model.Operation)(connector.Connector,string,error){
  defer m.lock(id)()
- rec,err:=m.load(id);if err!=nil{return nil,err}
- if app.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name){return nil,errors.New("connection not authorized")}
- if err:=m.ensureToken(ctx,&rec);err!=nil{return nil,err}
- return m.providers[rec.Provider].factory(rec.Token),nil
+ rec,err:=m.load(id);if err!=nil{return nil,"",err}
+ if app.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name){return nil,"",errors.New("connection not authorized")}
+ if err:=m.ensureToken(ctx,&rec);err!=nil{return nil,"",err}
+ return m.providers[rec.Provider].factory(rec.Token),model.Digest([]any{rec.ID,rec.AccountID,rec.Version}),nil
 }
 func(m *Manager) Revoke(id string)(Connection,error){
  defer m.lock(id)()
