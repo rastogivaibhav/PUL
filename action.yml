@@ -1,0 +1,29 @@
+name: PUL offline integration gate
+description: Validate and run synthetic PUL fixtures without provider credentials
+inputs:
+  fixtures:
+    description: Workspace-relative synthetic fixture catalogue
+    required: true
+  mode:
+    description: Explicit mock or replay mode
+    required: true
+outputs:
+  passed:
+    description: Number of successful fixture assertions
+    value: ${{ steps.gate.outputs.passed }}
+  failed:
+    description: Number of failed fixture assertions
+    value: ${{ steps.gate.outputs.failed }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+        cache: false
+    - id: gate
+      shell: bash
+      env:
+        PUL_CI_MODE: ${{ inputs.mode }}
+        PUL_CI_FIXTURES: ${{ inputs.fixtures }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/ci/offline-gate.sh"

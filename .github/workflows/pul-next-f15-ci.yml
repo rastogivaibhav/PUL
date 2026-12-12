@@ -1,0 +1,68 @@
+name: F15 offline action acceptance
+on:
+  push:
+    branches: [feature/pul-next-F15-ci]
+  pull_request:
+    branches: [main, feature/pul-next-F14-vscode]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Generate synthetic test catalogue
+        run: |
+          go build -o /tmp/pul ./cmd/pul
+          /tmp/pul fixture key repo.github.search_code --namespace suite --input '{"query":"fixture"}' > /tmp/key.json
+          python3 - <<'PY'
+          import json
+          with open('/tmp/key.json') as f:
+              key = json.load(f)
+          row = dict(key, version=1, app='fixture_app', namespace='suite', input={'query':'fixture'}, response={'count':1}, status='success', source='synthetic', sanitized=True)
+          with open('f15-catalog.json','w') as f:
+              json.dump([row], f)
+          with open('f15-invalid.json','w') as f:
+              json.dump([dict(row, source='recorded')], f)
+          PY
+      - uses: ./
+        id: replay
+        with:
+          fixtures: f15-catalog.json
+          mode: replay
+      - uses: ./
+        id: mock
+        with:
+          fixtures: f15-catalog.json
+          mode: mock
+      - uses: ./
+        id: invalid
+        continue-on-error: true
+        with:
+          fixtures: f15-invalid.json
+          mode: replay
+      - uses: ./
+        id: live
+        continue-on-error: true
+        with:
+          fixtures: f15-catalog.json
+          mode: live
+      - name: Verify fail-closed outcomes
+        env:
+          REPLAY_PASSED: ${{ steps.replay.outputs.passed }}
+          REPLAY_FAILED: ${{ steps.replay.outputs.failed }}
+          MOCK_PASSED: ${{ steps.mock.outputs.passed }}
+          MOCK_FAILED: ${{ steps.mock.outputs.failed }}
+          INVALID: ${{ steps.invalid.outcome }}
+          LIVE: ${{ steps.live.outcome }}
+        run: |
+          test "$REPLAY_PASSED:$REPLAY_FAILED" = 1:0
+          test "$MOCK_PASSED:$MOCK_FAILED" = 1:0
+          test "$INVALID:$LIVE" = failure:failure

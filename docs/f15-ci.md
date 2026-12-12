@@ -1,0 +1,14 @@
+# F15 offline CI gate
+
+The root composite GitHub Action builds the checked-out PUL source and uses F13's fixture validator and actual offline runtime suite. Use an immutable reviewed action revision in consumers, with a workspace-relative synthetic catalogue and an explicit mock or replay mode. Linux hosted runners with sudo/unshare/setpriv are required; isolation failures fail the gate. Build-time Go dependency downloads are not offline. The fixture execution runs as the runner user in a separate network namespace with an empty credential environment. This is not a filesystem sandbox or protection against malicious repository code. Do not pass production data, credentials, or untrusted action revisions.
+
+Example (from the PUL repository root):
+
+```yaml
+- uses: ./
+  with:
+    fixtures: tests/catalog.json
+    mode: replay
+```
+
+Only aggregate counts and simulation status are printed; no raw fixture data or receipts are uploaded. Nonzero CLI exit and malformed summaries fail closed. Synthetic expected failures count as passed assertions, not live success. No live mode, auto-recording, deployment, or provider authentication. This initial action does not yet publish release binaries, JUnit or audit receipt artifacts. The acceptance workflow tests both modes, rejects recorded fixtures and rejects live mode; further tests are required for failed assertion and credential leakage gates.
