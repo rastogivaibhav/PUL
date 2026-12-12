@@ -1,0 +1,22 @@
+package server
+import(
+ "os"
+ "time"
+ "github.com/vaibhav/pul/internal/fixtures"
+ "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/policy"
+)
+// EnableFixtures is startup-only; catalogue is immutable and scoped by app.
+func(s *Server) EnableFixtures(c *fixtures.Catalog){s.fixtures=c}
+func(s *Server) simulate(req model.ExecutionRequest,op model.Operation,id string,started time.Time)(model.ExecutionResult,int){
+ s.appMutation.Lock();defer s.appMutation.Unlock()
+ app,ok:=s.st.GetApp(req.Caller.App)
+ dec:=policy.EvaluateRequest(app,op,req,s.reg.Operations())
+ if !ok||dec.Decision!="allow"{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","policy denied",nil,started,"none",403)}
+ // No approval or credential resolution is performed. A simulated write
+ // cannot create or consume a real approval. Production profiles fail closed.
+ if app.Environment!="local"||os.Getenv("PUL_REQUIRE_LIVE")=="true"||s.fixtures==nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
+ f,err:=s.fixtures.Lookup(req,op);if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","",err.Error(),nil,started,"none",404)}
+ code:=200;if f.Status=="failure"{code=422}
+ return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation",f.ErrorCode,f.Output(req.Mode),started,"none",code)
+}

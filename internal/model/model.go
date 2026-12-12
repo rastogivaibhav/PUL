@@ -93,6 +93,7 @@ type Caller struct {
 }
 
 type ExecutionRequest struct {
+ FixtureNamespace string `json:"fixtureNamespace,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	Environment string `json:"environment,omitempty"`
@@ -104,6 +105,7 @@ type ExecutionRequest struct {
 }
 
 type ExecutionResult struct {
+ ErrorCode string `json:"errorCode,omitempty"`
 	ProviderEffect string `json:"providerEffect,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	ExecutionID string `json:"executionId,omitempty"`
@@ -212,7 +214,9 @@ type AppRegistrationResponse struct {
 // Legacy hashes never authorize a fresh dispatch. JSON encoding sorts map keys.
 func RequestFingerprint(req ExecutionRequest) string {
  version:=req.OperationVersion;if version==""{version="legacy-v1"}
- b,_:=json.Marshal([]any{"pul-request-v1",req.Caller.App,req.Operation,version,req.Connection,req.Environment,req.Mode,req.Input})
+ fields:=[]any{"pul-request-v1",req.Caller.App,req.Operation,version,req.Connection,req.Environment,req.Mode,req.Input}
+ if req.FixtureNamespace!=""{fields=append(fields,req.FixtureNamespace)}
+ b,_:=json.Marshal(fields)
  sum:=sha256.Sum256(b);return "pul-request-v1:"+hex.EncodeToString(sum[:])
 }
 

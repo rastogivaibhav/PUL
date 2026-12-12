@@ -25,11 +25,11 @@ func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.P
  if rec.Mode==""{rec.Mode="live"}
  if status==model.ExecSimulated{rec.Mode="mock";if out["mode"]=="replay"{rec.Mode="replay"}}
  if err:=s.st.SaveReceipt(rec);err!=nil{
-  if effect!="not_attempted"{return uncertain(id,req.Mode),http.StatusServiceUnavailable}
+  if effect!="not_attempted"&&effect!="none_simulated"{return uncertain(id,req.Mode),http.StatusServiceUnavailable}
   if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507}
  return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"execution evidence persistence failed"},500
  }
- return model.ExecutionResult{Status:status,ReceiptID:id,ExecutionID:id,ProviderEffect:effect,Mode:rec.Mode,Error:message,Output:out},code
+ return model.ExecutionResult{Status:status,ReceiptID:id,ExecutionID:id,ProviderEffect:effect,Mode:rec.Mode,Error:message,ErrorCode:rec.ErrorCode,Output:out},code
 }
 
 // dispatch is shared by REST, legacy MCP and approved execution. Every connector

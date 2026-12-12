@@ -18,6 +18,7 @@ import (
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/fixtures"
 	"github.com/vaibhav/pul/internal/policy"
 )
 
@@ -43,6 +44,7 @@ type StoreAPI interface {
 }
 
 type Server struct {
+ fixtures *fixtures.Catalog
 	st  StoreAPI
 	reg *connector.Registry
 	connections *connections.Manager
@@ -441,7 +443,9 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 			if rec.ExecutionStatus == model.ExecInProgress || rec.ExecutionStatus == model.ExecApprovalRequired {
 				code = http.StatusAccepted
 			} else if rec.ExecutionStatus == model.ExecUncertain { code = http.StatusConflict }
-			return model.ExecutionResult{Status:rec.ExecutionStatus, ReceiptID:rec.ID, ExecutionID:rec.ID, ApprovalID:rec.ApprovalID, ProviderEffect:rec.ProviderEffect, Mode:rec.Mode, Error:safeError(rec)},code
+			if rec.ExecutionStatus==model.ExecSimulated&&rec.ErrorCode!=""{code=422}
+   if (req.Mode=="mock"||req.Mode=="replay")&&rec.ExecutionStatus==model.ExecFailed{code=409}
+   return model.ExecutionResult{Status:rec.ExecutionStatus, ReceiptID:rec.ID, ExecutionID:rec.ID, ApprovalID:rec.ApprovalID, ProviderEffect:rec.ProviderEffect, Mode:rec.Mode, Error:safeError(rec),ErrorCode:rec.ErrorCode},code
 		}
 	}
 	return s.executeInternal(ctx, req, "none", started, receiptID)
@@ -493,9 +497,11 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	}
 	if op.ExecutionMode=="catalog_only"{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","catalogue operation is not executable",nil,started,"none",403)}
  if err:=connector.ValidateInput(op,req.Input);err!=nil{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",err.Error(),nil,started,"none",400)}
- if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
+ if (req.Mode != "" && req.Mode != "live" && req.Mode!="mock" && req.Mode!="replay") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
+ if req.Mode=="mock"||req.Mode=="replay"{return s.simulate(req,op,receiptID,started)}
+ if req.FixtureNamespace!=""{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","fixture namespace requires simulation mode",nil,started,"none",400)}
  if dec.ApprovalRequired {
   return s.queueApproval(ctx,req,op,receiptID,started)
  }
@@ -570,6 +576,7 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, filtered)
 }
 type mcpCallRequest struct {
+ FixtureNamespace string `json:"fixtureNamespace,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	Environment string `json:"environment,omitempty"`
@@ -615,7 +622,7 @@ func (s *Server) mcpCall(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Caller.App = claim
 	}
-	req := model.ExecutionRequest{Operation:op,Input:in.Input,Caller:in.Caller,IdempotencyKey:in.IdempotencyKey,Connection:in.Connection,Mode:in.Mode,Environment:in.Environment,OperationVersion:in.OperationVersion}
+	req := model.ExecutionRequest{FixtureNamespace:in.FixtureNamespace,Operation:op,Input:in.Input,Caller:in.Caller,IdempotencyKey:in.IdempotencyKey,Connection:in.Connection,Mode:in.Mode,Environment:in.Environment,OperationVersion:in.OperationVersion}
 	if req.Input == nil {
 		req.Input = map[string]any{}
 	}
