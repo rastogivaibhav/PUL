@@ -4,6 +4,7 @@ import (
  "context"
  "encoding/json"
  "net/http"
+ "runtime/debug"
  "strings"
  "time"
 
@@ -12,6 +13,14 @@ import (
 )
 
 const approvalTTL=15*time.Minute
+
+// A clean VCS build has a reproducible revision. Without trusted build metadata,
+// fail closed across restarts rather than let an old approval authorize changed code.
+var approvalBuildIdentity=func()string{
+ if info,ok:=debug.ReadBuildInfo();ok{revision:="";clean:=false;for _,v:=range info.Settings{switch v.Key{case "vcs.revision":revision=v.Value;case "vcs.modified":clean=v.Value=="false"}};if clean&&revision!=""{return revision}}
+ return "process:"+model.GenerateToken()
+}()
+func(s *Server) connectorVersion(op model.Operation)string{return model.Digest([]any{"pul-connector-v1",s.approvalBuild,op})}
 
 // App creation also accepts rules; strict parsing is implemented by the rule
 // type. Replacing rules uses an array, including [] for deny-all.
@@ -35,7 +44,7 @@ func(s *Server) queueApproval(ctx context.Context,req model.ExecutionRequest,op 
  _,version,err:=s.resolveConnector(ctx,req,op,app)
  if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,"none",403)}
  now:=time.Now().UTC()
- a:=model.ApprovalRequest{ID:"apr_"+model.GenerateToken(),ReceiptID:id,App:req.Caller.App,Operation:req.Operation,Input:req.Input,IdempotencyKey:req.IdempotencyKey,Connection:req.Connection,Environment:req.Environment,Mode:req.Mode,OperationVersion:req.OperationVersion,Status:"pending",CreatedAt:now,ExpiresAt:now.Add(approvalTTL),PolicyVersion:policy.Version(app),ConnectorVersion:model.Digest(op),ConnectionVersion:version}
+ a:=model.ApprovalRequest{ID:"apr_"+model.GenerateToken(),ReceiptID:id,App:req.Caller.App,Operation:req.Operation,Input:req.Input,IdempotencyKey:req.IdempotencyKey,Connection:req.Connection,Environment:req.Environment,Mode:req.Mode,OperationVersion:req.OperationVersion,Status:"pending",CreatedAt:now,ExpiresAt:now.Add(approvalTTL),PolicyVersion:policy.Version(app),ConnectorVersion:s.connectorVersion(op),ConnectionVersion:version}
  a.RequestDigest=a.Binding()
  rec:=s.buildReceipt(id,req,op,dec,model.ExecApprovalRequired,"approval pending","",started,"pending")
  rec.ApprovalID=a.ID;rec.ProviderEffect="not_attempted";rec.PolicyVersion=a.PolicyVersion
@@ -74,7 +83,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  if parts[1]=="reject"{stop("rejected",model.ExecRejected,"approval rejected",200);return}
  if parts[1]=="cancel"{stop("cancelled",model.ExecCancelled,"approval cancelled",200);return}
  prior,exists:=s.st.GetReceipt(a.ReceiptID)
- if !opOK||!appOK||dec.Decision!="allow"||!dec.ApprovalRequired||a.RequestDigest==""||a.RequestDigest!=a.Binding()||a.PolicyVersion!=policy.Version(app)||a.ConnectorVersion!=model.Digest(op)||!exists||prior.ApprovalID!=a.ID||prior.InputHash!=model.RequestFingerprint(req)||prior.ExecutionStatus!=model.ExecApprovalRequired{
+ if !opOK||!appOK||dec.Decision!="allow"||!dec.ApprovalRequired||a.RequestDigest==""||a.RequestDigest!=a.Binding()||a.PolicyVersion!=policy.Version(app)||a.ConnectorVersion!=s.connectorVersion(op)||!exists||prior.ApprovalID!=a.ID||prior.InputHash!=model.RequestFingerprint(req)||prior.ExecutionStatus!=model.ExecApprovalRequired{
   stop("cancelled",model.ExecCancelled,"approval binding or current policy changed",409);return
  }
  c,version,err:=s.resolveConnector(r.Context(),req,op,app)

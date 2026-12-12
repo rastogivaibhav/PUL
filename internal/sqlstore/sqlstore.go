@@ -319,6 +319,7 @@ func(s *Store) ClaimApproval(expected,next model.ApprovalRequest,r model.Receipt
  if err:=tx.QueryRow("SELECT json FROM receipts WHERE id=?",r.ID).Scan(&raw);err!=nil{return err}
  var old model.Receipt;if err:=decode(raw,&old);err!=nil{return err}
  if old.ApprovalID!=expected.ID||old.ExecutionStatus!=model.ExecApprovalRequired{return fmt.Errorf("approval receipt unavailable")}
+ if next.Status=="approved"&&(old.InputHash!=r.InputHash||old.PolicyVersion!=r.PolicyVersion||old.Connection!=r.Connection||old.IdempotencyKey!=r.IdempotencyKey){return fmt.Errorf("approval receipt binding mismatch")}
  result,err:=tx.Exec("UPDATE approvals SET json=?,status=? WHERE id=? AND status='pending'",encode(next),next.Status,next.ID);if err!=nil{return err}
  n,err:=result.RowsAffected();if err!=nil||n!=1{return fmt.Errorf("approval already consumed")}
  if _,err:=tx.Exec("UPDATE receipts SET json=?,ts=? WHERE id=?",encode(r),r.Timestamp.Format(time.RFC3339Nano),r.ID);err!=nil{return err}

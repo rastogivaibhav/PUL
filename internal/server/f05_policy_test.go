@@ -93,7 +93,7 @@ func TestF05T02SelfApprovalReplayAndCancel(t *testing.T){
  if h.calls.Load()!=1{t.Fatalf("unexpected calls %d",h.calls.Load())}
 }
 func TestF05T03ChangedInputsExpiryAndRevokedGrant(t *testing.T){
- for _,scenario:=range []string{"input","expiry","grant","connection","policy","old-unbound"}{t.Run(scenario,func(t *testing.T){
+ for _,scenario:=range []string{"input","expiry","grant","connection","policy","build","old-unbound"}{t.Run(scenario,func(t *testing.T){
  h:=f05Setup(t,true);p:=h.pending(t,"pending");a,ok:=h.st.GetApproval(p.ApprovalID);if !ok{t.Fatal("missing approval")}
  switch scenario{
  case "input":a.Input["title"]="tampered";if err:=h.st.SaveApproval(a);err!=nil{t.Fatal(err)}
@@ -101,6 +101,7 @@ func TestF05T03ChangedInputsExpiryAndRevokedGrant(t *testing.T){
  case "grant":if w:=h.call("/v1/apps/a/deny/repo.github.create_issue","{}","admin");w.Code!=200{t.Fatal("deny failed")}
  case "connection":if _,err:=h.broker.Rotate(context.Background(),"github:work","new-fixture",nil);err!=nil{t.Fatal(err)}
  case "policy":if w:=h.call("/v1/apps/a/policy",`[{"effect":"approval","operation":"repo.github.create_issue"}]`,"admin");w.Code!=200{t.Fatal("policy replacement failed")}
+ case "build":h.s.approvalBuild="different-executable-build"
  case "old-unbound":a.RequestDigest="";a.ExpiresAt=time.Time{};if err:=h.st.SaveApproval(a);err!=nil{t.Fatal(err)}
  }
  if w:=h.decide(p.ApprovalID,"approve","","admin");w.Code!=409{t.Fatalf("stale approval accepted %d %s",w.Code,w.Body.String())}
@@ -131,4 +132,15 @@ func TestF05T05RepositoryAndChannelRestrictions(t *testing.T){
  if w:=h.call("/v1/apps/a/policy",`[{"effect":"allow","operation":"repo.github.create_issue"},{"effect":"deny","operation":"repo.github.create_issue","resources":{"repository":"example/checkout"}}]`,"admin");w.Code!=200{t.Fatal("deny rules rejected")}
  h.run(t,"repo.github.create_issue","github:work","deny-wins",map[string]any{"owner":"EXAMPLE","repo":"CHECKOUT","title":"fixture"},403)
  if h.calls.Load()!=2{t.Fatal("resource check did not constrain dispatch")}
+}
+
+func TestF05DispatchRevalidatesCurrentPolicy(t *testing.T){
+ h:=f05Setup(t,true)
+ req:=model.ExecutionRequest{Operation:"repo.github.search_code",Connection:"github:work",Caller:model.Caller{App:"a"},Input:map[string]any{"query":"fixture"}}
+ op,ok:=findOp(h.s.reg.Operations(),req.Operation);if !ok{t.Fatal("operation missing")}
+ // Pretend a prior evaluation allowed the read. A current explicit deny wins
+ // at the dispatch admission boundary, even though the supplied decision allows.
+ if w:=h.call("/v1/apps/a/deny/repo.github.search_code","{}","admin");w.Code!=200{t.Fatal("deny failed")}
+ res,code:=h.s.dispatch(context.Background(),req,op,model.PolicyDecision{Decision:"allow"},"rec-stale-policy",time.Now(),"none")
+ if code!=403||res.ProviderEffect!="not_attempted"||h.calls.Load()!=0{t.Fatalf("stale policy dispatched %+v",res)}
 }

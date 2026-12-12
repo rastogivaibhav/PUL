@@ -6,7 +6,7 @@ func TestF05AtomicApprovalClaimAcrossConnections(t *testing.T){
  other,err:=Open(ctx,"sqlite",path);if err!=nil{t.Fatal(err)};defer other.Close()
  now:=time.Now().UTC();a:=model.ApprovalRequest{ID:"apr",ReceiptID:"rec",App:"a",Operation:"test.write",Status:"pending",CreatedAt:now,ExpiresAt:now.Add(time.Minute),PolicyVersion:"policy",ConnectorVersion:"connector",ConnectionVersion:"connection",IdempotencyKey:"key",Input:map[string]any{"value":"fixture"}}
  a.RequestDigest=a.Binding()
- rec:=model.Receipt{ID:a.ReceiptID,ApprovalID:a.ID,App:a.App,Operation:a.Operation,Timestamp:now,ExecutionStatus:model.ExecApprovalRequired,ProviderEffect:"not_attempted",InputHash:model.RequestFingerprint(a.Request()),IdempotencyKey:a.IdempotencyKey}
+ rec:=model.Receipt{ID:a.ReceiptID,ApprovalID:a.ID,App:a.App,Operation:a.Operation,Timestamp:now,ExecutionStatus:model.ExecApprovalRequired,ProviderEffect:"not_attempted",InputHash:model.RequestFingerprint(a.Request()),PolicyVersion:a.PolicyVersion,IdempotencyKey:a.IdempotencyKey}
  if err:=s.SaveApprovalAndReceipt(a,rec);err!=nil{t.Fatal(err)}
  next:=a;next.Status="approved";next.DecidedAt=&now;next.DecisionBy="local-operator-token"
  rec.ExecutionStatus=model.ExecInProgress;rec.ProviderEffect="attempted_unknown"

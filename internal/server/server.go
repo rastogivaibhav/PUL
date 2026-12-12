@@ -45,13 +45,14 @@ type Server struct {
 	reg *connector.Registry
 	connections *connections.Manager
 	requireNamed bool
+ approvalBuild string
 	appMutation sync.Mutex
 	limitMu sync.Mutex
 	window time.Time
 	requests int
 }
 
-func New(st StoreAPI, reg *connector.Registry) *Server { return &Server{st: st, reg: reg} }
+func New(st StoreAPI, reg *connector.Registry) *Server { return &Server{st: st, reg: reg,approvalBuild:approvalBuildIdentity} }
 // NewWithConnections enables named-credential enforcement in the actual runtime.
 // New remains available for fixture and legacy embedding compatibility.
 func NewWithConnections(st StoreAPI,reg *connector.Registry,manager *connections.Manager)*Server{

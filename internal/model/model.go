@@ -218,7 +218,7 @@ func(a ApprovalRequest) Binding()string{return Digest([]any{"pul-approval-v1",a.
 func ValidApprovalClaim(current,expected,next ApprovalRequest,r Receipt,now time.Time)bool{
  if current.Status!="pending"||Digest(current)!=Digest(expected)||current.ID!=next.ID||current.ReceiptID!=r.ID||current.Binding()!=next.Binding()||r.App!=current.App||r.Operation!=current.Operation||r.ApprovalID!=current.ID{return false}
  switch next.Status{
- case "approved":return current.RequestDigest!=""&&current.RequestDigest==current.Binding()&&now.Before(current.ExpiresAt)&&r.ExecutionStatus==ExecInProgress&&r.ProviderEffect=="attempted_unknown"
+ case "approved":return current.RequestDigest!=""&&current.RequestDigest==current.Binding()&&now.Before(current.ExpiresAt)&&r.InputHash==RequestFingerprint(current.Request())&&r.PolicyVersion==current.PolicyVersion&&r.Connection==current.Connection&&r.IdempotencyKey==current.IdempotencyKey&&r.ExecutionStatus==ExecInProgress&&r.ProviderEffect=="attempted_unknown"
  case "expired":return r.ExecutionStatus==ExecExpired&&r.ProviderEffect=="not_attempted"
  case "rejected":return r.ExecutionStatus==ExecRejected&&r.ProviderEffect=="not_attempted"
  case "cancelled":return r.ExecutionStatus==ExecCancelled&&r.ProviderEffect=="not_attempted"
