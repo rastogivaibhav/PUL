@@ -62,3 +62,30 @@ func TestGitHubSafeReadRetriesTransientFailure(t *testing.T) {
  if _,err:=gh.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}});err!=nil{t.Fatal(err)}
  if calls.Load()!=2{t.Fatalf("safe reads=%d",calls.Load())}
 }
+
+func TestF04ScopedGitHubAccountsAndNoFallback(t *testing.T){
+ t.Setenv("PUL_CONNECTOR_GITHUB_TOKEN","legacy-fixture")
+ var calls atomic.Int32
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  calls.Add(1)
+  switch r.Header.Get("Authorization"){
+  case "Bearer alice-fixture":
+   if r.URL.Path=="/user"{w.Write([]byte(`{"id":101}`));return}
+   w.Write([]byte(`{"account":"alice"}`))
+  case "Bearer bob-fixture":
+   if r.URL.Path=="/user"{w.Write([]byte(`{"id":202}`));return}
+   w.Write([]byte(`{"account":"bob"}`))
+  default:t.Error("unexpected or fallback credential");w.WriteHeader(401)
+  }
+ }))
+ defer srv.Close()
+ for _,tc:=range []struct{token,id,account string}{{"alice-fixture","101","alice"},{"bob-fixture","202","bob"}}{
+  g:=NewScoped(tc.token);g.baseURL=srv.URL
+  id,_,err:=g.VerifyIdentity(context.Background());if err!=nil||id!=tc.id{t.Fatalf("identity mismatch %s %v",id,err)}
+  out,err:=g.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}})
+  if err!=nil||out["account"]!=tc.account{t.Fatal("scoped HTTP request crossed credentials")}
+ }
+ empty:=NewScoped("");empty.baseURL=srv.URL
+ if _,err:=empty.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}});err==nil{t.Fatal("empty scoped token fell back")}
+ if calls.Load()!=4{t.Fatalf("unexpected dispatches %d",calls.Load())}
+}
