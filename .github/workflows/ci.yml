@@ -26,5 +26,6 @@ jobs:
           PUL_REQUIRE_SNIPPET_TOOLS: 'true'
       - run: go test -race -count=1 -v ./internal/project ./internal/server ./internal/store ./internal/sqlstore -run '^TestF11'
       - run: go test -race -count=1 -v ./internal/mcpadapter ./internal/server ./cmd/pul -run '^TestF12'
+      - run: go test -race -count=1 -v ./internal/fixtures ./internal/server ./cmd/pul -run '^TestF13'
       - run: go test -race -count=1 ./...
       - run: go build -o /tmp/pul ./cmd/pul
