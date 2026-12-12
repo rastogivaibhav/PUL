@@ -137,3 +137,10 @@ func(m *Manager) LocalStatus(id,app string,now time.Time)string{
  if !validToken(rec.Token){return "missing"}
  return "configured"
 }
+
+// RecordingBinding checks current local connection metadata without refreshing or calling the provider.
+func(m *Manager) RecordingBinding(id string,app model.App,op model.Operation)(string,error){
+ defer m.lock(id)()
+ rec,err:=m.load(id);if err!=nil||app.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name)||rec.Status!="active"||!validToken(rec.Token)||(rec.ExpiresAt!=nil&&!time.Now().Before(*rec.ExpiresAt)){return "",errors.New("recording connection unavailable")}
+ return model.Digest([]any{rec.ID,rec.AccountID,rec.Version}),nil
+}

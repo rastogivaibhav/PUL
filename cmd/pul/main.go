@@ -256,9 +256,10 @@ func startCmd() {
  reg:=registry(secrets)
  srv:=server.NewWithConnections(st,reg,manager)
  if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}
+ var recordingStore *recording.Store
  if dir:=os.Getenv("PUL_RECORDING_DIR");dir!=""{
   if ip==nil||!ip.IsLoopback(){cliFailure("recording requires local listener",2)}
-  rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")});if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs)
+  rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")},os.Getenv("PUL_RECORDING_PREVIOUS_KEY_FILE"));if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs);recordingStore=rs
  }
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})
@@ -267,6 +268,7 @@ func startCmd() {
  httpServer:=&http.Server{Handler:srv.Handler(),ReadHeaderTimeout:5*time.Second,ReadTimeout:15*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:32<<10}
  serveErr:=make(chan error,1);go func(){serveErr<-httpServer.Serve(listener)}()
  ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer cancel()
+ if recordingStore!=nil{go func(){ticker:=time.NewTicker(time.Hour);defer ticker.Stop();for{select{case <-ctx.Done():return;case <-stop:return;case now:=<-ticker.C:if _,err:=recordingStore.Prune(now);err!=nil{log.Print("recording retention sweep failed")}}}}()}
  select{case err:=<-serveErr:if !errors.Is(err,http.ErrServerClosed){cliFailure("runtime listener failed",7)};return;case <-ctx.Done():case <-stop:}
  shutdown,cancelShutdown:=context.WithTimeout(context.Background(),90*time.Second);defer cancelShutdown()
  if err:=httpServer.Shutdown(shutdown);err!=nil{_ = httpServer.Close();cliFailure("shutdown incomplete; reconcile interrupted executions before retry",7)}

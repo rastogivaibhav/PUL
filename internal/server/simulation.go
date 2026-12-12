@@ -21,7 +21,9 @@ func(s *Server) simulate(req model.ExecutionRequest,op model.Operation,id string
  if app.Environment!="local"||os.Getenv("PUL_REQUIRE_LIVE")=="true"{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
  if req.FixtureNamespace==recording.Namespace{
   if s.recordings==nil||!s.recordings.Allows(app,op,req)||req.Mode!="replay"{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
-  r,err:=s.recordings.Replay(app,op,req);if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_missing",nil,started,"none",404)}
+  if s.connections==nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
+  binding,err:=s.connections.RecordingBinding(req.Connection,app,op);if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
+  r,err:=s.recordings.Replay(app,op,req,binding);if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_missing",nil,started,"none",404)}
   code:=200;if r.ErrorCode()!=""{code=422}
   return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation",r.ErrorCode(),r.Output(),started,"none",code)
  }

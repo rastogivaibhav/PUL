@@ -33,7 +33,7 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
  if calls.Load()!=2{t.Fatal("unexpected dispatch")}
  entries,err:=os.ReadDir(dir);if err!=nil||len(entries)!=2{t.Fatal("recordings missing")}
  for _,e:=range entries{raw,err:=os.ReadFile(filepath.Join(dir,e.Name()));if err!=nil||strings.Contains(string(raw),"private-canary"){t.Fatal("unsafe persistence")}}
- h.s.connections=nil
+ // Local metadata remains available; no provider dispatch is permitted.
  replay:=f13Call(t,h,"replay","recorded","fixture","replay",200)
  if replay.Status!=model.ExecSimulated||replay.ProviderEffect!="none_simulated"||replay.Output["source"]!="recorded"{t.Fatal("recorded replay incorrect")}
  fail:=f13Call(t,h,"replay","recorded","fail","replay-fail",422)
@@ -49,4 +49,9 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
   for _,lang:=range []string{"python","typescript"}{r:=f16External(t,lang,srv.URL,token,"recorded");if r.Status!="simulated"||r.Confirmed(){t.Fatal("SDK replay failed")}}
  }
  if calls.Load()!=2{t.Fatal("SDK dispatched")}
+ if _,err=broker.Rotate(context.Background(),"github:work","replacement",nil);err!=nil{t.Fatal(err)}
+ f13Call(t,h,"replay","recorded","fixture","rotated",404)
+ if _,err=broker.Revoke("github:work");err!=nil{t.Fatal(err)}
+ f13Call(t,h,"replay","recorded","fixture","revoked",400)
+ if calls.Load()!=2{t.Fatal("revoked replay dispatched")}
 }
