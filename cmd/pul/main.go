@@ -22,6 +22,7 @@ import (
 	"github.com/vaibhav/pul/connectors/slack"
 	"github.com/vaibhav/pul/internal/catalog"
 	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
 	"github.com/vaibhav/pul/internal/pack"
 	"github.com/vaibhav/pul/internal/secret"
@@ -51,14 +52,10 @@ func localSecrets() secret.Store {
 		return secret.EnvStore{Prefix: "PUL_"}
 	}
 	s, err := secret.NewEncryptedFileStore(secretPath())
-	if err != nil {
-		log.Printf("warning: encrypted secret store unavailable: %v", err)
-		return secret.EnvStore{Prefix: "PUL_"}
-	}
+	if err != nil { log.Fatal("encrypted secret store unavailable: ",err) }
 	return s
 }
-func registry() *connector.Registry {
-	secrets := localSecrets()
+func registry(secrets secret.Store) *connector.Registry {
 	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets), publicdata.New("ons", secrets), publicdata.New("environment_agency", secrets), publicdata.New("companies_house", secrets))
 	if dir := os.Getenv("PUL_PACKS_DIR"); dir != "" {
 		manifests, err := pack.LoadDir(dir)
@@ -95,6 +92,9 @@ Commands:
   pul app deny <app-id> <operation>
   pul app approval-required <app-id> <operation>
 
+  pul connect github --name <name> --app <app-id> [--environment local] [--operations op1,op2]
+  pul connection list|test|revoke|rotate <github:name>
+  pul connection migrate github:<name> --app <app-id>
   pul connector list
   pul connector test <provider>
   pul connector auth set <provider> --token <token> [--base-url <url>] [--email <email>] [--user <user>] [--password <password>]
@@ -109,7 +109,7 @@ Commands:
   pul operation list
   pul operation describe <operation>
 
-  pul run <operation> --app <app-id> --input '<json>' [--idempotency-key <key>]
+  pul run <operation> --app <app-id> --input '<json>' [--connection github:name] [--idempotency-key <key>]
 
   pul approvals list
   pul approve <approval-id>
@@ -149,6 +149,10 @@ func main() {
 		storeCmd(os.Args[2:])
 	case "app":
 		appCmd(os.Args[2:])
+	case "connect":
+		connectCmd(os.Args[2:])
+	case "connection":
+		connectionCmd(os.Args[2:])
 	case "connector", "connectors":
 		connectorCmd(os.Args[2:])
 	case "catalog":
@@ -191,7 +195,12 @@ func startCmd() {
 		log.Fatal(err)
 	}
 	if recovery,ok:=st.(interface{RecoverInterrupted(context.Context)error});ok{if err:=recovery.RecoverInterrupted(context.Background());err!=nil{log.Fatal(err)}}
-	srv := server.New(st, registry())
+	secrets:=localSecrets()
+ var manager *connections.Manager
+ if _,ok:=secrets.(*secret.EncryptedFileStore);ok{
+  manager=connections.New(secrets,func(token string)connections.ScopedConnector{return github.NewScoped(token)})
+ }
+ srv := server.NewWithConnections(st,registry(secrets),manager)
 	fmt.Println("PUL runtime listening on", addr, "store=", mode)
 	httpServer := &http.Server{Addr:addr, Handler:srv.Handler(), ReadHeaderTimeout:5*time.Second, ReadTimeout:15*time.Second, IdleTimeout:60*time.Second, MaxHeaderBytes:32<<10}
 	log.Fatal(httpServer.ListenAndServe())
@@ -376,6 +385,7 @@ func runCmd(args []string) {
 	op := args[0]
 	app := ""
 	idem := ""
+	connection := ""
 	input := map[string]any{}
 	for i := 1; i < len(args); i++ {
 		switch args[i] {
@@ -399,6 +409,8 @@ func runCmd(args []string) {
 				}
 				i++
 			}
+		case "--connection":
+			if i+1<len(args){connection=args[i+1];i++}
 		case "--idempotency-key":
 			if i+1 < len(args) {
 				idem = args[i+1]
@@ -409,7 +421,7 @@ func runCmd(args []string) {
 	if app == "" {
 		log.Fatal("--app required")
 	}
-	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app}, IdempotencyKey: idem})
+	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app}, IdempotencyKey: idem,Connection:connection})
 }
 func approvalsCmd(args []string) {
 	if len(args) == 0 || args[0] == "list" {

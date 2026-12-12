@@ -29,10 +29,13 @@ func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.P
 // dispatch is shared by REST, legacy MCP and approved execution. Every connector
 // invocation (including requests without an idempotency key) has durable intent.
 func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval string)(model.ExecutionResult,int){
+ app,ok:=s.st.GetApp(req.Caller.App)
+ if !ok||app.Status!="active"{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","application unavailable",nil,started,approval,403)}
+ c,err:=s.resolveConnector(req,op,app)
+ if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,approval,403)}
  rec:=s.buildReceipt(id,req,op,dec,model.ExecInProgress,"","",started,approval)
  rec.ProviderEffect="attempted_unknown" // conservative boundary before external call
  if err:=s.st.SaveReceipt(rec);err!=nil{return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"dispatch intent persistence failed"},500}
- c,_:=s.reg.ConnectorForOperation(req.Operation)
  out,err:=c.Execute(ctx,req)
  if err!=nil {
   // The generic connector contract cannot prove whether the provider acted.

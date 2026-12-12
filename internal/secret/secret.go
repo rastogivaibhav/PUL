@@ -56,12 +56,11 @@ func NewEncryptedFileStore(path string) (*EncryptedFileStore, error) {
 		return nil, err
 	}
 	b, err := os.ReadFile(path)
-	if err == nil && len(b) > 0 {
-		if err := json.Unmarshal(b, &s.data); err != nil {
-			return nil, err
-		}
-	}
-	return s, nil
+	if err == nil {
+		if err := json.Unmarshal(b, &s.data); err != nil { return nil,err }
+		if s.data==nil{return nil,errors.New("invalid encrypted secret store")}
+	} else if !os.IsNotExist(err){return nil,err}
+	return s,nil
 }
 func resolveKey(path string) ([]byte, error) {
 	if raw := os.Getenv("PUL_SECRET_KEY"); raw != "" {
@@ -73,10 +72,9 @@ func resolveKey(path string) ([]byte, error) {
 	}
 	if b, err := os.ReadFile(path); err == nil {
 		decoded, err := hex.DecodeString(strings.TrimSpace(string(b)))
-		if err == nil && len(decoded) == 32 {
-			return decoded, nil
-		}
-	}
+		if err != nil || len(decoded)!=32{return nil,errors.New("invalid existing secret key; refusing replacement")}
+		return decoded,nil
+	} else if !os.IsNotExist(err){return nil,err}
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
 		return nil, err
@@ -84,9 +82,11 @@ func resolveKey(path string) ([]byte, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(path, []byte(hex.EncodeToString(key)), 0600); err != nil {
-		return nil, err
-	}
+	f,err:=os.OpenFile(path,os.O_WRONLY|os.O_CREATE|os.O_EXCL,0600)
+ if err!=nil{return nil,err}
+ if _,err=f.WriteString(hex.EncodeToString(key));err==nil{err=f.Sync()}
+ if closeErr:=f.Close();err==nil{err=closeErr}
+ if err!=nil{return nil,err}
 	return key, nil
 }
 func (s *EncryptedFileStore) Put(key string, value []byte) error {
@@ -96,8 +96,8 @@ func (s *EncryptedFileStore) Put(key string, value []byte) error {
 	if err != nil {
 		return err
 	}
-	s.data[key] = enc
-	return s.save()
+	old,existed:=s.data[key];s.data[key]=enc
+ if err:=s.save();err!=nil{if existed{s.data[key]=old}else{delete(s.data,key)};return err};return nil
 }
 func (s *EncryptedFileStore) Get(key string) ([]byte, bool, error) {
 	s.mu.Lock()
@@ -112,8 +112,8 @@ func (s *EncryptedFileStore) Get(key string) ([]byte, bool, error) {
 func (s *EncryptedFileStore) Delete(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.data, key)
-	return s.save()
+	old,existed:=s.data[key];delete(s.data,key)
+ if err:=s.save();err!=nil{if existed{s.data[key]=old};return err};return nil
 }
 func (s *EncryptedFileStore) List(prefix string) ([]string, error) {
 	s.mu.Lock()
@@ -132,10 +132,9 @@ func (s *EncryptedFileStore) save() error {
 		return err
 	}
 	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	f,err:=os.OpenFile(tmp,os.O_WRONLY|os.O_CREATE|os.O_TRUNC,0600);if err!=nil{return err}
+ if _,err=f.Write(b);err==nil{err=f.Sync()};if closeErr:=f.Close();err==nil{err=closeErr};if err!=nil{return err}
+ return os.Rename(tmp,s.path)
 }
 func encrypt(key, plain []byte) (string, error) {
 	block, err := aes.NewCipher(key)
