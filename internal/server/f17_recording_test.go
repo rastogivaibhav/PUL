@@ -2,6 +2,7 @@ package server
 import(
  "context"
  "os"
+ "os/exec"
  "path/filepath"
  "strings"
  "sync/atomic"
@@ -49,6 +50,13 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
   c,err:=pulclient.New(srv.URL,"a",token);if err!=nil{t.Fatal(err)}
   r,err:=c.ReplayRecorded(context.Background(),"repo.github.search_code","github:work",map[string]any{"query":"fixture"},"f17-go");if err!=nil||r.Confirmed()||r.Status!="simulated"{t.Fatal("Go recorded replay failed")}
   for _,lang:=range []string{"python","typescript"}{r:=f16External(t,lang,srv.URL,token,"recorded");if r.Status!="simulated"||r.Confirmed(){t.Fatal("SDK replay failed")}}
+  // The same script shipped by the dedicated action asserts actual recorded responses.
+  script,err:=filepath.Abs("../../actions/recorded-replay/assert_replay.py");if err!=nil{t.Fatal(err)}
+  for _,scenario:=range []struct{query,expected,count string;pass bool}{{"fixture","success","2",true},{"fixture","success","3",false},{"malformed","fixture_malformed_response","",true}}{
+   input:=filepath.Join(root,"input.json");if err=os.WriteFile(input,[]byte(`{"query":"`+scenario.query+`"}`),0600);err!=nil{t.Fatal(err)}
+   cmd:=exec.Command("python3",script);cmd.Env=append(os.Environ(),"GITHUB_WORKSPACE="+root,"PUL_REPLAY_ENDPOINT="+srv.URL,"PUL_REPLAY_APP=a","PUL_REPLAY_APP_TOKEN="+token,"PUL_REPLAY_OPERATION=repo.github.search_code","PUL_REPLAY_CONNECTION=github:work","PUL_REPLAY_REQUEST_FILE=input.json","PUL_REPLAY_EXPECTED="+scenario.expected,"PUL_REPLAY_EXPECTED_COUNT="+scenario.count)
+   raw,err:=cmd.CombinedOutput();if (err==nil)!=scenario.pass||strings.Contains(string(raw),token)||strings.Contains(string(raw),"private-canary"){t.Fatal("recorded action assertion mismatch")}
+  }
   app.TokenHash=model.HashToken("fixture-app");if err=h.st.UpsertApp(app);err!=nil{t.Fatal(err)}
  }
  if calls.Load()!=3{t.Fatal("SDK dispatched")}
