@@ -63,9 +63,15 @@ func(s *Store) requestKey(req model.ExecutionRequest,op model.Operation)string{
 func(s *Store) signature(r Record)string{r.MAC="";return s.mac([]any{"pul-recording-v1",r})}
 func(s *Store) Capture(app model.App,op model.Operation,req model.ExecutionRequest,receipt string,out map[string]any)error{
  if !s.Allows(app,op,req)||(req.Mode!=""&&req.Mode!="live")||!receiptID.MatchString(receipt){return ErrInvalid}
- o,err:=Project(op,"success",out);if err!=nil{return err}
- // An empty projection has no replay value.
- if o.Count==nil{return ErrInvalid}
+ return s.capture(op,req,receipt,"success",out)
+}
+func(s *Store) CaptureFailure(app model.App,op model.Operation,req model.ExecutionRequest,receipt,outcome string)error{
+ if !s.Allows(app,op,req)||(req.Mode!=""&&req.Mode!="live")||!receiptID.MatchString(receipt)||outcome=="success"{return ErrInvalid}
+ return s.capture(op,req,receipt,outcome,nil)
+}
+func(s *Store) capture(op model.Operation,req model.ExecutionRequest,receipt,outcome string,out map[string]any)error{
+ o,err:=Project(op,outcome,out);if err!=nil{return err}
+ if o.Outcome=="success"&&o.Count==nil{return ErrInvalid}
  r:=Record{Observation:o,RequestKey:s.requestKey(req,op),ReceiptID:receipt,CreatedAt:time.Now().UTC()}
  if !hexKey.MatchString(r.RequestKey){return ErrInvalid}
  r.MAC=s.signature(r)
@@ -92,7 +98,20 @@ func(s *Store) Replay(app model.App,op model.Operation,req model.ExecutionReques
  f,err:=os.Open(path);if err!=nil{return Record{},ErrIntegrity};defer f.Close()
  raw,err:=io.ReadAll(io.LimitReader(f,maxRecordBytes+1));if err!=nil||len(raw)>maxRecordBytes{return Record{},ErrIntegrity}
  var r Record
- if json.Unmarshal(raw,&r)!=nil||r.RequestKey!=key||!receiptID.MatchString(r.ReceiptID)||!hmac.Equal([]byte(r.MAC),[]byte(s.signature(r)))||r.CreatedAt.After(time.Now())||time.Since(r.CreatedAt)>retention||CheckContract(r.Observation,op)!=nil||r.Observation.Outcome!="success"||r.Observation.Count==nil||*r.Observation.Count<0||*r.Observation.Count>1000000{return Record{},ErrIntegrity}
+ if json.Unmarshal(raw,&r)!=nil||r.RequestKey!=key||!receiptID.MatchString(r.ReceiptID)||!hmac.Equal([]byte(r.MAC),[]byte(s.signature(r)))||r.CreatedAt.After(time.Now())||time.Since(r.CreatedAt)>retention||CheckContract(r.Observation,op)!=nil||!validObservation(r.Observation){return Record{},ErrIntegrity}
  return r,nil
 }
-func(r Record) Output()map[string]any{return map[string]any{"mode":"replay","source":"recorded","simulated":true,"result":map[string]any{"count":*r.Observation.Count}}}
+func validObservation(o Observation)bool{
+ switch o.Outcome{
+ case "success":return o.Count!=nil&&*o.Count>=0&&*o.Count<=1000000
+ case "timeout","rate_limited","provider_error":return o.Count==nil
+ }
+ return false
+}
+func(r Record) ErrorCode()string{
+ switch r.Observation.Outcome{case "timeout":return "fixture_timeout";case "rate_limited":return "fixture_rate_limited";case "provider_error":return "fixture_provider_error"};return ""
+}
+func(r Record) Output()map[string]any{
+ result:=map[string]any{};if r.Observation.Count!=nil{result["count"]=*r.Observation.Count}
+ return map[string]any{"mode":"replay","source":"recorded","simulated":true,"result":result}
+}

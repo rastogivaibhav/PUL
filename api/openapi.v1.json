@@ -154,6 +154,16 @@
               }
             }
           },
+          "422": {
+            "description": "Simulated provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResult"
+                }
+              }
+            }
+          },
           "424": {
             "description": "Execution result or request error",
             "content": {
@@ -505,7 +515,12 @@
             "type": "object"
           },
           "mode": {
-            "const": "live"
+            "const": "live",
+            "enum": [
+              "live",
+              "mock",
+              "replay"
+            ]
           },
           "idempotencyKey": {
             "type": "string",
@@ -525,6 +540,10 @@
                 "type": "string"
               }
             }
+          },
+          "fixtureNamespace": {
+            "type": "string",
+            "description": "Explicit fixture namespace; recorded selects scoped F17 replay only."
           }
         }
       },

@@ -74,3 +74,9 @@ func(c *Client) Cancel(ctx context.Context,id string)(Result,error){
  if !receiptPattern.MatchString(id){return Result{},errors.New("invalid ID")}
  code,raw,err:=c.request(ctx,"POST","/v1/executions/"+id+"/cancel",map[string]any{});if err!=nil{return Result{},err};return decodeResult(raw,code)
 }
+
+// ReplayRecorded never selects live execution or falls back to a provider.
+func(c *Client) ReplayRecorded(ctx context.Context,operation,connection string,input map[string]any,idempotencyKey string)(Result,error){
+ if !operationPattern.MatchString(operation)||connection==""||input==nil||idempotencyKey==""||len(idempotencyKey)>128{return Result{},errors.New("invalid replay")}
+ code,raw,err:=c.request(ctx,"POST","/v1/execute",map[string]any{"operation":operation,"connection":connection,"input":input,"mode":"replay","fixtureNamespace":"recorded","idempotencyKey":idempotencyKey});if err!=nil{return Result{},err};return decodeResult(raw,code)
+}

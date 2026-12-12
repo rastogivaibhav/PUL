@@ -22,7 +22,8 @@ func(s *Server) simulate(req model.ExecutionRequest,op model.Operation,id string
  if req.FixtureNamespace==recording.Namespace{
   if s.recordings==nil||!s.recordings.Allows(app,op,req)||req.Mode!="replay"{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
   r,err:=s.recordings.Replay(app,op,req);if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_missing",nil,started,"none",404)}
-  return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation","",r.Output(),started,"none",200)
+  code:=200;if r.ErrorCode()!=""{code=422}
+  return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation",r.ErrorCode(),r.Output(),started,"none",code)
  }
  if s.fixtures==nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","fixture_disabled",nil,started,"none",400)}
  f,err:=s.fixtures.Lookup(req,op);if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","",err.Error(),nil,started,"none",404)}

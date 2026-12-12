@@ -11,6 +11,7 @@ import (
  "time"
 
  "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/recording"
 )
 
 func uncertain(id,mode string)model.ExecutionResult{
@@ -54,7 +55,12 @@ func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req mo
  if err!=nil {
   if errors.Is(err,connector.ErrCredentialsMissing){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","credential_missing",nil,started,approval,424)}
   // The generic connector contract cannot prove whether the provider acted.
-  return s.finish(req,op,dec,id,model.ExecUncertain,"attempted_unknown","","external outcome uncertain; reconcile before retrying",nil,started,approval,503)
+  result,code:=s.finish(req,op,dec,id,model.ExecUncertain,"attempted_unknown","","external outcome uncertain; reconcile before retrying",nil,started,approval,503)
+  // Persist only the typed error observation, never assert the provider effect.
+  if kind:=recording.ClassifyFailure(err);kind!=""&&result.Status==model.ExecUncertain{
+   if persisted,ok:=s.st.GetReceipt(id);ok&&persisted.ExecutionStatus==model.ExecUncertain{s.captureObservation(req,op,id,kind,nil)}
+  }
+  return result,code
  }
  simulated:=out["mode"]=="dry_run"||out["mode"]=="catalog_only"||out["mode"]=="synthetic_sandbox"||out["mode"]=="mock"||out["mode"]=="replay"
  if simulated{
@@ -62,14 +68,13 @@ func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req mo
   return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation", "",out,started,approval,200)
  }
  result,code:=s.finish(req,op,dec,id,model.ExecCompleted,"confirmed_success",summary(out),"",out,started,approval,200)
- // Recording is best effort after durable completion; never retry a live call.
- if result.Status==model.ExecCompleted&&s.recordings!=nil{
-  s.appMutation.Lock()
-  app,ok:=s.st.GetApp(req.Caller.App)
-  if ok&&policy.EvaluateRequest(app,op,req,s.reg.Operations()).Decision=="allow"&&s.recordings.Allows(app,op,req){
-   if err:=s.recordings.Capture(app,op,req,id,out);err!=nil{ /* fail closed: no recording, live result unchanged */ }
-  }
-  s.appMutation.Unlock()
- }
+ if result.Status==model.ExecCompleted{s.captureObservation(req,op,id,"success",out)}
  return result,code
+}
+func(s *Server) captureObservation(req model.ExecutionRequest,op model.Operation,id,kind string,out map[string]any){
+ if s.recordings==nil{return}
+ s.appMutation.Lock();defer s.appMutation.Unlock()
+ app,ok:=s.st.GetApp(req.Caller.App)
+ if !ok||policy.EvaluateRequest(app,op,req,s.reg.Operations()).Decision!="allow"||!s.recordings.Allows(app,op,req){return}
+ if kind=="success"{_ = s.recordings.Capture(app,op,req,id,out)}else{_ = s.recordings.CaptureFailure(app,op,req,id,kind)}
 }

@@ -37,4 +37,8 @@ export class Client{
  execution(id:string,signal?:AbortSignal){return this.status("/v1/executions/",id,signal);}
  receipt(id:string,signal?:AbortSignal){return this.status("/v1/receipts/",id,signal);}
  async search(query:string,pageToken="",limit=25,signal?:AbortSignal){if(!Number.isInteger(limit)||limit<1||limit>100)throw Error("invalid limit");const q=new URLSearchParams({q:query,pageToken,limit:String(limit)});const r=await this.request("GET","/v1/search?"+q,undefined,signal);if(r.status!==200)throw Error("search unavailable");return r.value;}
+ async replayRecorded(operation:string,connection:string,input:Obj,idempotencyKey:string,signal?:AbortSignal):Promise<Result>{
+  if(!/^[a-z][a-z0-9_.-]{0,127}$/.test(operation)||!connection||!input||Array.isArray(input)||!idempotencyKey||idempotencyKey.length>128)throw Error("invalid replay");
+  const r=await this.request("POST","/v1/execute",{operation,connection,input,mode:"replay",fixtureNamespace:"recorded",idempotencyKey},signal);return resultFrom(r.value,r.status);
+ }
 }
