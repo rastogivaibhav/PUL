@@ -53,9 +53,10 @@ func fixtureCmd(command string,args []string){
  if fs.Parse(args)!=nil||fs.NArg()!=0||(*mode!="mock"&&*mode!="replay")||*path==""{cliFailure("test requires explicit mode and fixture file",2)}
  c,err:=fixtures.Load(*path,reg.Operations());if err!=nil{cliFailure("invalid fixture catalogue",2)}
  result,err:=runFixtureSuite(c,reg,*mode);if err!=nil{cliFailure("offline fixture suite could not execute",7)}
- json.NewEncoder(os.Stdout).Encode(result);if result.Failed!=0{os.Exit(5)}
+ json.NewEncoder(os.Stdout).Encode(result);if code:=fixtureSuiteExit(result);code!=0{os.Exit(code)}
 }
 type fixtureSuiteResult struct{Mode string `json:"mode"`;Passed int `json:"passed"`;Failed int `json:"failed"`;Simulated bool `json:"simulated"`}
+func fixtureSuiteExit(result fixtureSuiteResult) int { if result.Failed!=0{return 5};return 0 }
 func runFixtureSuite(c *fixtures.Catalog,reg *connector.Registry,mode string)(fixtureSuiteResult,error){
  out:=fixtureSuiteResult{Mode:mode,Simulated:true}
  dir,err:=os.MkdirTemp("","pul-fixture-test-");if err!=nil{return out,err};defer os.RemoveAll(dir)
@@ -67,9 +68,15 @@ func runFixtureSuite(c *fixtures.Catalog,reg *connector.Registry,mode string)(fi
  for _,f:=range entries{
   req:=model.ExecutionRequest{Caller:model.Caller{App:f.App},Operation:f.Operation,Input:f.Input,Mode:mode,FixtureNamespace:f.Namespace}
   body,_:=json.Marshal(req);r:=httptest.NewRequest("POST","/v1/execute",strings.NewReader(string(body)));r.Header.Set("Authorization","Bearer "+tokens[f.App]);r.Header.Set("X-PUL-App",f.App)
-  w:=httptest.NewRecorder();handler.ServeHTTP(w,r);var result model.ExecutionResult
+  w:=httptest.NewRecorder();handler.ServeHTTP(w,r)
   want:=200;if f.Status=="failure"{want=422}
-  if json.Unmarshal(w.Body.Bytes(),&result)==nil&&w.Code==want&&result.Mode==mode&&result.Status==model.ExecSimulated&&result.ProviderEffect=="none_simulated"&&result.ErrorCode==f.ErrorCode&&model.Digest(result.Output)==model.Digest(f.Output(mode)){out.Passed++}else{out.Failed++}
+  recordFixtureAssertion(&out, f, mode, w.Code, want, w.Body.Bytes())
  }
  return out,nil
+}
+
+// Compare the actual response against the catalogue, independently of HTTP success.
+func recordFixtureAssertion(out *fixtureSuiteResult,f fixtures.Fixture,mode string,code,want int,raw []byte){
+ var result model.ExecutionResult
+ if json.Unmarshal(raw,&result)==nil&&code==want&&result.Mode==mode&&result.Status==model.ExecSimulated&&result.ProviderEffect=="none_simulated"&&result.ErrorCode==f.ErrorCode&&model.Digest(result.Output)==model.Digest(f.Output(mode)){out.Passed++}else{out.Failed++}
 }
