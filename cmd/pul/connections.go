@@ -10,6 +10,7 @@ import (
  "net/http"
  "net/url"
  "os"
+ "regexp"
  "strings"
  "time"
 )
@@ -33,23 +34,36 @@ func connectionAPI(method,path string,payload any){
  if resp.StatusCode<200||resp.StatusCode>=300{log.Fatalf("connection operation failed (HTTP %d)",resp.StatusCode)}
  copyPretty(io.LimitReader(resp.Body,1<<20))
 }
-func connectArgs(id string,args []string,legacy bool){
- fs:=flag.NewFlagSet("connect",flag.ExitOnError);name:=fs.String("name","","connection name");app:=fs.String("app","","app ID");env:=fs.String("environment","local","app environment");ops:=fs.String("operations","repo.github.search_code","comma-separated approved operations");oauth:=fs.Bool("oauth",false,"browser authorization with registered GitHub app")
+func connectArgs(provider,id string,args []string,legacy bool){
+ fs:=flag.NewFlagSet("connect",flag.ExitOnError);name:=fs.String("name","","connection name");app:=fs.String("app","","app ID");env:=fs.String("environment","local","app environment");defaultOp:=map[string]string{"github":"repo.github.search_code","gmail":"email.gmail.search"}[provider];ops:=fs.String("operations",defaultOp,"comma-separated approved operations");oauth:=fs.Bool("oauth",false,"browser authorization with registered GitHub app")
  if err:=fs.Parse(args);err!=nil{log.Fatal("invalid flags")}
  if fs.NArg()!=0||*app==""{log.Fatal("--app required; unexpected arguments rejected")}
- if id==""{if *name==""{log.Fatal("--name required")};id="github:"+*name}else if *name!=""{log.Fatal("name already specified")}
- if *oauth{if legacy{log.Fatal("OAuth cannot be combined with legacy migration")};connectionAPI("POST","/v1/oauth/github/start",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,",")});return}
+ if id==""{if *name==""{log.Fatal("--name required")};id=provider+":"+*name}else if *name!=""{log.Fatal("name already specified")}
+ if *ops==""{log.Fatal("--operations required for this provider")}
+ if *oauth{if provider!="github"{log.Fatal("browser OAuth currently supported for GitHub only")};if legacy{log.Fatal("OAuth cannot be combined with legacy migration")};connectionAPI("POST","/v1/oauth/github/start",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,",")});return}
  token:=""
- if legacy{token=os.Getenv("PUL_CONNECTOR_GITHUB_TOKEN");if token==""{log.Fatal("legacy env token missing; use protected stdin onboarding")}}else{token=protectedToken()}
+ if legacy{token=os.Getenv("PUL_CONNECTOR_"+strings.ToUpper(provider)+"_TOKEN");if token==""{log.Fatal("legacy env token missing; use protected stdin onboarding")}}else{token=protectedToken()}
  connectionAPI("POST","/v1/connections",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,","),"token":token})
 }
-func connectCmd(args []string){if len(args)<1||args[0]!="github"{log.Fatal("usage: pul connect github --name <name> --app <app-id>")};connectArgs("",args[1:],false)}
+func supportedTokenProvider(p string)bool{return p=="github"||p=="gmail"||p=="slack"}
+func connectCmd(args []string){if len(args)<1||!supportedTokenProvider(args[0]){log.Fatal("usage: pul connect github|gmail|slack --name <name> --app <app-id>")};connectArgs(args[0],"",args[1:],false)}
 func connectionCmd(args []string){
  if len(args)==1&&args[0]=="list"{connectionAPI("GET","/v1/connections",nil);return}
  if len(args)<2{log.Fatal("usage: pul connection list|test|revoke|rotate|migrate <github:name>")}
- action,id:=args[0],args[1];if !strings.HasPrefix(id,"github:")||strings.ContainsAny(id,"/?#"){log.Fatal("invalid connection ID")}
- if action=="migrate"{connectArgs(id,args[2:],true);return}
+ action,id:=args[0],args[1];provider,_,valid:=strings.Cut(id,":");if !valid||!supportedTokenProvider(provider)||strings.ContainsAny(id,"/?#"){log.Fatal("invalid connection ID")}
+ if action=="migrate"{connectArgs(provider,id,args[2:],true);return}
  if len(args)!=2{log.Fatal("unexpected arguments")}
  path:=fmt.Sprintf("/v1/connections/%s/%s",url.PathEscape(id),action)
  switch action{case "test","revoke":connectionAPI("POST",path,nil);case "rotate":connectionAPI("POST",path,map[string]string{"token":protectedToken()});default:log.Fatal("unsupported connection action")}
+}
+
+var credentialField=regexp.MustCompile("^[a-z][a-z0-9_]{0,63}$")
+func validCredentialField(s string)bool{return credentialField.MatchString(s)}
+func readLegacyCredentialJSON(input io.Reader)(map[string]string,error){
+ if file,ok:=input.(*os.File);ok{info,err:=file.Stat();if err!=nil||info.Mode()&os.ModeCharDevice!=0{return nil,fmt.Errorf("credential JSON requires protected stdin")}}
+ b,err:=io.ReadAll(io.LimitReader(input,64<<10+1));if err!=nil||len(b)>64<<10{return nil,fmt.Errorf("invalid credential input")}
+ var values map[string]string
+ if json.Unmarshal(b,&values)!=nil||len(values)==0{return nil,fmt.Errorf("invalid credential JSON")}
+ for k,v:=range values{if !validCredentialField(k)||v==""||len(v)>4096||strings.ContainsAny(v,"\x00\r\n"){return nil,fmt.Errorf("invalid credential field")}}
+ return values,nil
 }

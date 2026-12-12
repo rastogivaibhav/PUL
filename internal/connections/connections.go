@@ -37,18 +37,30 @@ type Connection struct{
  AuthType string `json:"authType,omitempty"`
 }
 type record struct{ Connection; Token string `json:"token"`; RefreshToken string `json:"refreshToken,omitempty"`; RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`; OAuthClientID string `json:"oauthClientId,omitempty"` }
-type Manager struct{mu sync.Mutex; store secret.Store; github func(string)ScopedConnector; oauth *oauthClient; pending map[string]oauthPending; locks [64]sync.Mutex}
-func New(st secret.Store,factory func(string)ScopedConnector)*Manager{return &Manager{store:st,github:factory,pending:make(map[string]oauthPending)}}
+type Manager struct{mu sync.Mutex; store secret.Store; github func(string)ScopedConnector; providers map[string]tokenProvider; oauth *oauthClient; pending map[string]oauthPending; locks [64]sync.Mutex}
+func New(st secret.Store,factory func(string)ScopedConnector)*Manager{return &Manager{store:st,github:factory,providers:map[string]tokenProvider{"github":{factory:factory,defaultOperation:"repo.github.search_code"}},pending:make(map[string]oauthPending)}}
 // Bounded lock stripes serialize each connection without a growing lock map.
 func(m *Manager) lock(id string)func(){h:=fnv.New32a();h.Write([]byte(id));l:=&m.locks[h.Sum32()%uint32(len(m.locks))];l.Lock();return l.Unlock}
+type tokenProvider struct{factory func(string)ScopedConnector;defaultOperation string}
+// RegisterTokenProvider is startup-only configuration; the map is immutable once serving.
+func(m *Manager) RegisterTokenProvider(name,defaultOperation string,factory func(string)ScopedConnector)error{
+ if name!="gmail"&&name!="slack"||factory==nil{return errors.New("unsupported token provider")}
+ if _,exists:=m.providers[name];exists{return errors.New("provider already registered")}
+ m.providers[name]=tokenProvider{factory:factory,defaultOperation:defaultOperation};return nil
+}
+var namedID=regexp.MustCompile("^(github|gmail|slack):[a-z][a-z0-9_-]{0,63}$")
+func(m *Manager) provider(id string)(tokenProvider,string,bool){
+ name,_,ok:=strings.Cut(id,":");if !ok||!namedID.MatchString(id){return tokenProvider{},"",false}
+ p,ok:=m.providers[name];return p,name,ok
+}
 var githubName=regexp.MustCompile("^github:[a-z][a-z0-9_-]{0,63}$")
 func key(id string)string{return "connection/"+id}
 func validToken(token string)bool{return token!=""&&len(token)<=4096&&strings.TrimSpace(token)==token&&!strings.ContainsAny(token,"\r\n\x00")}
 func (m *Manager) load(id string)(record,error){
  var rec record
- if !githubName.MatchString(id){return rec,errors.New("invalid connection ID")}
+ _,provider,ok:=m.provider(id);if !ok{return rec,errors.New("invalid connection ID")}
  b,ok,err:=m.store.Get(key(id));if err!=nil{return rec,errors.New("credential store unavailable")};if !ok{return rec,errors.New("connection missing")}
- if json.Unmarshal(b,&rec)!=nil||rec.ID!=id||rec.Provider!="github"||rec.CredentialRef!=key(id){return record{},errors.New("invalid connection record")}
+ if json.Unmarshal(b,&rec)!=nil||rec.ID!=id||rec.Provider!=provider||rec.CredentialRef!=key(id){return record{},errors.New("invalid connection record")}
  return rec,nil
 }
 func(m *Manager) save(rec record)error{
@@ -58,11 +70,12 @@ func(m *Manager) save(rec record)error{
 }
 func(m *Manager) Create(ctx context.Context,spec Connection,token string)(Connection,error){
  defer m.lock(spec.ID)()
- if !githubName.MatchString(spec.ID)||spec.Provider!="github"||spec.AppID==""||spec.Environment==""||!validToken(token){return Connection{},errors.New("invalid connection or credential")}
+ p,provider,ok:=m.provider(spec.ID)
+ if !ok||spec.Provider!=provider||spec.AppID==""||spec.Environment==""||!validToken(token){return Connection{},errors.New("invalid connection or credential")}
  if spec.ExpiresAt!=nil&&!time.Now().Before(*spec.ExpiresAt){return Connection{},errors.New("credential expired")}
  if _,exists,err:=m.store.Get(key(spec.ID));err!=nil||exists{return Connection{},errors.New("connection exists or store unavailable")}
- c:=m.github(token)
- if len(spec.Operations)==0{spec.Operations=[]string{"repo.github.search_code"}}
+ c:=p.factory(token)
+ if len(spec.Operations)==0{if p.defaultOperation==""{return Connection{},errors.New("explicit operation grant required")};spec.Operations=[]string{p.defaultOperation}}
  for _,op:=range spec.Operations{if !slices.ContainsFunc(c.Operations(),func(v model.Operation)bool{return v.Name==op}){return Connection{},errors.New("unsupported connection operation")}}
  account,scopes,err:=c.VerifyIdentity(ctx);if err!=nil||account==""{return Connection{},errors.New("provider identity verification failed")}
  spec.AuthType="api_token";spec.AccountID=account;spec.Scopes=scopes;spec.CredentialRef=key(spec.ID);spec.Version=1;spec.Status="active"
@@ -80,7 +93,7 @@ func(m *Manager) ResolveContext(ctx context.Context,id string,app model.App,op m
  rec,err:=m.load(id);if err!=nil{return nil,err}
  if app.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name){return nil,errors.New("connection not authorized")}
  if err:=m.ensureToken(ctx,&rec);err!=nil{return nil,err}
- return m.github(rec.Token),nil
+ return m.providers[rec.Provider].factory(rec.Token),nil
 }
 func(m *Manager) Revoke(id string)(Connection,error){
  defer m.lock(id)()
@@ -93,7 +106,7 @@ func(m *Manager) Rotate(ctx context.Context,id,token string,expiry *time.Time)(C
  defer m.lock(id)()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
  if rec.Status!="active"||rec.AuthType=="oauth"||!validToken(token)||(expiry!=nil&&!time.Now().Before(*expiry)){return Connection{},errors.New("rotation not permitted")}
- account,scopes,err:=m.github(token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("replacement must verify same provider account")}
+ account,scopes,err:=m.providers[rec.Provider].factory(token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("replacement must verify same provider account")}
  rec.Token=token;rec.Scopes=scopes;rec.ExpiresAt=expiry;rec.Version++
  if err=m.save(rec);err!=nil{return Connection{},err};return rec.Connection,nil
 }
@@ -101,6 +114,6 @@ func(m *Manager) Test(ctx context.Context,id string)(Connection,error){
  defer m.lock(id)()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
  if err:=m.ensureToken(ctx,&rec);err!=nil{return Connection{},err}
- account,_,err:=m.github(rec.Token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("provider identity verification failed")}
+ account,_,err:=m.providers[rec.Provider].factory(rec.Token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("provider identity verification failed")}
  return rec.Connection,nil
 }

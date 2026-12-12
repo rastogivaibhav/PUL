@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 )
@@ -47,6 +48,7 @@ type EncryptedFileStore struct {
 }
 
 func NewEncryptedFileStore(path string) (*EncryptedFileStore, error) {
+	if err:=privateRegularFile(path);err!=nil{return nil,err}
 	key, err := resolveKey(filepath.Join(filepath.Dir(path), "secret.key"))
 	if err != nil {
 		return nil, err
@@ -62,7 +64,12 @@ func NewEncryptedFileStore(path string) (*EncryptedFileStore, error) {
 	} else if !os.IsNotExist(err){return nil,err}
 	return s,nil
 }
+func privateRegularFile(path string)error{
+ info,err:=os.Lstat(path);if os.IsNotExist(err){return nil};if err!=nil{return err}
+ if !info.Mode().IsRegular()||runtime.GOOS!="windows"&&info.Mode().Perm()&0077!=0{return errors.New("credential file must be a private regular file")};return nil
+}
 func resolveKey(path string) ([]byte, error) {
+ if err:=privateRegularFile(path);err!=nil{return nil,err}
 	if raw := os.Getenv("PUL_SECRET_KEY"); raw != "" {
 		if b, err := base64.StdEncoding.DecodeString(raw); err == nil && len(b) == 32 {
 			return b, nil
@@ -131,8 +138,8 @@ func (s *EncryptedFileStore) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	f,err:=os.OpenFile(tmp,os.O_WRONLY|os.O_CREATE|os.O_TRUNC,0600);if err!=nil{return err}
+	f,err:=os.CreateTemp(filepath.Dir(s.path),".pul-vault-*");if err!=nil{return err}
+ tmp:=f.Name();defer os.Remove(tmp)
  if _,err=f.Write(b);err==nil{err=f.Sync()};if closeErr:=f.Close();err==nil{err=closeErr};if err!=nil{return err}
  return os.Rename(tmp,s.path)
 }

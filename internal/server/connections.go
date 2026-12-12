@@ -19,7 +19,9 @@ func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,
   if s.connections==nil{return nil,errors.New("named connection broker unavailable")}
   return s.connections.ResolveContext(ctx,req.Connection,app,op)
  }
- if s.requireNamed&&op.Provider=="github"&&os.Getenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS")!="true"{return nil,errors.New("named GitHub connection required")}
+ if s.requireNamed&&os.Getenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS")!="true"{
+  switch req.Operation{case "economics.ons.datasets","economics.ons.dataset","environment.ea.latest_readings":default:return nil,errors.New("named connection required; unsupported legacy providers require explicit compatibility opt-in")}
+ }
  c,ok:=s.reg.ConnectorForOperation(req.Operation);if !ok{return nil,errors.New("connector unavailable")};return c,nil
 }
 func(s *Server) connectionAdmin(w http.ResponseWriter,r *http.Request)bool{
@@ -37,7 +39,7 @@ func(s *Server) createConnection(w http.ResponseWriter,r *http.Request){
  var in struct{ID string `json:"id"`;AppID string `json:"appId"`;Environment string `json:"environment"`;Operations []string `json:"operations"`;ExpiresAt *time.Time `json:"expiresAt,omitempty"`;Token string `json:"token"`}
  if !decodeRequest(w,r,&in){return}
  app,ok:=s.st.GetApp(in.AppID);if !ok||app.Status!="active"||app.Environment!=in.Environment{write(w,400,map[string]string{"error":"invalid app or environment"});return}
- result,err:=s.connections.Create(r.Context(),connections.Connection{ID:in.ID,Provider:"github",AppID:in.AppID,Environment:in.Environment,Operations:in.Operations,ExpiresAt:in.ExpiresAt},in.Token)
+ result,err:=s.connections.Create(r.Context(),connections.Connection{ID:in.ID,Provider:strings.SplitN(in.ID,":",2)[0],AppID:in.AppID,Environment:in.Environment,Operations:in.Operations,ExpiresAt:in.ExpiresAt},in.Token)
  if err!=nil{write(w,400,map[string]string{"error":"connection creation or verification failed"});return};write(w,201,result)
 }
 func(s *Server) mutateConnection(w http.ResponseWriter,r *http.Request){
