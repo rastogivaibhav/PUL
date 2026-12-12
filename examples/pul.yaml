@@ -1,0 +1,14 @@
+version: 1
+project: checkout
+connections:
+  github: github:work
+profiles:
+  agent:
+    allow:
+      - operation: repo.github.search_code
+        connection: github
+    approval:
+      - operation: repo.github.create_issue
+        connection: github
+        resources:
+          repository: example/project

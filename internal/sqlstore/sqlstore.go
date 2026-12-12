@@ -365,3 +365,18 @@ func(s *Store) Readiness(ctx context.Context)error{
  if err:=s.db.PingContext(ctx);err!=nil{return err}
  return s.checkSQLite(ctx)
 }
+
+func(s *Store) ApplyConfig(change model.ConfigChange)(model.App,error){
+ tx,err:=s.db.Begin();if err!=nil{return model.App{},err};defer tx.Rollback()
+ var raw string;var old model.App
+ if err=tx.QueryRow("SELECT json FROM apps WHERE id=?",change.AppID).Scan(&raw);err!=nil{if err==sql.ErrNoRows{return model.App{},model.ErrStaleConfig};return model.App{},err}
+ if err=decode(raw,&old);err!=nil{return model.App{},err}
+ next,event,err:=model.ConfigTransition(old,change);if err!=nil{return model.App{},err}
+ res,err:=tx.Exec("UPDATE apps SET json=? WHERE id=? AND json=?",encode(next),change.AppID,raw);if err!=nil{return model.App{},err};n,err:=res.RowsAffected();if err!=nil{return model.App{},err};if n!=1{return model.App{},model.ErrStaleConfig}
+ if err=appendStorageEvent(tx,"config_applied",next.ID,encode(event));err!=nil{return model.App{},err}
+ if err=tx.Commit();err!=nil{return model.App{},err};return next,nil
+}
+func(s *Store) ConfigHistory(app string)([]model.ConfigEvent,error){
+ rows,err:=s.db.Query("SELECT status FROM storage_events WHERE kind='config_applied' AND entity_id=? ORDER BY id",app);if err!=nil{return nil,err};defer rows.Close()
+ out:=[]model.ConfigEvent{};for rows.Next(){var raw string;var e model.ConfigEvent;if err:=rows.Scan(&raw);err!=nil{return nil,err};if err:=decode(raw,&e);err!=nil{return nil,err};out=append(out,e)};return out,rows.Err()
+}

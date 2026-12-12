@@ -18,6 +18,7 @@ type State struct {
 	Approvals   map[string]model.ApprovalRequest `json:"approvals"`
 	Idempotency map[string]string                `json:"idempotency"`
  Events []model.ReceiptEvent `json:"receiptEvents,omitempty"`
+ ConfigEvents []model.ConfigEvent `json:"configEvents,omitempty"`
 }
 type Store struct {
 	mu    sync.Mutex
@@ -308,4 +309,17 @@ func(s *Store) Readiness(ctx context.Context)error{
  if os.IsNotExist(err)&&len(s.state.Apps)==0&&len(s.state.Receipts)==0&&len(s.state.Approvals)==0{return nil}
  if err!=nil{return err};if !info.Mode().IsRegular(){return errors.New("state unavailable")}
  file,err:=os.Open(s.path);if err!=nil{return err};return file.Close()
+}
+
+func(s *Store) ApplyConfig(change model.ConfigChange)(model.App,error){
+ s.mu.Lock();defer s.mu.Unlock()
+ old,ok:=s.state.Apps[change.AppID];if !ok{return model.App{},model.ErrStaleConfig}
+ next,event,err:=model.ConfigTransition(old,change);if err!=nil{return model.App{},err}
+ count:=len(s.state.ConfigEvents);s.state.Apps[next.ID]=next;s.state.ConfigEvents=append(s.state.ConfigEvents,event)
+ if err=s.save();err!=nil{s.state.Apps[old.ID]=old;s.state.ConfigEvents=s.state.ConfigEvents[:count];return model.App{},err}
+ return next,nil
+}
+func(s *Store) ConfigHistory(app string)([]model.ConfigEvent,error){
+ s.mu.Lock();defer s.mu.Unlock()
+ out:=[]model.ConfigEvent{};for _,e:=range s.state.ConfigEvents{if e.AppID==app{out=append(out,e)}};return out,nil
 }

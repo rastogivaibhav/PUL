@@ -73,10 +73,11 @@ func ValidateRules(rules []model.PolicyRule,ops []model.Operation)error{
  return nil
 }
 func denied(reason string)model.PolicyDecision{return model.PolicyDecision{Decision:"deny",Reason:reason}}
-func Version(app model.App)string{return model.Digest([]any{"pul-policy-v1",app.ID,app.Environment,app.Status,app.TokenHash,app.PolicyRevision,app.AllowedOperations,app.DeniedOperations,app.ApprovalRequired,app.PolicyRules})}
+func Version(app model.App)string{return model.Digest([]any{"pul-policy-v1",app.ID,app.Environment,app.Status,app.TokenHash,app.PolicyRevision,app.AllowedOperations,app.DeniedOperations,app.ApprovalRequired,app.PolicyRules,app.ConnectorLocks})}
 func Evaluate(app model.App,op model.Operation)model.PolicyDecision{return EvaluateRequest(app,op,model.ExecutionRequest{},[]model.Operation{op})}
 func EvaluateRequest(app model.App,op model.Operation,req model.ExecutionRequest,ops []model.Operation)model.PolicyDecision{
  if app.Status!="active"{return denied("app inactive")}
+ if app.ConnectorLocks!=nil{if digest,ok:=app.ConnectorLocks[op.Name];!ok||digest!=model.Digest(op){return denied("connector contract lock mismatch; operator must re-plan")}}
  if req.Environment!=""&&req.Environment!=app.Environment{return denied("environment mismatch")}
  if slices.Contains(app.DeniedOperations,op.Name){return denied("operation explicitly denied")}
  if err:=ValidateRules(app.PolicyRules,ops);err!=nil{return denied("invalid policy rules")}

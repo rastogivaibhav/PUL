@@ -88,6 +88,10 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul config validate <pul.yaml>
+  pul config plan <pul.yaml> --app <id> --profile <name> --bind alias=provider:name
+  pul config apply <pul.yaml> --app <id> --profile <name> --bind alias=provider:name --expected-revision <n> --plan-digest <digest> --confirm
+  pul config export|events --app <id>
   pul stop
   pul doctor --json [--app <id> --connection <name>]
   pul store import-json <legacy-file>
@@ -158,6 +162,7 @@ func main() {
 	}
 	if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
  switch os.Args[1] {
+	case "config":configCmd(os.Args[2:])
 	case "init":
 		initCmd()
 	case "start":
