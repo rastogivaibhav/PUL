@@ -108,8 +108,13 @@ func (s *Store) UpsertApp(a model.App) error {
 	if a.CreatedAt.IsZero() {
 		a.CreatedAt = time.Now().UTC()
 	}
+	old, existed := s.state.Apps[a.ID]
 	s.state.Apps[a.ID] = a
-	return s.save()
+	if err := s.save(); err != nil {
+		if existed { s.state.Apps[a.ID] = old } else { delete(s.state.Apps, a.ID) }
+		return err
+	}
+	return nil
 }
 func (s *Store) GetApp(id string) (model.App, bool) {
 	s.mu.Lock()
