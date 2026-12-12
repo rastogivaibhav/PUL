@@ -1,0 +1,69 @@
+name: PUL F00 baseline evidence
+on:
+  push:
+    branches: [feature/pul-next-F00-baseline]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F00-baseline'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Exact original baseline (F00-T01)
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=1a08341ae6d2333af202b27a995bd64376f9349f
+          git worktree add --detach "$RUNNER_TEMP/pul-f00-base" "$base"
+          cd "$RUNNER_TEMP/pul-f00-base"
+          test "$(git rev-parse HEAD)" = "$base"
+          git rev-parse HEAD
+          go version
+          go vet ./...
+          go test -race -count=1 ./...
+          go build -o "$RUNNER_TEMP/pul-baseline" ./cmd/pul
+      - name: Characterization on checkout (F00-T02)
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          go test -race -count=1 -v ./internal/server -run '^TestF00LegacyExecutionContract$'
+          go vet ./...
+          go test -race -count=1 ./...
+          go build -o "$RUNNER_TEMP/pul-f00" ./cmd/pul
+      - name: Secret scan of fetched Git history (F00-T03)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git rev-list --all --count
+          scan_dir="$(mktemp -d)"
+          trap 'rm -rf "$scan_dir"' EXIT
+          curl --fail --silent --show-error --location --max-time 120 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$scan_dir/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $scan_dir/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$scan_dir/gitleaks.tar.gz" -C "$scan_dir" gitleaks
+          "$scan_dir/gitleaks" version
+          # Use scanner defaults, not repository-provided exclusions. Never emit match contents.
+          git config --local --get remote.origin.url >/dev/null
+          set +e
+          (cd "$scan_dir"; ./gitleaks git "$GITHUB_WORKSPACE" --log-opts="--all" --redact=100 --no-banner --exit-code 42) >/dev/null 2>&1
+          result=$?
+          set -e
+          if [ "$result" -eq 42 ]; then
+            echo "History scan found candidate secrets; private owner triage required. No values emitted."
+            exit 1
+          elif [ "$result" -ne 0 ]; then
+            echo "History scanner failed (exit $result); no clean result claimed."
+            exit "$result"
+          fi
+          echo "No matches found in fetched history using pinned scanner. No values emitted."
