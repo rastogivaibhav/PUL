@@ -96,8 +96,8 @@ func TestApproveExecutesPendingWrite(t *testing.T) {
 	if !ok {
 		t.Fatalf("receipt missing")
 	}
-	if rec.ExecutionStatus != model.ExecCompleted {
-		t.Fatalf("expected completed after approval, got %s", rec.ExecutionStatus)
+	if rec.ExecutionStatus != model.ExecSimulated && rec.ExecutionStatus != model.ExecCompleted {
+		t.Fatalf("expected completed or explicitly simulated after approval, got %s", rec.ExecutionStatus)
 	}
 	if rec.ApprovalStatus != "approved" {
 		t.Fatalf("expected approval status approved, got %s", rec.ApprovalStatus)

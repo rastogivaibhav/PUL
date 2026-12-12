@@ -1,0 +1,46 @@
+package server
+
+import (
+ "context"
+ "net/http"
+ "os"
+ "time"
+
+ "github.com/vaibhav/pul/internal/model"
+)
+
+func uncertain(id,mode string)model.ExecutionResult{
+ return model.ExecutionResult{Status:model.ExecUncertain,ReceiptID:id,ExecutionID:id,Mode:mode,ProviderEffect:"attempted_unknown",Error:"external outcome uncertain; reconcile before retrying"}
+}
+
+// finish never reports completed unless the terminal projection/event was persisted.
+func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,status model.ExecutionStatus,effect,summary,message string,out map[string]any,started time.Time,approval string,code int)(model.ExecutionResult,int){
+ rec:=s.buildReceipt(id,req,op,dec,status,summary,message,started,approval)
+ rec.ProviderEffect=effect
+ if status==model.ExecSimulated||effect=="none_simulated"{rec.Mode="simulated"}
+ if err:=s.st.SaveReceipt(rec);err!=nil{
+  if effect!="not_attempted"{return uncertain(id,req.Mode),http.StatusServiceUnavailable}
+  return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"execution evidence persistence failed"},500
+ }
+ return model.ExecutionResult{Status:status,ReceiptID:id,ExecutionID:id,ProviderEffect:effect,Mode:rec.Mode,Error:message,Output:out},code
+}
+
+// dispatch is shared by REST, legacy MCP and approved execution. Every connector
+// invocation (including requests without an idempotency key) has durable intent.
+func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval string)(model.ExecutionResult,int){
+ rec:=s.buildReceipt(id,req,op,dec,model.ExecInProgress,"","",started,approval)
+ rec.ProviderEffect="attempted_unknown" // conservative boundary before external call
+ if err:=s.st.SaveReceipt(rec);err!=nil{return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"dispatch intent persistence failed"},500}
+ c,_:=s.reg.ConnectorForOperation(req.Operation)
+ out,err:=c.Execute(ctx,req)
+ if err!=nil {
+  // The generic connector contract cannot prove whether the provider acted.
+  return s.finish(req,op,dec,id,model.ExecUncertain,"attempted_unknown","","external outcome uncertain; reconcile before retrying",nil,started,approval,503)
+ }
+ simulated:=out["mode"]=="dry_run"||out["mode"]=="catalog_only"||out["mode"]=="synthetic_sandbox"||out["mode"]=="mock"||out["mode"]=="replay"
+ if simulated{
+  if req.Mode=="live"||os.Getenv("PUL_REQUIRE_LIVE")=="true"{return s.finish(req,op,dec,id,model.ExecFailed,"none_simulated","","provider execution is not live",nil,started,approval,503)}
+  return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation", "",out,started,approval,200)
+ }
+ return s.finish(req,op,dec,id,model.ExecCompleted,"confirmed_success",summary(out),"",out,started,approval,200)
+}

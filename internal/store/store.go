@@ -43,7 +43,7 @@ func New(path string) (*Store, error) {
 	// Rebuild the idempotency index from receipts on every load. Older PUL
 	// releases stored idempotency keys globally, which allowed one app to
 	// suppress another app's execution by reusing the same key. Rebuilding
-	// also removes dangling reservations left by an interrupted process.
+	// preserves interrupted reservations; a restart cannot prove no effect.
 	s.rebuildIdempotencyIndex()
 	return s, nil
 }
@@ -58,10 +58,10 @@ func (s *Store) rebuildIdempotencyIndex() {
 	latest := map[string]time.Time{}
 	for id, receipt := range s.state.Receipts {
 		if receipt.ExecutionStatus == model.ExecInProgress {
-			// An in-progress receipt cannot survive a process restart. Remove the
-			// stale reservation so a caller may safely retry the request.
-			delete(s.state.Receipts, id)
-			continue
+			receipt.ExecutionStatus=model.ExecUncertain
+			receipt.ProviderEffect="attempted_unknown"
+			receipt.Error="interrupted execution; reconcile before retrying"
+			s.state.Receipts[id]=receipt
 		}
 		if receipt.IdempotencyKey == "" {
 			continue
@@ -80,10 +80,15 @@ func (s *Store) save() error {
 		return err
 	}
 	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	f, err := os.OpenFile(tmp,os.O_WRONLY|os.O_CREATE|os.O_TRUNC,0600)
+	if err!=nil{return err}
+	if _,err=f.Write(b);err==nil{err=f.Sync()}
+	if closeErr:=f.Close();err==nil{err=closeErr}
+	if err!=nil{return err}
+	if err=os.Rename(tmp,s.path);err!=nil{return err}
+	// Sync directory metadata on platforms that support directory fsync.
+	if d,openErr:=os.Open(filepath.Dir(s.path));openErr==nil{_ = d.Sync();_ = d.Close()}
+	return nil
 }
 func (s *Store) CreateApp(a model.App) (bool, error) {
 	s.mu.Lock()
@@ -135,8 +140,11 @@ func (s *Store) ListApps() []model.App {
 func (s *Store) SaveReceipt(r model.Receipt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r.IdempotencyKey!="" {if id,ok:=s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)];ok&&id!=r.ID{return errors.New("idempotency key already bound")}}
+	old, existed:=s.state.Receipts[r.ID]
 	s.applyReceipt(r)
-	return s.save()
+	if err:=s.save();err!=nil{if existed{s.state.Receipts[r.ID]=old}else{delete(s.state.Receipts,r.ID)};if r.IdempotencyKey!=""&&!existed{delete(s.state.Idempotency,idempotencyIndexKey(r.App,r.IdempotencyKey))};return err}
+	return nil
 }
 func (s *Store) applyReceipt(r model.Receipt) {
 	s.state.Receipts[r.ID] = r
@@ -252,6 +260,8 @@ func (s *Store) DecideApproval(id, status, by string) (model.ApprovalRequest, er
 	a.Status = status
 	a.DecidedAt = &now
 	a.DecisionBy = by
+	old:=s.state.Approvals[id]
 	s.state.Approvals[id] = a
-	return a, s.save()
+	if err:=s.save();err!=nil{s.state.Approvals[id]=old;return a,err}
+	return a,nil
 }

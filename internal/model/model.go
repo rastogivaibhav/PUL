@@ -35,6 +35,8 @@ const (
 	ExecApprovalRequired ExecutionStatus = "approval_required"
 	ExecRejected         ExecutionStatus = "rejected"
 	ExecInProgress       ExecutionStatus = "in_progress"
+	ExecUncertain ExecutionStatus = "uncertain"
+	ExecSimulated ExecutionStatus = "simulated"
 )
 
 type App struct {
@@ -75,6 +77,10 @@ type Caller struct {
 }
 
 type ExecutionRequest struct {
+	Connection string `json:"connection,omitempty"`
+	Mode string `json:"mode,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	OperationVersion string `json:"operationVersion,omitempty"`
 	Operation      string         `json:"operation"`
 	Input          map[string]any `json:"input"`
 	Caller         Caller         `json:"caller"`
@@ -82,6 +88,9 @@ type ExecutionRequest struct {
 }
 
 type ExecutionResult struct {
+	ProviderEffect string `json:"providerEffect,omitempty"`
+	Mode string `json:"mode,omitempty"`
+	ExecutionID string `json:"executionId,omitempty"`
 	Status     ExecutionStatus `json:"status"`
 	ReceiptID  string          `json:"receiptId"`
 	ApprovalID string          `json:"approvalId,omitempty"`
@@ -96,6 +105,10 @@ type PolicyDecision struct {
 }
 
 type ApprovalRequest struct {
+	Connection string `json:"connection,omitempty"`
+	Mode string `json:"mode,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	OperationVersion string `json:"operationVersion,omitempty"`
 	ID             string         `json:"id"`
 	ReceiptID      string         `json:"receiptId"`
 	Operation      string         `json:"operation"`
@@ -111,6 +124,10 @@ type ApprovalRequest struct {
 }
 
 type Receipt struct {
+	ProviderEffect string `json:"providerEffect,omitempty"`
+	Mode string `json:"mode,omitempty"`
+	ApprovalID string `json:"approvalId,omitempty"`
+	Connection string `json:"connection,omitempty"`
 	ID              string          `json:"id"`
 	Timestamp       time.Time       `json:"timestamp"`
 	App             string          `json:"app"`
@@ -163,4 +180,12 @@ type AppRegistrationResponse struct {
 	App   App    `json:"app"`
 	Token string `json:"token,omitempty"`
 	Note  string `json:"note,omitempty"`
+}
+
+// Fingerprint binds the decoded request, authenticated app and explicit operation version.
+// Legacy hashes never authorize a fresh dispatch. JSON encoding sorts map keys.
+func RequestFingerprint(req ExecutionRequest) string {
+ version:=req.OperationVersion;if version==""{version="legacy-v1"}
+ b,_:=json.Marshal([]any{"pul-request-v1",req.Caller.App,req.Operation,version,req.Connection,req.Environment,req.Mode,req.Input})
+ sum:=sha256.Sum256(b);return "pul-request-v1:"+hex.EncodeToString(sum[:])
 }

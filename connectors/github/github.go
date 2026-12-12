@@ -83,8 +83,12 @@ func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map
 		r.Header.Set("content-type", "application/json")
 	}
 	var lastErr error
-	for attempt := 0; attempt <= g.maxRetries; attempt++ {
-		resp, err := g.client.Do(r.Clone(ctx))
+	retries := g.maxRetries
+	if method != "GET" { retries=0 }
+	for attempt := 0; attempt <= retries; attempt++ {
+		client := *g.client
+		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		resp, err := client.Do(r.Clone(ctx))
 		if err != nil {
 			lastErr = err
 			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)

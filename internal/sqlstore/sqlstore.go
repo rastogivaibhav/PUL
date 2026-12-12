@@ -285,17 +285,27 @@ func (s *Store) ListApprovals() []model.ApprovalRequest {
 	}
 	return out
 }
-func (s *Store) DecideApproval(id, status, by string) (model.ApprovalRequest, error) {
-	a, ok := s.GetApproval(id)
-	if !ok {
-		return model.ApprovalRequest{}, fmt.Errorf("approval not found")
-	}
-	if a.Status != "pending" {
-		return a, fmt.Errorf("approval already decided")
-	}
-	now := time.Now().UTC()
-	a.Status = status
-	a.DecidedAt = &now
-	a.DecisionBy = by
-	return a, s.SaveApproval(a)
+func (s *Store) DecideApproval(id,status,by string)(model.ApprovalRequest,error){
+ tx,err:=s.db.Begin();if err!=nil{return model.ApprovalRequest{},err};defer tx.Rollback()
+ var raw string
+ if err:=tx.QueryRow("SELECT json FROM approvals WHERE id=? AND status='pending'",id).Scan(&raw);err!=nil{return model.ApprovalRequest{},err}
+ var a model.ApprovalRequest
+ if err:=decode(raw,&a);err!=nil{return a,err}
+ now:=time.Now().UTC();a.Status=status;a.DecidedAt=&now;a.DecisionBy=by
+ res,err:=tx.Exec("UPDATE approvals SET json=?,status=? WHERE id=? AND status='pending'",encode(a),status,id);if err!=nil{return a,err}
+ n,err:=res.RowsAffected();if err!=nil||n!=1{return a,fmt.Errorf("approval already decided")}
+ if err:=appendStorageEvent(tx,"approval",id,status);err!=nil{return a,err}
+ return a,tx.Commit()
+}
+
+// Run only during runtime startup, before accepting requests. Interrupted
+// reservations remain bound even when the external result cannot be known.
+func(s *Store) RecoverInterrupted(ctx context.Context)error{
+ tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+ rows,err:=tx.QueryContext(ctx,"SELECT json FROM receipts");if err!=nil{return err}
+ var pending []model.Receipt
+ for rows.Next(){var raw string;if err:=rows.Scan(&raw);err!=nil{rows.Close();return err};var rec model.Receipt;if err:=decode(raw,&rec);err!=nil{rows.Close();return err};if rec.ExecutionStatus==model.ExecInProgress{pending=append(pending,rec)}}
+ err=rows.Err();rows.Close();if err!=nil{return err}
+ for _,rec:=range pending{rec.ExecutionStatus=model.ExecUncertain;rec.ProviderEffect="attempted_unknown";rec.Error="interrupted execution; reconcile before retrying";if _,err:=tx.ExecContext(ctx,"UPDATE receipts SET json=? WHERE id=?",encode(rec),rec.ID);err!=nil{return err};if err:=appendStorageEvent(tx,"receipt",rec.ID,string(rec.ExecutionStatus));err!=nil{return err}}
+ return tx.Commit()
 }

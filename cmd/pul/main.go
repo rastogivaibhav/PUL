@@ -190,6 +190,7 @@ func startCmd() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if recovery,ok:=st.(interface{RecoverInterrupted(context.Context)error});ok{if err:=recovery.RecoverInterrupted(context.Background());err!=nil{log.Fatal(err)}}
 	srv := server.New(st, registry())
 	fmt.Println("PUL runtime listening on", addr, "store=", mode)
 	httpServer := &http.Server{Addr:addr, Handler:srv.Handler(), ReadHeaderTimeout:5*time.Second, ReadTimeout:15*time.Second, IdleTimeout:60*time.Second, MaxHeaderBytes:32<<10}

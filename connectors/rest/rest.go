@@ -51,7 +51,9 @@ func (r *REST) Execute(ctx context.Context, req model.ExecutionRequest) (map[str
 		return nil, bad(req.Operation)
 	}
 	var lastErr error
-	for attempt := 0; attempt <= r.maxRetries; attempt++ {
+	retries := r.maxRetries
+	if method != "GET" { retries=0 }
+	for attempt := 0; attempt <= retries; attempt++ {
 		var rdr io.Reader
 		if body != nil {
 			rdr = bytes.NewReader(body)
@@ -76,7 +78,9 @@ func (r *REST) Execute(ctx context.Context, req model.ExecutionRequest) (map[str
 		if token := lookup(r.secrets, "rest", "bearer_token"); token != "" && httpReq.Header.Get("authorization") == "" {
 			httpReq.Header.Set("authorization", "Bearer "+token)
 		}
-		resp, err := r.client.Do(httpReq)
+		client := *r.client
+		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		resp, err := client.Do(httpReq)
 		if err != nil {
 			lastErr = err
 			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
