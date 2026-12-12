@@ -1,8 +1,9 @@
 module github.com/vaibhav/pul
 
-go 1.23.2
+go 1.26.12
 
 require (
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	go.yaml.in/yaml/v3 v3.0.4
 	modernc.org/sqlite v1.38.2
 )

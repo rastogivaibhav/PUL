@@ -1,0 +1,29 @@
+name: F12 module resolution evidence
+on:
+  push:
+    branches: [feature/pul-next-F12-native-mcp]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          go version
+          go mod tidy
+          go mod verify
+          echo MOD_BEGIN
+          cat go.mod
+          echo MOD_END
+          echo SUM_BEGIN
+          cat go.sum
+          echo SUM_END
+          go test ./internal/mcpadapter
