@@ -83,6 +83,9 @@ Commands:
   pul init
   pul start [addr]
   pul status
+  pul store import-json <legacy-file>
+  pul store backup <backup-file>
+  pul store restore <backup-file>
 
   pul app register <name>
   pul app list
@@ -117,9 +120,9 @@ Commands:
 Env:
   PUL_URL       runtime URL, default http://localhost:8080
   PUL_STATE     local state path, default ~/.pul/pul.db.json
-  PUL_STORE     storage mode: auto|sql|file, default auto
-  PUL_DB_DRIVER sql driver name: sqlite/postgres when linked into the binary
-  PUL_DB_DSN    SQL DSN. If unset, PUL uses ~/.pul/pul.sqlite when a SQLite driver is linked; otherwise file fallback
+  PUL_STORE     storage mode: auto|sql|file, default SQLite (file is explicit legacy mode)
+  PUL_DB_DRIVER sqlite (bundled; no external DB required)
+  PUL_DB_DSN    SQLite local file path, default ~/.pul/pul.sqlite; no silent fallback
   PUL_SECRETS   encrypted secrets file path, default ~/.pul/secrets.json
   PUL_APP_TOKEN bearer token used by pul run / write commands
   PUL_PACKS_DIR  directory containing PUL integration packs
@@ -142,6 +145,8 @@ func main() {
 		startCmd()
 	case "status":
 		get("/health")
+	case "store":
+		storeCmd(os.Args[2:])
 	case "app":
 		appCmd(os.Args[2:])
 	case "connector", "connectors":
@@ -169,15 +174,12 @@ func main() {
 	}
 }
 func initCmd() {
-	path := dataPath()
-	_ = os.MkdirAll(filepath.Dir(path), 0755)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		_ = os.WriteFile(path, []byte(`{"apps":{},"receipts":{},"approvals":{},"idempotency":{}}`), 0600)
-	}
+	st, mode, err := openStore()
+	if err != nil { log.Fatal(err) }
+	if closer,ok:=st.(io.Closer);ok { if err:=closer.Close();err!=nil{log.Fatal(err)} }
 	_, _ = localSecrets().List("")
-	fmt.Println("PUL initialized")
-	fmt.Println("state:", path)
-	fmt.Println("secrets:", secretPath())
+	fmt.Println("PUL initialized; store:",mode)
+	fmt.Println("secrets:",secretPath())
 }
 func startCmd() {
 	addr := "127.0.0.1:8080"
@@ -199,33 +201,43 @@ func defaultSQLitePath() string {
 	return filepath.Join(home, ".pul", "pul.sqlite")
 }
 
+func sqlitePath() (string,error) {
+	if driver:=os.Getenv("PUL_DB_DRIVER");driver!=""&&driver!="sqlite"{return "",fmt.Errorf("unsupported SQL driver: %s",driver)}
+	if dsn:=os.Getenv("PUL_DB_DSN");dsn!=""{return dsn,nil}
+	return defaultSQLitePath(),nil
+}
 func openStore() (server.StoreAPI, string, error) {
-	mode := strings.ToLower(os.Getenv("PUL_STORE"))
-	driver := os.Getenv("PUL_DB_DRIVER")
-	dsn := os.Getenv("PUL_DB_DSN")
-	if mode == "" {
-		mode = "auto"
+	mode:=strings.ToLower(os.Getenv("PUL_STORE"))
+	if mode=="file"{
+		if os.Getenv("PUL_DB_DRIVER")!=""||os.Getenv("PUL_DB_DSN")!=""{return nil,"file",fmt.Errorf("conflicting store configuration")}
+		st,err:=store.New(dataPath());return st,"file",err
 	}
-	if mode == "sql" || driver != "" || dsn != "" {
-		if driver == "" {
-			driver = "sqlite"
-		}
-		if dsn == "" {
-			dsn = defaultSQLitePath()
-		}
-		_ = os.MkdirAll(filepath.Dir(dsn), 0755)
-		st, err := sqlstore.Open(context.Background(), driver, dsn)
-		if err != nil {
-			if mode == "sql" {
-				return nil, "sql", err
-			}
-			log.Printf("warning: SQL store unavailable (%v); falling back to file store. Link a driver build or set PUL_STORE=file.", err)
-		} else {
-			return st, "sql:" + driver, nil
-		}
+	if mode!=""&&mode!="auto"&&mode!="sql"{return nil,mode,fmt.Errorf("unsupported store mode")}
+	path,err:=sqlitePath();if err!=nil{return nil,"sql:sqlite",err}
+	st,err:=sqlstore.Open(context.Background(),"sqlite",path);if err!=nil{return nil,"sql:sqlite",err}
+	if _,err:=os.Stat(dataPath());err==nil {
+		if !st.HasImported(context.Background(),dataPath()){st.Close();return nil,"sql:sqlite",fmt.Errorf("legacy JSON exists; stop runtime and run pul store import-json %s or explicitly use PUL_STORE=file",dataPath())}
+	} else if !os.IsNotExist(err){st.Close();return nil,"sql:sqlite",err}
+	return st,"sql:sqlite",nil
+}
+
+func storeCmd(args []string) {
+	if len(args)!=2{log.Fatal("usage: pul store import-json|backup|restore <file>")}
+	if strings.EqualFold(os.Getenv("PUL_STORE"),"file"){log.Fatal("store maintenance requires SQLite mode")}
+	path,err:=sqlitePath();if err!=nil{log.Fatal(err)}
+	ctx:=context.Background()
+	switch args[0]{
+	case "restore":
+		err=sqlstore.Restore(ctx,args[1],path)
+	case "import-json","backup":
+		if args[0]=="backup"{if _,statErr:=os.Stat(path);statErr!=nil{log.Fatal(statErr)}}
+		st,openErr:=sqlstore.Open(ctx,"sqlite",path);if openErr!=nil{log.Fatal(openErr)}
+		if args[0]=="import-json"{err=st.ImportJSON(ctx,args[1])}else{err=st.Backup(ctx,args[1])}
+		closeErr:=st.Close();if err==nil{err=closeErr}
+	default:log.Fatal("unsupported store command")
 	}
-	st, err := store.New(dataPath())
-	return st, "file", err
+	if err!=nil{log.Fatal(err)}
+	fmt.Println("store",args[0],"complete")
 }
 func base() string {
 	if u := os.Getenv("PUL_URL"); u != "" {
