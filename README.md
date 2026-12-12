@@ -191,3 +191,7 @@ See `docs/GA_SLICE2.md`.
 ## December recovery increment
 
 See [recovery notes](docs/RECOVERY-2026-12-09.md) for security changes, new public-data operations and remaining pilot gates.
+
+### Named connection authentication (PUL Next)
+
+For local PUL, configure an administrator and app token separately. Named GitHub, Gmail and Slack token connections use protected stdin, not credential arguments. Example: pipe a token from a secret manager to `pul connect github --name work --app <app-id>`, then select `--connection github:work` in `pul run`. Slack requires `--operations` explicitly. GitHub browser OAuth requires an operator-registered app and the loopback callback configuration described in [F04](docs/PUL_NEXT_F04_CONNECTIONS.md). Existing global tokens require explicit migration (`pul connection migrate github:work --app <app-id> --source env` or `--source vault`). Other credentialed providers still require explicit temporary `PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS=true` compatibility mode until their scoped adapters are verified. Legacy credential entry is offline and uses `pul connector auth set <provider> --stdin` with protected JSON, not CLI secret flags. Public-data reads for ONS and Environment Agency remain available without credentials. These changes do not certify live providers.

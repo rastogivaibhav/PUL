@@ -10,6 +10,7 @@ import(
  "path/filepath"
  "strings"
  "sync"
+ "time"
  "testing"
 
  "github.com/vaibhav/pul/internal/connections"
@@ -101,4 +102,35 @@ func TestF04OAuthHTTPBoundary(t *testing.T){
  req:=httptest.NewRequest("GET",callback,nil);req.RemoteAddr="127.0.0.1:1234"
  out:=httptest.NewRecorder();h.ServeHTTP(out,req);if out.Code!=400{t.Fatal("revoked app callback accepted")}
  list,err:=m.List();if err!=nil||len(list)!=0{t.Fatal("invalid callback created connection")}
+}
+
+type tokenAdapterFixture struct{provider,token string}
+func(f *tokenAdapterFixture)Provider()string{return f.provider}
+func(f *tokenAdapterFixture)Health(context.Context)error{return nil}
+func(f *tokenAdapterFixture)Operations()[]model.Operation{op:=map[string]string{"gmail":"email.gmail.search","slack":"chat.slack.post_message"}[f.provider];return []model.Operation{{Name:op,Provider:f.provider,Risk:model.RiskRead,ApprovalDefault:model.ApprovalNone}}}
+func(f *tokenAdapterFixture)VerifyIdentity(context.Context)(string,[]string,error){return f.provider+"-account",nil,nil}
+func(f *tokenAdapterFixture)Execute(context.Context,model.ExecutionRequest)(map[string]any,error){return map[string]any{"provider":f.provider,"fixture":true},nil}
+func TestF04ProviderRoutingAndExplicitVaultMigration(t *testing.T){
+ t.Setenv("PUL_ADMIN_TOKEN","fixture-admin");t.Setenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS","")
+ dir:=t.TempDir();st,err:=store.New(filepath.Join(dir,"state.json"));if err!=nil{t.Fatal(err)}
+ if err:=st.UpsertApp(model.App{ID:"a",Status:"active",Environment:"local",TokenHash:model.HashToken("app-fixture"),AllowedOperations:[]string{"email.gmail.search","chat.slack.post_message"}});err!=nil{t.Fatal(err)}
+ vault,err:=secret.NewEncryptedFileStore(filepath.Join(dir,"secrets.json"));if err!=nil{t.Fatal(err)}
+ var counts sync.Map;m:=connections.New(vault,func(token string)connections.ScopedConnector{return &namedFixture{token:token,counts:&counts}})
+ for _,p:=range []string{"gmail","slack"}{provider:=p;def:="";if p=="gmail"{def="email.gmail.search"};if err:=m.RegisterTokenProvider(p,def,func(token string)connections.ScopedConnector{return &tokenAdapterFixture{provider:provider,token:token}});err!=nil{t.Fatal(err)}}
+ if err:=vault.Put("connector/gmail/token",[]byte("legacy-gmail-fixture"));err!=nil{t.Fatal(err)}
+ h:=NewWithConnections(st,connector.NewRegistry(&tokenAdapterFixture{provider:"gmail"},&tokenAdapterFixture{provider:"slack"}),m).Handler()
+ call:=func(path string,body any,admin bool)*httptest.ResponseRecorder{b,_:=json.Marshal(body);req:=httptest.NewRequest("POST",path,bytes.NewReader(b));if admin{req.Header.Set("X-PUL-Admin-Token","fixture-admin")}else{req.Header.Set("Authorization","Bearer app-fixture")};w:=httptest.NewRecorder();h.ServeHTTP(w,req);return w}
+ payload:=map[string]any{"id":"gmail:work","appId":"a","environment":"local","source":"vault"}
+ if w:=call("/v1/connections",payload,false);w.Code!=401{t.Fatal("app migrated global secret")}
+ if w:=call("/v1/connections",payload,true);w.Code!=201||strings.Contains(w.Body.String(),"legacy-gmail-fixture"){t.Fatalf("migration failed %d",w.Code)}
+ if b,ok,err:=vault.Get("connector/gmail/token");err!=nil||!ok||string(b)!="legacy-gmail-fixture"{t.Fatal("migration altered source")}
+ run:=func(op,id,key string)*httptest.ResponseRecorder{return call("/v1/execute",model.ExecutionRequest{Operation:op,Connection:id,Caller:model.Caller{App:"a"},IdempotencyKey:key},false)}
+ if w:=run("email.gmail.search","gmail:work","one");w.Code!=200{t.Fatalf("named Gmail failed %d",w.Code)}
+ if w:=run("email.gmail.search","","two");w.Code!=403{t.Fatal("implicit legacy dispatch")}
+ if w:=run("chat.slack.post_message","gmail:work","three");w.Code!=403{t.Fatal("cross provider dispatch")}
+ if w:=call("/v1/connections",map[string]any{"id":"slack:work","appId":"a","environment":"local","token":"slack-fixture"},true);w.Code!=400{t.Fatal("implicit Slack grant accepted")}
+ past:=time.Now().Add(-time.Minute)
+ if w:=call("/v1/connections",map[string]any{"id":"slack:work","appId":"a","environment":"local","token":"slack-fixture","operations":[]string{"chat.slack.post_message"},"expiresAt":past},true);w.Code!=400{t.Fatal("expired credential accepted")}
+ if w:=call("/v1/connections",map[string]any{"id":"slack:work","appId":"a","environment":"local","token":"slack-fixture","operations":[]string{"chat.slack.post_message"}},true);w.Code!=201{t.Fatal("explicit Slack grant rejected")}
+ if w:=run("chat.slack.post_message","slack:work","four");w.Code!=200{t.Fatalf("named Slack fixture failed %d",w.Code)}
 }

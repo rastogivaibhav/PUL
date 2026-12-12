@@ -117,3 +117,12 @@ func(m *Manager) Test(ctx context.Context,id string)(Connection,error){
  account,_,err:=m.providers[rec.Provider].factory(rec.Token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("provider identity verification failed")}
  return rec.Connection,nil
 }
+
+// MigrateVault copies only the explicitly selected provider's existing
+// encrypted token. It does not delete legacy data or fall back to env.
+func(m *Manager) MigrateVault(ctx context.Context,spec Connection)(Connection,error){
+ _,provider,ok:=m.provider(spec.ID);if !ok||provider!=spec.Provider{return Connection{},errors.New("invalid migration provider")}
+ raw,exists,err:=m.store.Get("connector/"+provider+"/token")
+ if err!=nil||!exists||!validToken(string(raw)){return Connection{},errors.New("legacy vault credential unavailable")}
+ return m.Create(ctx,spec,string(raw))
+}

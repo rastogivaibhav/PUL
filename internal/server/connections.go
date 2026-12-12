@@ -36,10 +36,16 @@ func(s *Server) listConnections(w http.ResponseWriter,r *http.Request){
 }
 func(s *Server) createConnection(w http.ResponseWriter,r *http.Request){
  if !s.connectionAdmin(w,r){return}
- var in struct{ID string `json:"id"`;AppID string `json:"appId"`;Environment string `json:"environment"`;Operations []string `json:"operations"`;ExpiresAt *time.Time `json:"expiresAt,omitempty"`;Token string `json:"token"`}
+ var in struct{ID string `json:"id"`;AppID string `json:"appId"`;Environment string `json:"environment"`;Operations []string `json:"operations"`;ExpiresAt *time.Time `json:"expiresAt,omitempty"`;Token string `json:"token"`;Source string `json:"source,omitempty"`}
  if !decodeRequest(w,r,&in){return}
  app,ok:=s.st.GetApp(in.AppID);if !ok||app.Status!="active"||app.Environment!=in.Environment{write(w,400,map[string]string{"error":"invalid app or environment"});return}
- result,err:=s.connections.Create(r.Context(),connections.Connection{ID:in.ID,Provider:strings.SplitN(in.ID,":",2)[0],AppID:in.AppID,Environment:in.Environment,Operations:in.Operations,ExpiresAt:in.ExpiresAt},in.Token)
+ spec:=connections.Connection{ID:in.ID,Provider:strings.SplitN(in.ID,":",2)[0],AppID:in.AppID,Environment:in.Environment,Operations:in.Operations,ExpiresAt:in.ExpiresAt}
+ var result connections.Connection;var err error
+ switch in.Source{
+ case "":result,err=s.connections.Create(r.Context(),spec,in.Token)
+ case "vault":if in.Token!=""{write(w,400,map[string]string{"error":"migration must select a single credential source"});return};result,err=s.connections.MigrateVault(r.Context(),spec)
+ default:write(w,400,map[string]string{"error":"unsupported migration source"});return
+ }
  if err!=nil{write(w,400,map[string]string{"error":"connection creation or verification failed"});return};write(w,201,result)
 }
 func(s *Server) mutateConnection(w http.ResponseWriter,r *http.Request){

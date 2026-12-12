@@ -35,15 +35,21 @@ func connectionAPI(method,path string,payload any){
  copyPretty(io.LimitReader(resp.Body,1<<20))
 }
 func connectArgs(provider,id string,args []string,legacy bool){
- fs:=flag.NewFlagSet("connect",flag.ExitOnError);name:=fs.String("name","","connection name");app:=fs.String("app","","app ID");env:=fs.String("environment","local","app environment");defaultOp:=map[string]string{"github":"repo.github.search_code","gmail":"email.gmail.search"}[provider];ops:=fs.String("operations",defaultOp,"comma-separated approved operations");oauth:=fs.Bool("oauth",false,"browser authorization with registered GitHub app")
+ fs:=flag.NewFlagSet("connect",flag.ExitOnError);name:=fs.String("name","","connection name");app:=fs.String("app","","app ID");env:=fs.String("environment","local","app environment");defaultOp:=map[string]string{"github":"repo.github.search_code","gmail":"email.gmail.search"}[provider];ops:=fs.String("operations",defaultOp,"comma-separated approved operations");oauth:=fs.Bool("oauth",false,"browser authorization with registered GitHub app");source:=fs.String("source","env","legacy migration source: env or vault");expires:=fs.String("expires-at","","optional RFC3339 token expiry")
  if err:=fs.Parse(args);err!=nil{log.Fatal("invalid flags")}
  if fs.NArg()!=0||*app==""{log.Fatal("--app required; unexpected arguments rejected")}
  if id==""{if *name==""{log.Fatal("--name required")};id=provider+":"+*name}else if *name!=""{log.Fatal("name already specified")}
  if *ops==""{log.Fatal("--operations required for this provider")}
- if *oauth{if provider!="github"{log.Fatal("browser OAuth currently supported for GitHub only")};if legacy{log.Fatal("OAuth cannot be combined with legacy migration")};connectionAPI("POST","/v1/oauth/github/start",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,",")});return}
+ var expiry *time.Time
+ if *expires!=""{v,err:=time.Parse(time.RFC3339,*expires);if err!=nil{log.Fatal("invalid expiry timestamp")};expiry=&v}
+ if !legacy&&*source!="env"{log.Fatal("--source only applies to migration")}
+ if *oauth{if expiry!=nil{log.Fatal("OAuth expiry is set by provider")};if provider!="github"{log.Fatal("browser OAuth currently supported for GitHub only")};if legacy{log.Fatal("OAuth cannot be combined with legacy migration")};connectionAPI("POST","/v1/oauth/github/start",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,",")});return}
+ payload:=map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,","),"expiresAt":expiry}
+ if legacy&&*source=="vault"{payload["source"]="vault";connectionAPI("POST","/v1/connections",payload);return}
+ if legacy&&*source!="env"{log.Fatal("unsupported migration source")}
  token:=""
  if legacy{token=os.Getenv("PUL_CONNECTOR_"+strings.ToUpper(provider)+"_TOKEN");if token==""{log.Fatal("legacy env token missing; use protected stdin onboarding")}}else{token=protectedToken()}
- connectionAPI("POST","/v1/connections",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,","),"token":token})
+ payload["token"]=token;connectionAPI("POST","/v1/connections",payload)
 }
 func supportedTokenProvider(p string)bool{return p=="github"||p=="gmail"||p=="slack"}
 func connectCmd(args []string){if len(args)<1||!supportedTokenProvider(args[0]){log.Fatal("usage: pul connect github|gmail|slack --name <name> --app <app-id>")};connectArgs(args[0],"",args[1:],false)}
@@ -52,9 +58,9 @@ func connectionCmd(args []string){
  if len(args)<2{log.Fatal("usage: pul connection list|test|revoke|rotate|migrate <github:name>")}
  action,id:=args[0],args[1];provider,_,valid:=strings.Cut(id,":");if !valid||!supportedTokenProvider(provider)||strings.ContainsAny(id,"/?#"){log.Fatal("invalid connection ID")}
  if action=="migrate"{connectArgs(provider,id,args[2:],true);return}
- if len(args)!=2{log.Fatal("unexpected arguments")}
+ if action!="rotate"&&len(args)!=2{log.Fatal("unexpected arguments")}
  path:=fmt.Sprintf("/v1/connections/%s/%s",url.PathEscape(id),action)
- switch action{case "test","revoke":connectionAPI("POST",path,nil);case "rotate":connectionAPI("POST",path,map[string]string{"token":protectedToken()});default:log.Fatal("unsupported connection action")}
+ switch action{case "test","revoke":connectionAPI("POST",path,nil);case "rotate":fs:=flag.NewFlagSet("rotate",flag.ExitOnError);expiry:=fs.String("expires-at","","RFC3339 expiry");fs.Parse(args[2:]);if fs.NArg()!=0{log.Fatal("unexpected arguments")};payload:=map[string]any{"token":protectedToken()};if *expiry!=""{v,err:=time.Parse(time.RFC3339,*expiry);if err!=nil{log.Fatal("invalid expiry timestamp")};payload["expiresAt"]=v};connectionAPI("POST",path,payload);default:log.Fatal("unsupported connection action")}
 }
 
 var credentialField=regexp.MustCompile("^[a-z][a-z0-9_]{0,63}$")
