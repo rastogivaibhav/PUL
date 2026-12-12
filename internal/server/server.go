@@ -92,6 +92,8 @@ func (s *Server) Handler() http.Handler {
  mux.HandleFunc("GET /v1/connector-collisions",s.connectorCollisions)
 	mux.HandleFunc("GET /v1/operations/", s.getOp)
 	mux.HandleFunc("POST /v1/execute", s.execute)
+ mux.HandleFunc("GET /v1/executions/",s.executionStatus)
+ mux.HandleFunc("POST /v1/executions/{id}/cancel",s.cancelExecution)
 	mux.HandleFunc("GET /v1/receipts", s.listReceipts)
  mux.HandleFunc("GET /v1/receipts/export",s.exportReceipts)
  mux.HandleFunc("POST /v1/receipts/prune",s.pruneReceipts)
@@ -409,10 +411,10 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	if !decodeRequest(w, r, &req) {
 		return
 	}
-	if claim := r.Header.Get("X-PUL-App"); claim != "" && claim != req.Caller.App {
-		write(w, http.StatusUnauthorized, model.ExecutionResult{Status:model.ExecFailed, Error:"inconsistent app binding"})
-		return
-	}
+	if claim := r.Header.Get("X-PUL-App"); claim != "" {
+  if req.Caller.App!=""&&claim!=req.Caller.App{write(w,401,model.ExecutionResult{Status:model.ExecFailed,Error:"inconsistent app binding"});return}
+  req.Caller.App=claim
+ }
 	if req.Input == nil {
 		req.Input = map[string]any{}
 	}

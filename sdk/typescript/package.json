@@ -1,0 +1,17 @@
+{
+  "name": "pul-local-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/client.js",
+  "types": "dist/client.d.ts",
+  "scripts": {
+    "build": "tsc -p ."
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.19.3"
+  },
+  "files": [
+    "dist"
+  ]
+}
