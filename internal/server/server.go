@@ -515,28 +515,26 @@ func (s *Server) listReceipts(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, filtered)
 }
 func (s *Server) getReceipt(w http.ResponseWriter, r *http.Request) {
+	appID := strings.TrimSpace(r.Header.Get("X-PUL-App"))
+	if appID == "" {
+		if ok, reason := s.authorizeAdmin(r); !ok {
+			write(w, http.StatusUnauthorized, map[string]string{"error": reason})
+			return
+		}
+	} else if ok, reason := s.authorizeExecution(r, appID); !ok {
+		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
+		return
+	}
 	id := strings.TrimPrefix(r.URL.Path, "/v1/receipts/")
 	if rec, ok := s.st.GetReceipt(id); ok {
-		appID := strings.TrimSpace(r.Header.Get("X-PUL-App"))
-		if appID == "" {
-			if allowed, reason := s.authorizeAdmin(r); !allowed {
-				write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-				return
-			}
-		} else {
-			if appID != rec.App {
-				write(w, http.StatusForbidden, map[string]string{"error": "receipt belongs to another app"})
-				return
-			}
-			if allowed, reason := s.authorizeExecution(r, appID); !allowed {
-				write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-				return
-			}
+		if appID != "" && appID != rec.App {
+			write(w, http.StatusForbidden, map[string]string{"error":"receipt belongs to another app"})
+			return
 		}
 		write(w, 200, rec)
 		return
 	}
-	write(w, 404, map[string]string{"error": "not found"})
+	write(w, 404, map[string]string{"error":"not found"})
 }
 func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 	appID := strings.TrimSpace(r.URL.Query().Get("app"))

@@ -11,5 +11,6 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
+      - run: go test -race -count=1 -v ./internal/server -run '^TestF01'
       - run: go test -race -count=1 ./...
       - run: go build -o /tmp/pul ./cmd/pul

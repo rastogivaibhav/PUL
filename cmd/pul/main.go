@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vaibhav/pul/connectors/github"
 	"github.com/vaibhav/pul/connectors/gmail"
@@ -179,7 +180,7 @@ func initCmd() {
 	fmt.Println("secrets:", secretPath())
 }
 func startCmd() {
-	addr := ":8080"
+	addr := "127.0.0.1:8080"
 	if len(os.Args) > 2 {
 		addr = os.Args[2]
 	}
@@ -189,7 +190,8 @@ func startCmd() {
 	}
 	srv := server.New(st, registry())
 	fmt.Println("PUL runtime listening on", addr, "store=", mode)
-	log.Fatal(http.ListenAndServe(addr, srv.Handler()))
+	httpServer := &http.Server{Addr:addr, Handler:srv.Handler(), ReadHeaderTimeout:5*time.Second, ReadTimeout:15*time.Second, IdleTimeout:60*time.Second, MaxHeaderBytes:32<<10}
+	log.Fatal(httpServer.ListenAndServe())
 }
 
 func defaultSQLitePath() string {
