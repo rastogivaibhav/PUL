@@ -29,6 +29,7 @@ import (
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/fixtures"
+ "github.com/vaibhav/pul/internal/recording"
 	"github.com/vaibhav/pul/internal/pack"
 	"github.com/vaibhav/pul/internal/secret"
 	"github.com/vaibhav/pul/internal/server"
@@ -253,6 +254,10 @@ func startCmd() {
  reg:=registry(secrets)
  srv:=server.NewWithConnections(st,reg,manager)
  if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}
+ if dir:=os.Getenv("PUL_RECORDING_DIR");dir!=""{
+  if ip==nil||!ip.IsLoopback(){cliFailure("recording requires local listener",2)}
+  rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")});if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs)
+ }
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})
  listener,err:=net.Listen("tcp",addr);if err!=nil{cliFailure("local listener unavailable",7)}

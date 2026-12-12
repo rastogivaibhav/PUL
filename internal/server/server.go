@@ -19,6 +19,7 @@ import (
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/fixtures"
+ "github.com/vaibhav/pul/internal/recording"
 	"github.com/vaibhav/pul/internal/policy"
 )
 
@@ -45,6 +46,7 @@ type StoreAPI interface {
 
 type Server struct {
  fixtures *fixtures.Catalog
+ recordings *recording.Store
 	st  StoreAPI
 	reg *connector.Registry
 	connections *connections.Manager

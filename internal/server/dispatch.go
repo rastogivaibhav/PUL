@@ -61,5 +61,15 @@ func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req mo
   if req.Mode=="live"||os.Getenv("PUL_REQUIRE_LIVE")=="true"{return s.finish(req,op,dec,id,model.ExecFailed,"none_simulated","","provider execution is not live",nil,started,approval,503)}
   return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation", "",out,started,approval,200)
  }
- return s.finish(req,op,dec,id,model.ExecCompleted,"confirmed_success",summary(out),"",out,started,approval,200)
+ result,code:=s.finish(req,op,dec,id,model.ExecCompleted,"confirmed_success",summary(out),"",out,started,approval,200)
+ // Recording is best effort after durable completion; never retry a live call.
+ if result.Status==model.ExecCompleted&&s.recordings!=nil{
+  s.appMutation.Lock()
+  app,ok:=s.st.GetApp(req.Caller.App)
+  if ok&&policy.EvaluateRequest(app,op,req,s.reg.Operations()).Decision=="allow"&&s.recordings.Allows(app,op,req){
+   if err:=s.recordings.Capture(app,op,req,id,out);err!=nil{ /* fail closed: no recording, live result unchanged */ }
+  }
+  s.appMutation.Unlock()
+ }
+ return result,code
 }
