@@ -28,6 +28,7 @@ import (
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/fixtures"
 	"github.com/vaibhav/pul/internal/pack"
 	"github.com/vaibhav/pul/internal/secret"
 	"github.com/vaibhav/pul/internal/server"
@@ -88,6 +89,9 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul fixture validate <catalog.json>
+  pul fixture key <operation> --namespace <name> --input <json>
+  pul test --mode mock|replay --fixtures <catalog.json>
   pul mcp serve --app <id> --token-file <private-file> [--runtime http://127.0.0.1:8080]
   pul config validate <pul.yaml>
   pul config plan <pul.yaml> --app <id> --profile <name> --bind alias=provider:name
@@ -129,7 +133,7 @@ Commands:
   pul operation list
   pul operation describe <operation>
 
-  pul run <operation> --app <app-id> --input '<json>' [--connection github:name] [--idempotency-key <key>] [--mode live]
+  pul run <operation> --app <app-id> --input '<json>' [--connection github:name] [--idempotency-key <key>] [--mode live|mock|replay] [--fixture-namespace <name>]
 
   pul approvals list
   pul approve <approval-id>
@@ -163,6 +167,7 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}
  if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
  switch os.Args[1] {
 	case "config":configCmd(os.Args[2:])
@@ -245,7 +250,9 @@ func startCmd() {
    if err:=manager.ConfigureGitHubOAuth(connections.OAuthConfig{ClientID:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_ID"),ClientSecret:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_SECRET"),RedirectURI:redirect});err!=nil{log.Fatal(err)}
   }
  }
- srv:=server.NewWithConnections(st,registry(secrets),manager)
+ reg:=registry(secrets)
+ srv:=server.NewWithConnections(st,reg,manager)
+ if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})
  listener,err:=net.Listen("tcp",addr);if err!=nil{cliFailure("local listener unavailable",7)}
