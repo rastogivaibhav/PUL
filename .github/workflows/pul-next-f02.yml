@@ -1,0 +1,41 @@
+name: PUL F02 SQLite evidence
+on:
+  push:
+    branches: [feature/pul-next-F02-sqlite]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F02-sqlite'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go test -race -count=1 -v ./internal/sqlstore ./cmd/pul -run '^TestF02'
+      - name: Native clean installation without external DB
+        shell: bash
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+          export HOME="$(mktemp -d)"
+          export PUL_DB_DSN="$HOME/pul.sqlite"
+          export PUL_SECRET_MODE=env
+          "$RUNNER_TEMP/pul" init
+          test -f "$PUL_DB_DSN"
+          "$RUNNER_TEMP/pul" start 127.0.0.1:18080 >"$RUNNER_TEMP/pul.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 1 http://127.0.0.1:18080/health; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/pul.log"
+          exit 1

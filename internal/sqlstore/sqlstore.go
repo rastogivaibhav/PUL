@@ -18,60 +18,67 @@ var migrationFS embed.FS
 type Store struct{ db *sql.DB }
 
 func Open(ctx context.Context, driverName, dsn string) (*Store, error) {
+	if driverName == "sqlite" {
+		var err error
+		dsn, err = sqliteDSN(dsn)
+		if err != nil { return nil, err }
+	}
 	db, err := sql.Open(driverName, dsn)
 	if err != nil {
 		return nil, err
 	}
+	if driverName == "sqlite" { db.SetMaxOpenConns(1) }
 	if err := db.PingContext(ctx); err != nil {
+		db.Close()
 		return nil, err
 	}
 	s := &Store{db: db}
 	if err := s.Migrate(ctx); err != nil {
+		db.Close()
 		return nil, err
+	}
+	if driverName == "sqlite" {
+		if err := s.checkSQLite(ctx); err != nil { db.Close(); return nil, err }
 	}
 	return s, nil
 }
 func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) Migrate(ctx context.Context) error {
 	entries, err := migrationFS.ReadDir("migrations")
-	if err != nil {
-		return err
-	}
+	if err != nil { return err }
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS pul_schema_migrations(version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)`); err != nil {
-		return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil { return err }
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS pul_schema_migrations(version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)"); err != nil { return err }
+	known := make(map[string]bool)
+	for _, e := range entries { if !e.IsDir() { known[e.Name()] = true } }
+	rows, err := tx.QueryContext(ctx, "SELECT version FROM pul_schema_migrations")
+	if err != nil { return err }
+	applied := make(map[string]bool)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil { rows.Close(); return err }
+		if !known[name] { rows.Close(); return fmt.Errorf("unsupported schema version %s", name) }
+		applied[name] = true
 	}
+	if err := rows.Err(); err != nil { rows.Close(); return err }
+	rows.Close()
+	missing := false
 	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
+		if e.IsDir() { continue }
 		name := e.Name()
-		var exists int
-		_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM pul_schema_migrations WHERE version = ?`, name).Scan(&exists)
-		if exists > 0 {
+		if applied[name] {
+			if missing { return fmt.Errorf("noncontiguous schema history") }
 			continue
 		}
+		missing = true
 		b, err := migrationFS.ReadFile("migrations/" + name)
-		if err != nil {
-			return err
-		}
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, string(b)); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("migration %s: %w", name, err)
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO pul_schema_migrations(version, applied_at) VALUES(?, ?)`, name, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
+		if err != nil { return err }
+		if _, err := tx.ExecContext(ctx, string(b)); err != nil { return fmt.Errorf("migration %s: %w", name, err) }
+		if _, err := tx.ExecContext(ctx, "INSERT INTO pul_schema_migrations(version, applied_at) VALUES(?,?)", name, time.Now().UTC().Format(time.RFC3339Nano)); err != nil { return err }
 	}
-	return nil
+	return tx.Commit()
 }
 
 func encode(v any) string                    { b, _ := json.Marshal(v); return string(b) }
@@ -134,12 +141,8 @@ func (s *Store) SaveReceipt(r model.Receipt) error {
 		_ = tx.Rollback()
 		return err
 	}
-	if r.IdempotencyKey != "" {
-		if _, err = tx.Exec(`INSERT INTO idempotency(key,receipt_id) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET receipt_id=excluded.receipt_id`, idempotencyIndexKey(r.App, r.IdempotencyKey), r.ID); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-	}
+	if err := bindReceipt(tx, r); err != nil { tx.Rollback(); return err }
+	if err := appendStorageEvent(tx, "receipt", r.ID, string(r.ExecutionStatus)); err != nil { tx.Rollback(); return err }
 	return tx.Commit()
 }
 func (s *Store) GetReceipt(id string) (model.Receipt, bool) {
@@ -197,6 +200,7 @@ func (s *Store) ReserveIdempotency(appID, key, receiptID, operation, inputHash s
 	if _, err := tx.Exec(`INSERT INTO receipts(id,json,ts,idempotency_key) VALUES(?,?,?,?)`, receiptID, encode(placeholder), placeholder.Timestamp.Format(time.RFC3339Nano), key); err != nil {
 		return model.Receipt{}, false, err
 	}
+	if err := appendStorageEvent(tx, "receipt", receiptID, string(model.ExecInProgress)); err != nil { return model.Receipt{}, false, err }
 	if err := tx.Commit(); err != nil {
 		return model.Receipt{}, false, err
 	}
@@ -228,8 +232,12 @@ func (s *Store) ListReceipts() []model.Receipt {
 	return out
 }
 func (s *Store) SaveApproval(a model.ApprovalRequest) error {
-	_, err := s.db.Exec(`INSERT INTO approvals(id,json,created_at,status) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json,status=excluded.status`, a.ID, encode(a), a.CreatedAt.Format(time.RFC3339Nano), a.Status)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil { return err }
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO approvals(id,json,created_at,status) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json,status=excluded.status`, a.ID, encode(a), a.CreatedAt.Format(time.RFC3339Nano), a.Status); err != nil { return err }
+	if err := appendStorageEvent(tx, "approval", a.ID, a.Status); err != nil { return err }
+	return tx.Commit()
 }
 func (s *Store) SaveApprovalAndReceipt(a model.ApprovalRequest, r model.Receipt) error {
 	tx, err := s.db.Begin()
@@ -244,12 +252,9 @@ func (s *Store) SaveApprovalAndReceipt(a model.ApprovalRequest, r model.Receipt)
 		_ = tx.Rollback()
 		return err
 	}
-	if r.IdempotencyKey != "" {
-		if _, err = tx.Exec(`INSERT INTO idempotency(key,receipt_id) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET receipt_id=excluded.receipt_id`, idempotencyIndexKey(r.App, r.IdempotencyKey), r.ID); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-	}
+	if err := bindReceipt(tx, r); err != nil { tx.Rollback(); return err }
+	if err := appendStorageEvent(tx, "receipt", r.ID, string(r.ExecutionStatus)); err != nil { tx.Rollback(); return err }
+	if err := appendStorageEvent(tx, "approval", a.ID, a.Status); err != nil { tx.Rollback(); return err }
 	return tx.Commit()
 }
 func (s *Store) UpdateApprovalAndReceipt(a model.ApprovalRequest, r model.Receipt) error {
