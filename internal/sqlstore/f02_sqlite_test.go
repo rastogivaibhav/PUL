@@ -2,6 +2,7 @@ package sqlstore
 
 import(
  "context"
+ "database/sql"
  "encoding/json"
  "os"
  "path/filepath"
@@ -73,4 +74,35 @@ func TestF02ImportRollbackAndBackupRestore(t *testing.T){
  if err:=Restore(ctx,backup,target);err==nil{t.Fatal("restore overwrote existing DB")}
  f,err:=os.OpenFile(backup,os.O_APPEND|os.O_WRONLY,0600);if err!=nil{t.Fatal(err)};f.WriteString("tamper");f.Close()
  if err:=Restore(ctx,backup,filepath.Join(dir,"tampered.sqlite"));err==nil{t.Fatal("tampered backup accepted")}
+}
+
+func TestF02ExistingSchemaUpgradeRollsBack(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "old.sqlite")
+	dsn, err := sqliteDSN(path)
+	if err != nil { t.Fatal(err) }
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil { t.Fatal(err) }
+	initial, err := migrationFS.ReadFile("migrations/0001_core.sql")
+	if err != nil { t.Fatal(err) }
+	if _, err := db.Exec(string(initial)); err != nil { t.Fatal(err) }
+	if _, err := db.Exec("CREATE TABLE pul_schema_migrations(version TEXT PRIMARY KEY, applied_at TEXT NOT NULL); INSERT INTO pul_schema_migrations VALUES('0001_core.sql','fixture')"); err != nil { t.Fatal(err) }
+	receipt := model.Receipt{ID:"prior", App:"a", Operation:"test.read", IdempotencyKey:"same", ExecutionStatus:model.ExecCompleted, Timestamp:time.Now().UTC()}
+	if _, err := db.Exec("INSERT INTO receipts(id,json,ts,idempotency_key) VALUES(?,?,?,?)", receipt.ID, encode(receipt), receipt.Timestamp.Format(time.RFC3339Nano), receipt.IdempotencyKey); err != nil { t.Fatal(err) }
+	if _, err := db.Exec("INSERT INTO idempotency(key,receipt_id) VALUES(?,?),(?,?)", idempotencyIndexKey("a","same"),"prior","orphan","missing"); err != nil { t.Fatal(err) }
+	db.Close()
+	// The new foreign key rejects an inconsistent legacy index; DDL must roll back too.
+	if s, err := Open(ctx,"sqlite",path); err == nil { s.Close(); t.Fatal("inconsistent old schema migrated") }
+	db, err = sql.Open("sqlite",dsn)
+	if err != nil { t.Fatal(err) }
+	var count int
+	if err := db.QueryRow("SELECT COUNT(*) FROM idempotency").Scan(&count); err != nil || count != 2 { t.Fatalf("old index lost: %d %v",count,err) }
+	if err := db.QueryRow("SELECT COUNT(*) FROM pul_schema_migrations").Scan(&count); err != nil || count != 1 { t.Fatalf("partial schema migration: %d %v",count,err) }
+	// Simulate explicit operator repair of the invalid orphan in this disposable fixture.
+	if _, err := db.Exec("DELETE FROM idempotency WHERE key='orphan'"); err != nil { t.Fatal(err) }
+	db.Close()
+	s := openF02(t,path)
+	defer s.Close()
+	if got, ok := s.ReceiptForIdempotency("a","same"); !ok || got.ID != "prior" { t.Fatal("valid pre-upgrade receipt lost") }
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM pul_schema_migrations").Scan(&count); err != nil || count != 2 { t.Fatalf("schema not upgraded: %d %v",count,err) }
 }

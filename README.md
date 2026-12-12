@@ -9,7 +9,7 @@ North star: **no app talks directly to external tools; every app goes through PU
 This package is a production-grade v1 increment, not the finished GA product. It includes:
 
 - Go single-binary CLI/runtime
-- Local JSON state store suitable for local mode and test mode
+- Embedded SQLite local state by default (JSON file store remains explicit legacy/test mode)
 - HTTP API
 - App-token authentication for execution
 - App registry
@@ -44,6 +44,10 @@ export PUL_APP_TOKEN=pul_your_returned_token
 ./bin/pul run repo.github.search_code --app app_acos --input '{"query":"pul language:go"}'
 ./bin/pul receipts list
 ```
+
+### Local state and upgrades
+
+New workspaces use bundled SQLite, with no separate database service. Set `PUL_DB_DSN` to a local SQLite path if needed. Existing JSON state is not silently abandoned: stop the runtime and run `pul store import-json <legacy-file>` (use the configured `PUL_STATE` path), or explicitly set `PUL_STORE=file` for legacy mode. For SQLite snapshots use `pul store backup <new-file>`; restore only into an absent target with `pul store restore <backup-file>`. See [F02 storage details](docs/PUL_NEXT_F02_SQLITE.md). Keep the source JSON and backup private.
 
 ## Approval flow example
 
@@ -141,7 +145,7 @@ ACI is broader and more mature as an integration catalogue. PUL is narrower: a C
 
 ## V1 GA gaps still remaining
 
-- SQLite/Postgres store adapters instead of local JSON state
+- Shared-server PostgreSQL support and broader cross-platform storage verification
 - encrypted local secrets store
 - proper OAuth helper for Gmail
 - MCP bridge implementation
