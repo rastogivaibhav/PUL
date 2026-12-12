@@ -22,6 +22,7 @@ type Gmail struct {
 	secrets    secret.Store
 	baseURL    string
 	maxRetries int
+	scoped bool
 }
 
 func New(secrets ...secret.Store) *Gmail {
@@ -30,6 +31,18 @@ func New(secrets ...secret.Store) *Gmail {
 		st = secrets[0]
 	}
 	return &Gmail{client: &http.Client{Timeout: 25 * time.Second}, secrets: st, baseURL: "https://gmail.googleapis.com", maxRetries: 2}
+}
+func NewScoped(token string)*Gmail{c:=New();c.token=token;c.scoped=true;return c}
+func (g *Gmail) VerifyIdentity(ctx context.Context)(string,[]string,error){
+ if g.token==""{return "",nil,fmt.Errorf("credential missing")}
+ req,err:=http.NewRequestWithContext(ctx,"GET",g.baseURL+"/gmail/v1/users/me/profile",nil);if err!=nil{return "",nil,fmt.Errorf("identity request invalid")}
+ req.Header.Set("Authorization","Bearer "+g.token)
+ client:=*g.client;client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
+ resp,err:=client.Do(req);if err!=nil{return "",nil,fmt.Errorf("identity request failed")};defer resp.Body.Close()
+ raw,err:=io.ReadAll(io.LimitReader(resp.Body,64<<10+1));if err!=nil||len(raw)>64<<10||resp.StatusCode!=200{return "",nil,fmt.Errorf("identity verification rejected")}
+ var data struct{Email string `json:"emailAddress"`}
+ if err:=json.Unmarshal(raw,&data);err!=nil||data.Email==""{return "",nil,fmt.Errorf("Gmail identity unavailable")}
+ return data.Email,nil,nil
 }
 func (g *Gmail) Provider() string { return "gmail" }
 func (g *Gmail) Operations() []model.Operation {
@@ -40,6 +53,7 @@ func (g *Gmail) Execute(ctx context.Context, req model.ExecutionRequest) (map[st
 		return nil, err
 	}
 	g.load()
+	if g.token==""&&g.scoped{return nil,fmt.Errorf("named credential missing")}
 	if g.token == "" {
 		return map[string]any{"provider": "gmail", "operation": req.Operation, "mode": "dry_run", "message": "set connector/gmail/token encrypted secret or PUL_CONNECTOR_GMAIL_TOKEN for live Gmail calls; OAuth helper can store the access/refresh-token result into this binding"}, nil
 	}
@@ -66,7 +80,7 @@ func (g *Gmail) Execute(ctx context.Context, req model.ExecutionRequest) (map[st
 	}
 }
 func (g *Gmail) load() {
-	if g.token == "" {
+	if g.token == "" && !g.scoped {
 		g.token = lookup(g.secrets, "gmail", "token")
 	}
 }
@@ -105,7 +119,7 @@ func (g *Gmail) api(ctx context.Context, method, path string, payload any) (map[
 			r.Header.Set("content-type", "application/json")
 		}
 		client := *g.client
-		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		if g.scoped||method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
 		resp, err := client.Do(r)
 		if err != nil {
 			lastErr = err

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/vaibhav/pul/internal/connector"
@@ -20,6 +21,7 @@ type Slack struct {
 	secrets    secret.Store
 	baseURL    string
 	maxRetries int
+	scoped bool
 }
 
 func New(secrets ...secret.Store) *Slack {
@@ -28,6 +30,18 @@ func New(secrets ...secret.Store) *Slack {
 		st = secrets[0]
 	}
 	return &Slack{client: &http.Client{Timeout: 20 * time.Second}, secrets: st, baseURL: "https://slack.com/api", maxRetries: 2}
+}
+func NewScoped(token string)*Slack{c:=New();c.token=token;c.scoped=true;return c}
+func (s *Slack) VerifyIdentity(ctx context.Context)(string,[]string,error){
+ if s.token==""{return "",nil,fmt.Errorf("credential missing")}
+ req,err:=http.NewRequestWithContext(ctx,"POST",s.baseURL+"/auth.test",nil);if err!=nil{return "",nil,fmt.Errorf("identity request invalid")}
+ req.Header.Set("Authorization","Bearer "+s.token)
+ client:=*s.client;client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
+ resp,err:=client.Do(req);if err!=nil{return "",nil,fmt.Errorf("identity request failed")};defer resp.Body.Close()
+ raw,err:=io.ReadAll(io.LimitReader(resp.Body,64<<10+1));if err!=nil||len(raw)>64<<10||resp.StatusCode!=200{return "",nil,fmt.Errorf("identity verification rejected")}
+ var data struct{OK bool `json:"ok"`;Team string `json:"team_id"`;User string `json:"user_id"`;Bot string `json:"bot_id"`}
+ if err:=json.Unmarshal(raw,&data);err!=nil||!data.OK||data.Team==""||data.User==""{return "",nil,fmt.Errorf("Slack identity unavailable")}
+ return data.Team+":"+data.User+":"+data.Bot,strings.FieldsFunc(resp.Header.Get("X-OAuth-Scopes"),func(c rune)bool{return c==','||c==' '}),nil
 }
 func (s *Slack) Provider() string { return "slack" }
 func (s *Slack) Operations() []model.Operation {
@@ -40,9 +54,10 @@ func (s *Slack) Execute(ctx context.Context, req model.ExecutionRequest) (map[st
 	if err := connector.MustMatch(req, "chat.slack."); err != nil {
 		return nil, err
 	}
-	if s.token == "" {
+	if s.token == ""&&!s.scoped {
 		s.token = s.lookup("token")
 	}
+	if s.token==""&&s.scoped{return nil,fmt.Errorf("named credential missing")}
 	if s.token == "" {
 		return map[string]any{"provider": "slack", "operation": req.Operation, "mode": "dry_run", "message": "set connector/slack/token secret or PUL_CONNECTOR_SLACK_TOKEN for live Slack calls"}, nil
 	}
@@ -116,7 +131,7 @@ func (s *Slack) api(ctx context.Context, method string, payload map[string]any) 
 	return nil, lastErr
 }
 func (s *Slack) Health(ctx context.Context) error {
-	if s.token == "" {
+	if s.token == ""&&!s.scoped {
 		s.token = s.lookup("token")
 	}
 	if s.token == "" {

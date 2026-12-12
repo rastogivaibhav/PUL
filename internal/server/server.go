@@ -16,6 +16,7 @@ import (
 	"bytes"
 
 	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
 	"github.com/vaibhav/pul/internal/policy"
 )
@@ -41,6 +42,8 @@ type StoreAPI interface {
 type Server struct {
 	st  StoreAPI
 	reg *connector.Registry
+	connections *connections.Manager
+	requireNamed bool
 	appMutation sync.Mutex
 	limitMu sync.Mutex
 	window time.Time
@@ -48,12 +51,22 @@ type Server struct {
 }
 
 func New(st StoreAPI, reg *connector.Registry) *Server { return &Server{st: st, reg: reg} }
+// NewWithConnections enables named-credential enforcement in the actual runtime.
+// New remains available for fixture and legacy embedding compatibility.
+func NewWithConnections(st StoreAPI,reg *connector.Registry,manager *connections.Manager)*Server{
+ s:=New(st,reg);s.connections=manager;s.requireNamed=true;return s
+}
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("POST /v1/apps", s.createApp)
 	mux.HandleFunc("GET /v1/apps", s.listApps)
 	mux.HandleFunc("POST /v1/apps/", s.mutateApp)
+	mux.HandleFunc("POST /v1/oauth/github/start",s.beginGitHubOAuth)
+	mux.HandleFunc("GET /v1/oauth/github/callback",s.githubOAuthCallback)
+	mux.HandleFunc("GET /v1/connections",s.listConnections)
+	mux.HandleFunc("POST /v1/connections",s.createConnection)
+	mux.HandleFunc("POST /v1/connections/",s.mutateConnection)
 	mux.HandleFunc("GET /v1/connectors", s.listConnectors)
 	mux.HandleFunc("GET /v1/connectors/", s.connectorHealth)
 	mux.HandleFunc("GET /v1/operations", s.listOps)
@@ -171,6 +184,7 @@ func logging(next http.Handler) http.Handler {
 		}
 		w.Header().Set("x-request-id", id)
 		next.ServeHTTP(w, r)
+		if r.URL.Path=="/v1/oauth/github/callback"{return}
 		slog.Info("request", "requestId", id, "method", r.Method, "path", r.URL.Path, "durationMs", time.Since(start).Milliseconds())
 	})
 }
@@ -447,10 +461,14 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
 	}
-	if req.Connection != "" || (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
+	if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
-	if dec.ApprovalRequired && forcedApprovalStatus != "approved" {
+	if _,err:=s.resolveConnector(ctx,req,op,app);err!=nil{
+ if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","reauth_required",nil,started,"none",409)}
+ return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,"none",403)
+ }
+ if dec.ApprovalRequired && forcedApprovalStatus != "approved" {
 		approvalID := fmt.Sprintf("apr_%d", time.Now().UnixNano())
 		apr := model.ApprovalRequest{Connection:req.Connection,Mode:req.Mode,Environment:req.Environment,OperationVersion:req.OperationVersion,ID: approvalID, ReceiptID: receiptID, Operation: req.Operation, App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Input: req.Input, IdempotencyKey: req.IdempotencyKey, Status: "pending", CreatedAt: time.Now().UTC()}
 		rec := s.buildReceipt(receiptID, req, op, dec, model.ExecApprovalRequired, "approval pending", "", started, "pending")

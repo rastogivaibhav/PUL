@@ -22,6 +22,7 @@ import (
 	"github.com/vaibhav/pul/connectors/slack"
 	"github.com/vaibhav/pul/internal/catalog"
 	"github.com/vaibhav/pul/internal/connector"
+	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
 	"github.com/vaibhav/pul/internal/pack"
 	"github.com/vaibhav/pul/internal/secret"
@@ -46,19 +47,19 @@ func secretPath() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".pul", "secrets.json")
 }
+func acquireVaultLease() func(){
+ lease,err:=secret.AcquireLease(secretPath());if err!=nil{log.Fatal("credential vault unavailable: ",err)}
+ return func(){_ = lease.Close()}
+}
 func localSecrets() secret.Store {
 	if os.Getenv("PUL_SECRET_MODE") == "env" {
 		return secret.EnvStore{Prefix: "PUL_"}
 	}
 	s, err := secret.NewEncryptedFileStore(secretPath())
-	if err != nil {
-		log.Printf("warning: encrypted secret store unavailable: %v", err)
-		return secret.EnvStore{Prefix: "PUL_"}
-	}
+	if err != nil { log.Fatal("encrypted secret store unavailable: ",err) }
 	return s
 }
-func registry() *connector.Registry {
-	secrets := localSecrets()
+func registry(secrets secret.Store) *connector.Registry {
 	r := connector.NewRegistry(github.New(secrets), jira.New(secrets), gmail.New(secrets), rest.New(secrets), slack.New(secrets), servicenow.New(secrets), publicdata.New("ons", secrets), publicdata.New("environment_agency", secrets), publicdata.New("companies_house", secrets))
 	if dir := os.Getenv("PUL_PACKS_DIR"); dir != "" {
 		manifests, err := pack.LoadDir(dir)
@@ -95,9 +96,12 @@ Commands:
   pul app deny <app-id> <operation>
   pul app approval-required <app-id> <operation>
 
+  pul connect github|gmail|slack [--oauth (GitHub only)] --name <name> --app <app-id> [--environment local] [--operations op1,op2]
+  pul connection list|test|revoke|rotate <provider:name>
+  pul connection migrate <provider:name> --app <app-id>
   pul connector list
   pul connector test <provider>
-  pul connector auth set <provider> --token <token> [--base-url <url>] [--email <email>] [--user <user>] [--password <password>]
+  pul connector auth set <provider> --stdin [--base-url <url>] [--email <email>] [--user <user>] [--password <password>]
 
   pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]
   pul catalog import-dir --source <apps-dir> --out <packs-dir>
@@ -109,7 +113,7 @@ Commands:
   pul operation list
   pul operation describe <operation>
 
-  pul run <operation> --app <app-id> --input '<json>' [--idempotency-key <key>]
+  pul run <operation> --app <app-id> --input '<json>' [--connection github:name] [--idempotency-key <key>]
 
   pul approvals list
   pul approve <approval-id>
@@ -149,6 +153,10 @@ func main() {
 		storeCmd(os.Args[2:])
 	case "app":
 		appCmd(os.Args[2:])
+	case "connect":
+		connectCmd(os.Args[2:])
+	case "connection":
+		connectionCmd(os.Args[2:])
 	case "connector", "connectors":
 		connectorCmd(os.Args[2:])
 	case "catalog":
@@ -174,6 +182,7 @@ func main() {
 	}
 }
 func initCmd() {
+ defer acquireVaultLease()()
 	st, mode, err := openStore()
 	if err != nil { log.Fatal(err) }
 	if closer,ok:=st.(io.Closer);ok { if err:=closer.Close();err!=nil{log.Fatal(err)} }
@@ -182,6 +191,7 @@ func initCmd() {
 	fmt.Println("secrets:",secretPath())
 }
 func startCmd() {
+ defer acquireVaultLease()()
 	addr := "127.0.0.1:8080"
 	if len(os.Args) > 2 {
 		addr = os.Args[2]
@@ -191,7 +201,18 @@ func startCmd() {
 		log.Fatal(err)
 	}
 	if recovery,ok:=st.(interface{RecoverInterrupted(context.Context)error});ok{if err:=recovery.RecoverInterrupted(context.Background());err!=nil{log.Fatal(err)}}
-	srv := server.New(st, registry())
+	secrets:=localSecrets()
+ var manager *connections.Manager
+ if _,ok:=secrets.(*secret.EncryptedFileStore);ok{
+  manager=connections.New(secrets,func(token string)connections.ScopedConnector{return github.NewScoped(token)})
+  if err:=manager.RegisterTokenProvider("gmail","email.gmail.search",func(token string)connections.ScopedConnector{return gmail.NewScoped(token)});err!=nil{log.Fatal(err)}
+  if err:=manager.RegisterTokenProvider("slack","",func(token string)connections.ScopedConnector{return slack.NewScoped(token)});err!=nil{log.Fatal(err)}
+  if os.Getenv("PUL_GITHUB_OAUTH_CLIENT_ID")!=""||os.Getenv("PUL_GITHUB_OAUTH_CLIENT_SECRET")!=""||os.Getenv("PUL_GITHUB_OAUTH_REDIRECT")!=""{
+   redirect:=os.Getenv("PUL_GITHUB_OAUTH_REDIRECT");if redirect!="http://"+addr+"/v1/oauth/github/callback"{log.Fatal("OAuth callback must match explicit loopback listener")}
+   if err:=manager.ConfigureGitHubOAuth(connections.OAuthConfig{ClientID:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_ID"),ClientSecret:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_SECRET"),RedirectURI:redirect});err!=nil{log.Fatal(err)}
+  }
+ }
+ srv := server.NewWithConnections(st,registry(secrets),manager)
 	fmt.Println("PUL runtime listening on", addr, "store=", mode)
 	httpServer := &http.Server{Addr:addr, Handler:srv.Handler(), ReadHeaderTimeout:5*time.Second, ReadTimeout:15*time.Second, IdleTimeout:60*time.Second, MaxHeaderBytes:32<<10}
 	log.Fatal(httpServer.ListenAndServe())
@@ -335,19 +356,12 @@ func connectorCmd(args []string) {
 	}
 	if len(args) >= 3 && args[0] == "auth" && args[1] == "set" {
 		provider := args[2]
-		values := map[string]string{}
-		for i := 3; i < len(args); i++ {
-			if strings.HasPrefix(args[i], "--") && i+1 < len(args) {
-				key := strings.TrimPrefix(args[i], "--")
-				key = strings.ReplaceAll(key, "-", "_")
-				values[key] = args[i+1]
-				i++
-			}
-		}
-		if len(values) == 0 {
-			log.Fatal("provide at least one credential field, e.g. --token, --base-url, --email")
-		}
-		secrets := localSecrets()
+		if len(args)!=4||args[3]!="--stdin"{log.Fatal("legacy credential entry requires --stdin with protected JSON; command-line secrets are rejected")}
+        defer acquireVaultLease()()
+        values,err:=readLegacyCredentialJSON(os.Stdin)
+        if err!=nil{log.Fatal(err)}
+        if !validCredentialField(provider){log.Fatal("invalid provider")}
+        secrets := localSecrets()
 		for k, v := range values {
 			if err := secrets.Put("connector/"+provider+"/"+k, []byte(v)); err != nil {
 				log.Fatal(err)
@@ -376,6 +390,7 @@ func runCmd(args []string) {
 	op := args[0]
 	app := ""
 	idem := ""
+	connection := ""
 	input := map[string]any{}
 	for i := 1; i < len(args); i++ {
 		switch args[i] {
@@ -399,6 +414,8 @@ func runCmd(args []string) {
 				}
 				i++
 			}
+		case "--connection":
+			if i+1<len(args){connection=args[i+1];i++}
 		case "--idempotency-key":
 			if i+1 < len(args) {
 				idem = args[i+1]
@@ -409,7 +426,7 @@ func runCmd(args []string) {
 	if app == "" {
 		log.Fatal("--app required")
 	}
-	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app}, IdempotencyKey: idem})
+	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app}, IdempotencyKey: idem,Connection:connection})
 }
 func approvalsCmd(args []string) {
 	if len(args) == 0 || args[0] == "list" {

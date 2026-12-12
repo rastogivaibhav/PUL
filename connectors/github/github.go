@@ -21,6 +21,7 @@ type GitHub struct {
 	secrets    secret.Store
 	baseURL    string
 	maxRetries int
+	scoped bool
 }
 
 func New(secrets ...secret.Store) *GitHub {
@@ -30,6 +31,23 @@ func New(secrets ...secret.Store) *GitHub {
 	}
 	return &GitHub{client: &http.Client{Timeout: 20 * time.Second}, secrets: st, baseURL: "https://api.github.com", maxRetries: 2}
 }
+// NewScoped holds one explicitly supplied credential; it must never use legacy fallback.
+func NewScoped(token string)*GitHub{
+ g:=New();g.token=token;g.scoped=true
+ return g
+}
+func (g *GitHub) VerifyIdentity(ctx context.Context)(string,[]string,error){
+ if g.token==""{return "",nil,fmt.Errorf("credential missing")}
+ req,err:=http.NewRequestWithContext(ctx,"GET",g.baseURL+"/user",nil);if err!=nil{return "",nil,err}
+ req.Header.Set("Authorization","Bearer "+g.token);req.Header.Set("Accept","application/vnd.github+json")
+ client:=*g.client;client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
+ resp,err:=client.Do(req);if err!=nil{return "",nil,fmt.Errorf("GitHub identity verification failed")};defer resp.Body.Close()
+ if resp.StatusCode!=200{return "",nil,fmt.Errorf("GitHub identity verification rejected")}
+ var account struct{ID json.Number `json:"id"`}
+ dec:=json.NewDecoder(io.LimitReader(resp.Body,64<<10));dec.UseNumber()
+ if err:=dec.Decode(&account);err!=nil||account.ID==""||account.ID=="0"{return "",nil,fmt.Errorf("GitHub identity response invalid")}
+ return account.ID.String(),nil,nil
+}
 func (g *GitHub) Provider() string { return "github" }
 func (g *GitHub) Operations() []model.Operation {
 	return []model.Operation{{Name: "repo.github.search_code", Domain: "repo", Provider: "github", Verb: "search_code", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Search GitHub code", RequiredInput: []string{"query"}}, {Name: "repo.github.create_issue", Domain: "repo", Provider: "github", Verb: "create_issue", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create GitHub issue", RequiredInput: []string{"owner", "repo", "title"}}, {Name: "repo.github.comment_issue", Domain: "repo", Provider: "github", Verb: "comment_issue", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Comment on GitHub issue", RequiredInput: []string{"owner", "repo", "issue_number", "body"}}}
@@ -38,9 +56,8 @@ func (g *GitHub) Execute(ctx context.Context, req model.ExecutionRequest) (map[s
 	if err := connector.MustMatch(req, "repo.github."); err != nil {
 		return nil, err
 	}
-	if g.token == "" {
-		g.token = g.lookupToken()
-	}
+	if g.token==""&&g.scoped{return nil,fmt.Errorf("named credential missing")}
+ if g.token == "" {g.token = g.lookupToken()}
 	if g.token == "" {
 		return map[string]any{"provider": "github", "operation": req.Operation, "mode": "dry_run", "message": "set connector/github/token secret or PUL_CONNECTOR_GITHUB_TOKEN for live GitHub calls"}, nil
 	}
@@ -87,7 +104,7 @@ func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map
 	if method != "GET" { retries=0 }
 	for attempt := 0; attempt <= retries; attempt++ {
 		client := *g.client
-		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		if g.scoped||method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
 		resp, err := client.Do(r.Clone(ctx))
 		if err != nil {
 			lastErr = err
