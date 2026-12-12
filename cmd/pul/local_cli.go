@@ -48,7 +48,17 @@ func boundedCredentialInput(file *os.File,max int64)([]byte,error){
  info,err:=file.Stat();if err!=nil||info.Mode()&os.ModeCharDevice!=0{return nil,fmt.Errorf("protected stdin required")}
  if !info.Mode().IsRegular(){
   // A pipe with no EOF must never block onboarding forever.
-  if err:=file.SetReadDeadline(time.Now().Add(5*time.Second));err!=nil{return nil,fmt.Errorf("stdin does not support bounded read")};defer file.SetReadDeadline(time.Time{})
+  if err:=file.SetReadDeadline(time.Now().Add(5*time.Second));err!=nil{
+   // Inherited shell pipes may be blocking descriptors without Go poller
+   // support. Bound the CLI process read anyway. On timeout every caller
+   // exits the process; the buffered result cannot block the reader.
+   type outcome struct{data []byte;err error}
+   done:=make(chan outcome,1)
+   go func(){b,e:=io.ReadAll(io.LimitReader(file,max+1));done<-outcome{b,e}}()
+   timer:=time.NewTimer(5*time.Second);defer timer.Stop()
+   select{case result:=<-done:if result.err!=nil||int64(len(result.data))>max{return nil,fmt.Errorf("bounded credential read failed")};return result.data,nil
+   case <-timer.C:return nil,fmt.Errorf("protected input timed out")}
+  };defer file.SetReadDeadline(time.Time{})
  }else if runtime.GOOS!="windows"&&info.Mode().Perm()&0077!=0{return nil,fmt.Errorf("credential file must be private")}
  b,err:=io.ReadAll(io.LimitReader(file,max+1));if err!=nil||int64(len(b))>max{return nil,fmt.Errorf("bounded credential read failed")};return b,nil
 }

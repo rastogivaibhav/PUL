@@ -33,6 +33,26 @@ with tempfile.TemporaryDirectory(prefix="pul-f09-") as work:
         return result.stdout
     run("init", "--operator-token-file", str(root / "operator.token"))
     assert (root / "pul.sqlite").is_file()
+    # Exercise a real inherited pipe, not a Go-created pollable pipe.
+    fixture = "fixture-offline-only"
+    imported = subprocess.run([str(binary), "connector", "auth", "set", "github", "--stdin"],
+                              input=json.dumps({"token": fixture}), env=env, cwd=root,
+                              capture_output=True, text=True, timeout=10)
+    if imported.returncode != 0 or fixture in imported.stdout or fixture in imported.stderr:
+        raise RuntimeError("protected inherited pipe failed or disclosed fixture credential")
+    # An inherited pipe whose writer never closes must not hang onboarding.
+    stalled = subprocess.Popen([str(binary), "connector", "auth", "set", "github", "--stdin"],
+                               env=env, cwd=root, stdin=subprocess.PIPE,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        if stalled.wait(timeout=9) == 0:
+            raise RuntimeError("open credential pipe unexpectedly accepted")
+    finally:
+        if stalled.poll() is None:
+            stalled.kill()
+            stalled.wait(timeout=5)
+        if stalled.stdin is not None:
+            stalled.stdin.close()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
