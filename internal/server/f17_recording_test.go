@@ -49,6 +49,7 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
   c,err:=pulclient.New(srv.URL,"a",token);if err!=nil{t.Fatal(err)}
   r,err:=c.ReplayRecorded(context.Background(),"repo.github.search_code","github:work",map[string]any{"query":"fixture"},"f17-go");if err!=nil||r.Confirmed()||r.Status!="simulated"{t.Fatal("Go recorded replay failed")}
   for _,lang:=range []string{"python","typescript"}{r:=f16External(t,lang,srv.URL,token,"recorded");if r.Status!="simulated"||r.Confirmed(){t.Fatal("SDK replay failed")}}
+  app.TokenHash=model.HashToken("fixture-app");if err=h.st.UpsertApp(app);err!=nil{t.Fatal(err)}
  }
  if calls.Load()!=3{t.Fatal("SDK dispatched")}
  if _,err=broker.Rotate(context.Background(),"github:work","replacement",nil);err!=nil{t.Fatal(err)}
