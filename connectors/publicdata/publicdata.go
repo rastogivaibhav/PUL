@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/connector"
+ "github.com/vaibhav/pul/internal/outbound"
 	"github.com/vaibhav/pul/internal/secret"
 )
 
@@ -25,7 +27,7 @@ type Provider struct {
 }
 
 func New(name string, secrets secret.Store) *Provider {
-	return &Provider{name: name, secrets: secrets, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return &Provider{name: name, secrets: secrets, client: outbound.Client(20*time.Second,"api.beta.ons.gov.uk","environment.data.gov.uk","api.company-information.service.gov.uk")}
 }
 func (p *Provider) Provider() string { return p.name }
 func op(name, provider, desc string, required ...string) model.Operation {
@@ -70,6 +72,7 @@ var companyID = regexp.MustCompile(`^[A-Z0-9]{8}$`)
 
 func input(m map[string]any, k string) string { v, _ := m[k].(string); return strings.TrimSpace(v) }
 func (p *Provider) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+ if err:=connector.ValidateRequest(p.Operations(),req);err!=nil{return nil,err}
 	// Every operation is bound to a fixed host; arbitrary URLs and headers are not accepted.
 	var target string
 	var key string

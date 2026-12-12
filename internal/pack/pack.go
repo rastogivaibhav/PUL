@@ -1,18 +1,14 @@
 package pack
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/vaibhav/pul/internal/model"
 )
@@ -139,7 +135,6 @@ func LoadDir(root string) ([]Manifest, error) {
 
 type PackConnector struct {
 	manifest Manifest
-	client   *http.Client
 	byName   map[string]OperationSpec
 }
 
@@ -148,75 +143,26 @@ func NewConnector(m Manifest) *PackConnector {
 	for _, op := range m.Operations {
 		by[op.Operation.Name] = op
 	}
-	return &PackConnector{manifest: m, client: &http.Client{Timeout: 30 * time.Second}, byName: by}
+	return &PackConnector{manifest: m, byName: by}
 }
 
 func (p *PackConnector) Provider() string { return p.manifest.Provider }
 func (p *PackConnector) Operations() []model.Operation {
 	out := make([]model.Operation, 0, len(p.manifest.Operations))
 	for _, op := range p.manifest.Operations {
-		out = append(out, op.Operation)
+		def:=op.Operation;def.Maturity=MaturityCatalogImported;def.ExecutionMode="catalog_only";def.Version=p.manifest.Version;out=append(out,def)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 func (p *PackConnector) Health(ctx context.Context) error { return nil }
 func (p *PackConnector) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
-	spec, ok := p.byName[req.Operation]
+	_, ok := p.byName[req.Operation]
 	if !ok {
 		return nil, fmt.Errorf("operation %s not found in pack %s", req.Operation, p.manifest.Provider)
 	}
-	if spec.Protocol != "rest" || spec.Rest == nil {
-		return map[string]any{"provider": p.manifest.Provider, "operation": req.Operation, "mode": "catalog_only", "maturity": spec.Maturity, "message": "operation imported as catalogue metadata; add REST spec or typed connector for live execution"}, nil
-	}
-	return p.executeREST(ctx, spec, req)
-}
-
-func (p *PackConnector) executeREST(ctx context.Context, spec OperationSpec, req model.ExecutionRequest) (map[string]any, error) {
-	r := spec.Rest
-	method := strings.ToUpper(r.Method)
-	endpoint, err := buildURL(r.ServerURL, r.Path, req.Input)
-	if err != nil {
-		return nil, err
-	}
-	var body io.Reader
-	if method != "GET" && method != "HEAD" {
-		b, _ := json.Marshal(getMap(req.Input, "body"))
-		body = bytes.NewReader(b)
-	}
-	httpReq, err := http.NewRequestWithContext(ctx, method, endpoint, body)
-	if err != nil {
-		return nil, err
-	}
-	applyHeaders(httpReq, req.Input)
-	token := providerToken(p.manifest.Provider)
-	if token != "" && httpReq.Header.Get("authorization") == "" {
-		httpReq.Header.Set("authorization", "Bearer "+token)
-	}
-	if body != nil && httpReq.Header.Get("content-type") == "" {
-		httpReq.Header.Set("content-type", "application/json")
-	}
-	if requiresAuth(p.manifest) && token == "" {
-		return map[string]any{"provider": p.manifest.Provider, "operation": req.Operation, "mode": "dry_run", "maturity": spec.Maturity, "message": "set " + tokenEnvName(p.manifest.Provider) + " for live pack execution", "url": endpoint, "method": method}, nil
-	}
-	client := *p.client
-	client.CheckRedirect = func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
-	var out any
-	_ = json.Unmarshal(raw, &out)
-	result := map[string]any{"statusCode": resp.StatusCode, "body": string(raw)}
-	if out != nil {
-		result["json"] = out
-	}
-	if resp.StatusCode >= 300 {
-		return result, fmt.Errorf("pack rest status %d: %s", resp.StatusCode, string(raw))
-	}
-	return result, nil
+ if req.Mode=="live"{return nil,fmt.Errorf("unreviewed pack is catalogue-only")}
+ return map[string]any{"provider":p.manifest.Provider,"operation":req.Operation,"mode":"catalog_only","maturity":MaturityCatalogImported,"message":"imported metadata; executable pack review required"},nil
 }
 
 func buildURL(serverURL, path string, input map[string]any) (string, error) {
@@ -239,16 +185,6 @@ func buildURL(serverURL, path string, input map[string]any) (string, error) {
 	return u.String(), nil
 }
 
-func applyHeaders(r *http.Request, input map[string]any) {
-	for k, v := range getMap(input, "header") {
-		ks := strings.ToLower(k)
-		if ks == "authorization" || ks == "cookie" {
-			continue
-		}
-		r.Header.Set(k, fmt.Sprintf("%v", v))
-	}
-}
-
 func getMap(input map[string]any, key string) map[string]any {
 	out := map[string]any{}
 	if input == nil {
@@ -264,8 +200,3 @@ func getMap(input map[string]any, key string) map[string]any {
 	}
 	return out
 }
-func tokenEnvName(provider string) string {
-	return "PUL_" + strings.ToUpper(strings.ReplaceAll(provider, "-", "_")) + "_TOKEN"
-}
-func providerToken(provider string) string { return os.Getenv(tokenEnvName(provider)) }
-func requiresAuth(m Manifest) bool         { return len(m.AuthSchemes) > 0 }

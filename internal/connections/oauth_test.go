@@ -40,7 +40,7 @@ func TestF04T04OAuthStateRedirectAndPKCE(t *testing.T){
   calls.Add(1);r.ParseForm();v:=sha256.Sum256([]byte(r.Form.Get("code_verifier")))
   if base64.RawURLEncoding.EncodeToString(v[:])!=challenge||r.Form.Get("redirect_uri")!=m.oauth.config.RedirectURI||r.Form.Get("client_secret")!="fixture-client-secret"||r.Form.Get("code")!="fixture-code"{t.Error("incorrect exchange binding")}
   fixtureTokens(w,"fixture-access","fixture-refresh")
- }));defer srv.Close();m.oauth.tokenURL=srv.URL
+ }));defer srv.Close();m.oauth.tokenURL=srv.URL;m.oauth.http=srv.Client()
  start,err:=m.BeginOAuth(oauthSpec());if err!=nil{t.Fatal(err)}
  u,_:=url.Parse(start.AuthorizationURL);q:=u.Query();state:=q.Get("state");challenge=q.Get("code_challenge")
  if u.Host!="github.com"||state==""||challenge==""||q.Get("code_challenge_method")!="S256"||strings.Contains(start.AuthorizationURL,"fixture-client-secret"){t.Fatal("unsafe authorization URL")}
@@ -63,7 +63,7 @@ func TestF04T03RefreshRaceAndInvalidGrant(t *testing.T){
   if reject.Load(){w.Write([]byte(`{"error":"invalid_grant","error_description":"fixture-secret-must-not-leak"}`));return}
   if r.Form.Get("refresh_token")!="fixture-old-refresh"{t.Error("wrong refresh token")}
   fixtureTokens(w,"fixture-new-access","fixture-new-refresh")
- }));defer srv.Close();m.oauth.tokenURL=srv.URL
+ }));defer srv.Close();m.oauth.tokenURL=srv.URL;m.oauth.http=srv.Client()
  past:=time.Now().Add(-time.Minute);future:=time.Now().Add(time.Hour);spec:=oauthSpec();spec.AuthType="oauth";spec.AccountID="42";spec.CredentialRef=key(spec.ID);spec.Status="active";spec.ExpiresAt=&past;spec.Version=1
  rec:=record{Connection:spec,Token:"fixture-old-access",RefreshToken:"fixture-old-refresh",RefreshExpiresAt:&future,OAuthClientID:"fixture-client"};if err:=m.save(rec);err!=nil{t.Fatal(err)}
  app:=model.App{ID:"a",Status:"active",Environment:"local"};op:=model.Operation{Name:"repo.github.search_code",Provider:"github"}
@@ -80,7 +80,7 @@ func TestF04RefreshIntentAndReauth(t *testing.T){
  m,_:=oauthManager(t);spec:=oauthSpec();spec.AuthType="oauth";spec.CredentialRef=key(spec.ID);spec.AccountID="42";spec.Status="refreshing";spec.Version=3
  if err:=m.save(record{Connection:spec,Token:"fixture-old",RefreshToken:"fixture-consumed",OAuthClientID:"fixture-client"});err!=nil{t.Fatal(err)}
  if _,err:=m.Test(context.Background(),spec.ID);!errors.Is(err,ErrReauth){t.Fatal("interrupted refresh not fail closed")}
- srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){fixtureTokens(w,"fixture-reauthed","fixture-reauthed-refresh")}));defer srv.Close();m.oauth.tokenURL=srv.URL
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){fixtureTokens(w,"fixture-reauthed","fixture-reauthed-refresh")}));defer srv.Close();m.oauth.tokenURL=srv.URL;m.oauth.http=srv.Client()
  start,err:=m.BeginOAuth(oauthSpec());if err!=nil{t.Fatal(err)};u,_:=url.Parse(start.AuthorizationURL)
  c,err:=m.FinishOAuth(context.Background(),m.oauth.config.RedirectURI+"?code=fixture-code&state="+u.Query().Get("state"),func(Connection)bool{return true})
  if err!=nil||c.Version!=4||c.Status!="active"{t.Fatalf("reauth failed %v",err)}
@@ -91,7 +91,7 @@ func TestF04RefreshDoesNotBlockUnrelatedConnection(t *testing.T){
  // Find another ID with a distinct lock stripe (fixed test uses deterministic names).
  first:=oauthSpec();second:=first;second.ID="github:personal"
  entered:=make(chan struct{});release:=make(chan struct{})
- srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){close(entered);<-release;fixtureTokens(w,"fixture-fresh","fixture-refresh-new")}));defer srv.Close();m.oauth.tokenURL=srv.URL
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){close(entered);<-release;fixtureTokens(w,"fixture-fresh","fixture-refresh-new")}));defer srv.Close();m.oauth.tokenURL=srv.URL;m.oauth.http=srv.Client()
  past:=time.Now().Add(-time.Minute);future:=time.Now().Add(time.Hour)
  for _,spec:=range []Connection{first,second}{
   spec.AuthType="oauth";spec.CredentialRef=key(spec.ID);spec.AccountID="42";spec.Status="active";spec.Version=1;spec.ExpiresAt=&future
@@ -107,7 +107,7 @@ func TestF04RefreshDoesNotBlockUnrelatedConnection(t *testing.T){
 }
 func TestF04OAuthExpiredAndRevokedAuthorization(t *testing.T){
  m,_:=oauthManager(t);var calls atomic.Int32
- srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){calls.Add(1);fixtureTokens(w,"fixture-access","fixture-refresh")}));defer srv.Close();m.oauth.tokenURL=srv.URL
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){calls.Add(1);fixtureTokens(w,"fixture-access","fixture-refresh")}));defer srv.Close();m.oauth.tokenURL=srv.URL;m.oauth.http=srv.Client()
  start,err:=m.BeginOAuth(oauthSpec());if err!=nil{t.Fatal(err)};u,_:=url.Parse(start.AuthorizationURL);state:=u.Query().Get("state")
  p:=m.pending[state];p.expires=time.Now().Add(-time.Minute);m.pending[state]=p
  if _,err:=m.FinishOAuth(context.Background(),m.oauth.config.RedirectURI+"?code=fixture-code&state="+state,func(Connection)bool{return true});err==nil{t.Fatal("expired state accepted")}

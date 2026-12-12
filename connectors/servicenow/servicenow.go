@@ -14,6 +14,7 @@ import (
 
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/outbound"
 	"github.com/vaibhav/pul/internal/secret"
 )
 
@@ -29,13 +30,15 @@ func New(secrets ...secret.Store) *ServiceNow {
 	if len(secrets) > 0 {
 		st = secrets[0]
 	}
-	return &ServiceNow{client: &http.Client{Timeout: 25 * time.Second}, secrets: st, maxRetries: 2}
+	return &ServiceNow{secrets: st, maxRetries: 2}
 }
 func (s *ServiceNow) Provider() string { return "servicenow" }
 func (s *ServiceNow) Operations() []model.Operation {
 	return []model.Operation{{Name: "ticket.servicenow.search", Domain: "ticket", Provider: "servicenow", Verb: "search", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Search ServiceNow tickets", RequiredInput: []string{"query"}}, {Name: "ticket.servicenow.create", Domain: "ticket", Provider: "servicenow", Verb: "create", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create ServiceNow ticket", RequiredInput: []string{"short_description"}}, {Name: "ticket.servicenow.update", Domain: "ticket", Provider: "servicenow", Verb: "update", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Update ServiceNow ticket", RequiredInput: []string{"sys_id"}}, {Name: "incident.servicenow.create", Domain: "incident", Provider: "servicenow", Verb: "create", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create ServiceNow incident", RequiredInput: []string{"short_description"}}, {Name: "incident.servicenow.update", Domain: "incident", Provider: "servicenow", Verb: "update", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Update ServiceNow incident", RequiredInput: []string{"sys_id"}}}
 }
 func (s *ServiceNow) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+ local:=*s;s=&local
+ if err:=connector.ValidateRequest(s.Operations(),req);err!=nil{return nil,err}
 	if !(strings.HasPrefix(req.Operation, "ticket.servicenow.") || strings.HasPrefix(req.Operation, "incident.servicenow.")) {
 		return nil, fmt.Errorf("operation %s not handled by servicenow", req.Operation)
 	}
@@ -119,35 +122,40 @@ func (s *ServiceNow) api(ctx context.Context, method, path string, payload any) 
 		if payload != nil {
 			r.Header.Set("content-type", "application/json")
 		}
-		client := *s.client
-		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		host,err:=outbound.Host(s.base);if err!=nil{return nil,err}
+  configured,err:=url.Parse(s.base);if err!=nil||configured.RawQuery!=""||configured.Path!=""&&configured.Path!="/"{return nil,fmt.Errorf("provider base URL must be an HTTPS origin")}
+  baseClient:=s.client;if baseClient==nil{baseClient=outbound.Client(25*time.Second,host)}
+  client:=*baseClient
+		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r)
 		if err != nil {
 			lastErr = err
 			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
 			continue
 		}
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
-		_ = resp.Body.Close()
+		raw,readErr := outbound.ReadBounded(resp.Body,256*1024)
+ _=resp.Body.Close();if readErr!=nil{return nil,readErr}
 		var out map[string]any
-		_ = json.Unmarshal(raw, &out)
+		decodeErr := json.Unmarshal(raw, &out)
+ if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
 		if out == nil {
 			out = map[string]any{"body": string(raw)}
 		}
 		out["statusCode"] = resp.StatusCode
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("servicenow transient status %d: %s", resp.StatusCode, string(raw))
+			lastErr = fmt.Errorf("servicenow transient status %d", resp.StatusCode)
 			time.Sleep(time.Duration(attempt+1) * 350 * time.Millisecond)
 			continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("servicenow status %d: %s", resp.StatusCode, string(raw))
+			return nil, fmt.Errorf("servicenow status %d", resp.StatusCode)
 		}
 		return out, nil
 	}
 	return nil, lastErr
 }
 func (s *ServiceNow) Health(ctx context.Context) error {
+ local:=*s;s=&local
 	s.load()
 	if s.base == "" || s.user == "" || s.pass == "" {
 		return fmt.Errorf("servicenow credentials not configured")

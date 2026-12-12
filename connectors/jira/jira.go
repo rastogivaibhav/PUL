@@ -14,6 +14,7 @@ import (
 
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/outbound"
 	"github.com/vaibhav/pul/internal/secret"
 )
 
@@ -29,13 +30,15 @@ func New(secrets ...secret.Store) *Jira {
 	if len(secrets) > 0 {
 		st = secrets[0]
 	}
-	return &Jira{client: &http.Client{Timeout: 25 * time.Second}, secrets: st, maxRetries: 2}
+	return &Jira{secrets: st, maxRetries: 2}
 }
 func (j *Jira) Provider() string { return "jira" }
 func (j *Jira) Operations() []model.Operation {
 	return []model.Operation{{Name: "ticket.jira.search", Domain: "ticket", Provider: "jira", Verb: "search", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Search Jira issues", RequiredInput: []string{"jql"}}, {Name: "ticket.jira.create", Domain: "ticket", Provider: "jira", Verb: "create", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create Jira issue", RequiredInput: []string{"project", "summary", "issueType"}}, {Name: "ticket.jira.transition", Domain: "ticket", Provider: "jira", Verb: "transition", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Transition Jira issue", RequiredInput: []string{"issueKey", "transitionId"}}}
 }
 func (j *Jira) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+ local:=*j;j=&local
+ if err:=connector.ValidateRequest(j.Operations(),req);err!=nil{return nil,err}
 	if err := connector.MustMatch(req, "ticket.jira."); err != nil {
 		return nil, err
 	}
@@ -122,35 +125,40 @@ func (j *Jira) api(ctx context.Context, method, path string, payload any) (map[s
 		if payload != nil {
 			r.Header.Set("content-type", "application/json")
 		}
-		client := *j.client
-		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		host,err:=outbound.Host(j.baseURL);if err!=nil{return nil,err}
+  configured,err:=url.Parse(j.baseURL);if err!=nil||configured.RawQuery!=""||configured.Path!=""&&configured.Path!="/"{return nil,fmt.Errorf("provider base URL must be an HTTPS origin")}
+  baseClient:=j.client;if baseClient==nil{baseClient=outbound.Client(25*time.Second,host)}
+  client:=*baseClient
+		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r)
 		if err != nil {
 			lastErr = err
 			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
 			continue
 		}
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
-		_ = resp.Body.Close()
+		raw,readErr := outbound.ReadBounded(resp.Body,256*1024)
+ _=resp.Body.Close();if readErr!=nil{return nil,readErr}
 		var out map[string]any
-		_ = json.Unmarshal(raw, &out)
+		decodeErr := json.Unmarshal(raw, &out)
+ if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
 		if out == nil {
 			out = map[string]any{}
 		}
 		out["statusCode"] = resp.StatusCode
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("jira transient status %d: %s", resp.StatusCode, string(raw))
+			lastErr = fmt.Errorf("jira transient status %d", resp.StatusCode)
 			time.Sleep(time.Duration(attempt+1) * 350 * time.Millisecond)
 			continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("jira status %d: %s", resp.StatusCode, string(raw))
+			return nil, fmt.Errorf("jira status %d", resp.StatusCode)
 		}
 		return out, nil
 	}
 	return nil, lastErr
 }
 func (j *Jira) Health(ctx context.Context) error {
+ local:=*j;j=&local
 	j.load()
 	if j.baseURL == "" || j.email == "" || j.token == "" {
 		return fmt.Errorf("jira credentials not configured")

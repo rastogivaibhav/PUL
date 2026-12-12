@@ -471,7 +471,9 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
 	}
-	if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
+	if op.ExecutionMode=="catalog_only"{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","catalogue operation is not executable",nil,started,"none",403)}
+ if err:=connector.ValidateInput(op,req.Input);err!=nil{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",err.Error(),nil,started,"none",400)}
+ if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
  if dec.ApprovalRequired {
@@ -576,12 +578,14 @@ type mcpCallRequest struct {
 func (s *Server) mcpTools(w http.ResponseWriter, r *http.Request) {
 	tools := []map[string]any{}
 	for _, op := range s.reg.Operations() {
+ if op.ExecutionMode=="catalog_only"{continue}
 		tools = append(tools, map[string]any{
 			"name":          strings.ReplaceAll(op.Name, ".", "_"),
 			"operation":     op.Name,
 			"description":   op.Description,
 			"risk":          op.Risk,
 			"requiredInput": op.RequiredInput,
+ "inputSchema":op.InputSchema,
 		})
 	}
 	write(w, 200, map[string]any{"tools": tools})
