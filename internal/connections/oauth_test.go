@@ -9,6 +9,7 @@ import (
  "net/http"
  "net/http/httptest"
  "net/url"
+ "os"
  "path/filepath"
  "strings"
  "sync"
@@ -83,4 +84,45 @@ func TestF04RefreshIntentAndReauth(t *testing.T){
  start,err:=m.BeginOAuth(oauthSpec());if err!=nil{t.Fatal(err)};u,_:=url.Parse(start.AuthorizationURL)
  c,err:=m.FinishOAuth(context.Background(),m.oauth.config.RedirectURI+"?code=fixture-code&state="+u.Query().Get("state"),func(Connection)bool{return true})
  if err!=nil||c.Version!=4||c.Status!="active"{t.Fatalf("reauth failed %v",err)}
+}
+
+func TestF04RefreshDoesNotBlockUnrelatedConnection(t *testing.T){
+ m,_:=oauthManager(t)
+ // Find another ID with a distinct lock stripe (fixed test uses deterministic names).
+ first:=oauthSpec();second:=first;second.ID="github:personal"
+ entered:=make(chan struct{});release:=make(chan struct{})
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){close(entered);<-release;fixtureTokens(w,"fixture-fresh","fixture-refresh-new")}));defer srv.Close();m.oauth.tokenURL=srv.URL
+ past:=time.Now().Add(-time.Minute);future:=time.Now().Add(time.Hour)
+ for _,spec:=range []Connection{first,second}{
+  spec.AuthType="oauth";spec.CredentialRef=key(spec.ID);spec.AccountID="42";spec.Status="active";spec.Version=1;spec.ExpiresAt=&future
+  if spec.ID==first.ID{spec.ExpiresAt=&past}
+  if err:=m.save(record{Connection:spec,Token:"fixture-access",RefreshToken:"fixture-refresh",RefreshExpiresAt:&future,OAuthClientID:"fixture-client"});err!=nil{t.Fatal(err)}
+ }
+ app:=model.App{ID:"a",Status:"active",Environment:"local"};op:=model.Operation{Name:"repo.github.search_code",Provider:"github"}
+ done:=make(chan error,1);go func(){_,err:=m.Resolve(first.ID,app,op);done<-err}()
+ select{case <-entered:case <-time.After(3*time.Second):t.Fatal("refresh did not enter")}
+ other:=make(chan error,1);go func(){_,err:=m.Revoke(second.ID);other<-err}()
+ select{case err:=<-other:if err!=nil{close(release);t.Fatal(err)};case <-time.After(2*time.Second):close(release);t.Fatal("unrelated connection blocked")}
+ close(release);if err:=<-done;err!=nil{t.Fatal(err)}
+}
+func TestF04OAuthExpiredAndRevokedAuthorization(t *testing.T){
+ m,_:=oauthManager(t);var calls atomic.Int32
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){calls.Add(1);fixtureTokens(w,"fixture-access","fixture-refresh")}));defer srv.Close();m.oauth.tokenURL=srv.URL
+ start,err:=m.BeginOAuth(oauthSpec());if err!=nil{t.Fatal(err)};u,_:=url.Parse(start.AuthorizationURL);state:=u.Query().Get("state")
+ p:=m.pending[state];p.expires=time.Now().Add(-time.Minute);m.pending[state]=p
+ if _,err:=m.FinishOAuth(context.Background(),m.oauth.config.RedirectURI+"?code=fixture-code&state="+state,func(Connection)bool{return true});err==nil{t.Fatal("expired state accepted")}
+ start,err=m.BeginOAuth(oauthSpec());if err!=nil{t.Fatal(err)};u,_=url.Parse(start.AuthorizationURL)
+ if _,err:=m.FinishOAuth(context.Background(),m.oauth.config.RedirectURI+"?code=fixture-code&state="+u.Query().Get("state"),func(Connection)bool{return false});err==nil{t.Fatal("revoked app accepted")}
+ if calls.Load()!=0{t.Fatal("invalid authorization exchanged")}
+}
+func TestF04OAuthRefreshIntentSurvivesReopen(t *testing.T){
+ dir:=t.TempDir();path:=filepath.Join(dir,"vault.json");t.Setenv("PUL_SECRET_KEY","")
+ st,err:=secret.NewEncryptedFileStore(path);if err!=nil{t.Fatal(err)}
+ m:=New(st,func(s string)ScopedConnector{return &oauthFixture{token:s}})
+ spec:=oauthSpec();spec.Status="refreshing";spec.AuthType="oauth";spec.CredentialRef=key(spec.ID);spec.AccountID="42"
+ if err:=m.save(record{Connection:spec,Token:"fixture-old-secret",RefreshToken:"fixture-consumed-refresh"});err!=nil{t.Fatal(err)}
+ raw,err:=os.ReadFile(path);if err!=nil||strings.Contains(string(raw),"fixture-old-secret")||strings.Contains(string(raw),"fixture-consumed-refresh"){t.Fatal("vault contains plaintext or missing")}
+ reopened,err:=secret.NewEncryptedFileStore(path);if err!=nil{t.Fatal(err)}
+ m=New(reopened,func(s string)ScopedConnector{return &oauthFixture{token:s}})
+ if _,err:=m.Test(context.Background(),spec.ID);!errors.Is(err,ErrReauth){t.Fatal("restart permitted unsafe refresh reuse")}
 }

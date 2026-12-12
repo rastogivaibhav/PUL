@@ -4,6 +4,7 @@ import (
  "errors"
  "context"
  "net/http"
+ "net"
  "os"
  "strings"
  "time"
@@ -65,7 +66,8 @@ func(s *Server) beginGitHubOAuth(w http.ResponseWriter,r *http.Request){
 func(s *Server) githubOAuthCallback(w http.ResponseWriter,r *http.Request){
  w.Header().Set("Cache-Control","no-store");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("Content-Security-Policy","default-src 'none'");w.Header().Set("X-Content-Type-Options","nosniff")
  // Never accept a forwarded callback or credentials supplied in headers.
- if s.connections==nil||r.TLS!=nil||r.Header.Get("Forwarded")!=""||r.Header.Get("X-Forwarded-Host")!=""{http.Error(w,"OAuth callback rejected",400);return}
+ peer,_,peerErr:=net.SplitHostPort(r.RemoteAddr)
+ if s.connections==nil||peerErr!=nil||net.ParseIP(peer)==nil||!net.ParseIP(peer).IsLoopback()||r.TLS!=nil||r.Header.Get("Forwarded")!=""||r.Header.Get("X-Forwarded-Host")!=""||r.Header.Get("X-Forwarded-Proto")!=""||r.Header.Get("X-Forwarded-For")!=""{http.Error(w,"OAuth callback rejected",400);return}
  _,err:=s.connections.FinishOAuth(r.Context(),"http://"+r.Host+r.URL.RequestURI(),func(c connections.Connection)bool{app,ok:=s.st.GetApp(c.AppID);return ok&&app.Status=="active"&&app.Environment==c.Environment})
  if err!=nil{http.Error(w,"OAuth callback rejected; restart authorization if necessary",400);return}
  w.Header().Set("Content-Type","text/plain; charset=utf-8");w.Write([]byte("PUL connection authorized. Close this window and run pul connection test."))

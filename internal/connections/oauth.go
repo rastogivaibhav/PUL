@@ -4,7 +4,6 @@ import (
  "context"
  "crypto/rand"
  "crypto/sha256"
- "crypto/subtle"
  "encoding/base64"
  "encoding/json"
  "errors"
@@ -54,6 +53,7 @@ func(m *Manager) ConfigureGitHubOAuth(cfg OAuthConfig)error{
 }
 func randomURLToken()(string,error){b:=make([]byte,32);if _,err:=rand.Read(b);err!=nil{return "",err};return base64.RawURLEncoding.EncodeToString(b),nil}
 func(m *Manager) BeginOAuth(spec Connection)(OAuthStart,error){
+ defer m.lock(spec.ID)()
  m.mu.Lock();defer m.mu.Unlock()
  if m.oauth==nil{return OAuthStart{},errors.New("GitHub OAuth app not configured")}
  if !githubName.MatchString(spec.ID)||spec.Provider!="github"||spec.AppID==""||spec.Environment==""{return OAuthStart{},errors.New("invalid connection")}
@@ -81,33 +81,34 @@ func(m *Manager) BeginOAuth(spec Connection)(OAuthStart,error){
 // FinishOAuth is called by the loopback callback. State is single-use, and
 // the original app/environment/operation grant cannot be changed by callback data.
 func(m *Manager) FinishOAuth(ctx context.Context,callback string,authorized func(Connection)bool)(Connection,error){
- m.mu.Lock();defer m.mu.Unlock()
- if m.oauth==nil{return Connection{},errors.New("OAuth unavailable")}
+ m.mu.Lock()
+ client:=m.oauth
+ m.mu.Unlock()
+ if client==nil{return Connection{},errors.New("OAuth unavailable")}
  u,err:=url.Parse(callback)
  if err!=nil||u.User!=nil||u.Fragment!=""||u.Opaque!=""{return Connection{},errors.New("invalid OAuth callback")}
  q,err:=url.ParseQuery(u.RawQuery);if err!=nil{return Connection{},errors.New("invalid callback query")}
  u.RawQuery="";u.ForceQuery=false
- if u.String()!=m.oauth.config.RedirectURI{return Connection{},errors.New("OAuth redirect mismatch")}
+ if u.String()!=client.config.RedirectURI{return Connection{},errors.New("OAuth redirect mismatch")}
  if len(q["state"])!=1||len(q["code"])>1||len(q["error"])>1{return Connection{},errors.New("invalid OAuth callback")}
- state:=q.Get("state");p,ok:=m.pending[state]
- if !ok||subtle.ConstantTimeCompare([]byte(state),[]byte(q.Get("state")))!=1{return Connection{},errors.New("OAuth state mismatch")}
- delete(m.pending,state)
+ state:=q.Get("state");m.mu.Lock();p,ok:=m.pending[state];delete(m.pending,state);m.mu.Unlock()
+ if !ok{return Connection{},errors.New("OAuth state mismatch")}
+ defer m.lock(p.spec.ID)()
  if !time.Now().Before(p.expires)||q.Get("error")!=""||len(q["code"])!=1||!validToken(q.Get("code"))||authorized==nil||!authorized(p.spec){return Connection{},errors.New("OAuth authorization expired or denied")}
  var old record
  if p.reauth {
   old,err=m.load(p.spec.ID)
   if err!=nil||old.Version!=p.expectedVersion||old.Status=="revoked"{return Connection{},errors.New("connection changed during authorization")}
  }else if _,exists,e:=m.store.Get(key(p.spec.ID));e!=nil||exists{return Connection{},errors.New("connection changed during authorization")}
- tokens,err:=m.oauth.exchange(ctx,url.Values{"grant_type":{"authorization_code"},"code":{q.Get("code")},"redirect_uri":{m.oauth.config.RedirectURI},"code_verifier":{p.verifier}})
+ tokens,err:=client.exchange(ctx,url.Values{"grant_type":{"authorization_code"},"code":{q.Get("code")},"redirect_uri":{client.config.RedirectURI},"code_verifier":{p.verifier}})
  if err!=nil{return Connection{},err}
  account,scopes,err:=m.github(tokens.AccessToken).VerifyIdentity(ctx)
  if err!=nil||account==""||p.reauth&&account!=old.AccountID{return Connection{},errors.New("OAuth account verification failed")}
- rec:=record{Connection:p.spec,OAuthClientID:m.oauth.config.ClientID}
+ rec:=record{Connection:p.spec,OAuthClientID:client.config.ClientID}
  rec.AccountID=account;rec.CredentialRef=key(rec.ID);rec.AuthType="oauth";rec.Status="active";rec.Version=1
  if p.reauth{rec.Version=old.Version+1}
  rec.applyTokens(tokens,scopes)
  if err:=m.save(rec);err!=nil{return Connection{},err}
- delete(m.refreshBlocked,rec.ID)
  return rec.Connection,nil
 }
 func(c *oauthClient) exchange(ctx context.Context,form url.Values)(tokenResponse,error){
@@ -129,30 +130,29 @@ func(r *record) applyTokens(t tokenResponse,scopes []string){
 }
 func(m *Manager) requireReauth(rec *record)error{
  rec.Status="reauth_required";rec.Token="";rec.RefreshToken="";rec.RefreshExpiresAt=nil;rec.Version++
- m.refreshBlocked[rec.ID]=true
  if err:=m.save(*rec);err!=nil{return fmt.Errorf("%w: credential state persistence failed",ErrReauth)}
  delete(m.refreshBlocked,rec.ID)
  return ErrReauth
 }
-// All lifecycle operations share the existing single-runtime manager lock.
-// This provides a single refresh per connection, conservatively serializing
-// unrelated connection mutations as well. Persist the consumed-token intent
+// All lifecycle operations share a bounded per-connection lock stripe.
+// Persist the consumed-token intent
 // before making the refresh request; a crash cannot blindly reuse it.
 func(m *Manager) ensureToken(ctx context.Context,rec *record)error{
- if m.refreshBlocked[rec.ID]||rec.Status=="refreshing"||rec.Status=="reauth_required"{return ErrReauth}
+ if rec.Status=="refreshing"||rec.Status=="reauth_required"{return ErrReauth}
  if rec.Status!="active"||!validToken(rec.Token){return errors.New("connection inactive")}
  if rec.AuthType!="oauth"{
   if rec.ExpiresAt!=nil&&!time.Now().Before(*rec.ExpiresAt){return ErrReauth};return nil
  }
  if rec.ExpiresAt!=nil&&time.Now().Add(60*time.Second).Before(*rec.ExpiresAt){return nil}
- if m.oauth==nil||m.oauth.config.ClientID!=rec.OAuthClientID||!validToken(rec.RefreshToken)||rec.RefreshExpiresAt==nil||!time.Now().Before(*rec.RefreshExpiresAt){return m.requireReauth(rec)}
+ m.mu.Lock();client:=m.oauth;m.mu.Unlock()
+ if client==nil||client.config.ClientID!=rec.OAuthClientID||!validToken(rec.RefreshToken)||rec.RefreshExpiresAt==nil||!time.Now().Before(*rec.RefreshExpiresAt){return m.requireReauth(rec)}
  rec.Status="refreshing";rec.Version++
  if err:=m.save(*rec);err!=nil{return err}
- t,err:=m.oauth.exchange(ctx,url.Values{"grant_type":{"refresh_token"},"refresh_token":{rec.RefreshToken}})
+ t,err:=client.exchange(ctx,url.Values{"grant_type":{"refresh_token"},"refresh_token":{rec.RefreshToken}})
  if err!=nil{return m.requireReauth(rec)}
  account,scopes,err:=m.github(t.AccessToken).VerifyIdentity(ctx)
  if err!=nil||account!=rec.AccountID{return m.requireReauth(rec)}
  rec.applyTokens(t,scopes);rec.Status="active";rec.Version++
- if err:=m.save(*rec);err!=nil{m.refreshBlocked[rec.ID]=true;return ErrReauth}
+ if err:=m.save(*rec);err!=nil{return ErrReauth}
  return nil
 }

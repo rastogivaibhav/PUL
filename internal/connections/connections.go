@@ -2,6 +2,7 @@ package connections
 
 import (
  "context"
+ "hash/fnv"
  "encoding/json"
  "errors"
  "regexp"
@@ -36,8 +37,10 @@ type Connection struct{
  AuthType string `json:"authType,omitempty"`
 }
 type record struct{ Connection; Token string `json:"token"`; RefreshToken string `json:"refreshToken,omitempty"`; RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`; OAuthClientID string `json:"oauthClientId,omitempty"` }
-type Manager struct{mu sync.Mutex; store secret.Store; github func(string)ScopedConnector; oauth *oauthClient; pending map[string]oauthPending; refreshBlocked map[string]bool}
-func New(st secret.Store,factory func(string)ScopedConnector)*Manager{return &Manager{store:st,github:factory,pending:make(map[string]oauthPending),refreshBlocked:make(map[string]bool)}}
+type Manager struct{mu sync.Mutex; store secret.Store; github func(string)ScopedConnector; oauth *oauthClient; pending map[string]oauthPending; locks [64]sync.Mutex}
+func New(st secret.Store,factory func(string)ScopedConnector)*Manager{return &Manager{store:st,github:factory,pending:make(map[string]oauthPending)}}
+// Bounded lock stripes serialize each connection without a growing lock map.
+func(m *Manager) lock(id string)func(){h:=fnv.New32a();h.Write([]byte(id));l:=&m.locks[h.Sum32()%uint32(len(m.locks))];l.Lock();return l.Unlock}
 var githubName=regexp.MustCompile("^github:[a-z][a-z0-9_-]{0,63}$")
 func key(id string)string{return "connection/"+id}
 func validToken(token string)bool{return token!=""&&len(token)<=4096&&strings.TrimSpace(token)==token&&!strings.ContainsAny(token,"\r\n\x00")}
@@ -54,7 +57,7 @@ func(m *Manager) save(rec record)error{
  return nil
 }
 func(m *Manager) Create(ctx context.Context,spec Connection,token string)(Connection,error){
- m.mu.Lock();defer m.mu.Unlock()
+ defer m.lock(spec.ID)()
  if !githubName.MatchString(spec.ID)||spec.Provider!="github"||spec.AppID==""||spec.Environment==""||!validToken(token){return Connection{},errors.New("invalid connection or credential")}
  if spec.ExpiresAt!=nil&&!time.Now().Before(*spec.ExpiresAt){return Connection{},errors.New("credential expired")}
  if _,exists,err:=m.store.Get(key(spec.ID));err!=nil||exists{return Connection{},errors.New("connection exists or store unavailable")}
@@ -66,29 +69,28 @@ func(m *Manager) Create(ctx context.Context,spec Connection,token string)(Connec
  if err:=m.save(record{Connection:spec,Token:token});err!=nil{return Connection{},err};return spec,nil
 }
 func(m *Manager) List()([]Connection,error){
- m.mu.Lock();defer m.mu.Unlock()
  keys,err:=m.store.List("connection/");if err!=nil{return nil,errors.New("credential store unavailable")}
  sort.Strings(keys);out:=make([]Connection,0,len(keys))
- for _,k:=range keys{rec,err:=m.load(strings.TrimPrefix(k,"connection/"));if err!=nil{return nil,err};out=append(out,rec.Connection)}
+ for _,k:=range keys{id:=strings.TrimPrefix(k,"connection/");unlock:=m.lock(id);rec,err:=m.load(id);unlock();if err!=nil{return nil,err};out=append(out,rec.Connection)}
  return out,nil
 }
 func(m *Manager) Resolve(id string,app model.App,op model.Operation)(connector.Connector,error){return m.ResolveContext(context.Background(),id,app,op)}
 func(m *Manager) ResolveContext(ctx context.Context,id string,app model.App,op model.Operation)(connector.Connector,error){
- m.mu.Lock();defer m.mu.Unlock()
+ defer m.lock(id)()
  rec,err:=m.load(id);if err!=nil{return nil,err}
  if app.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name){return nil,errors.New("connection not authorized")}
  if err:=m.ensureToken(ctx,&rec);err!=nil{return nil,err}
  return m.github(rec.Token),nil
 }
 func(m *Manager) Revoke(id string)(Connection,error){
- m.mu.Lock();defer m.mu.Unlock()
+ defer m.lock(id)()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
  if rec.Status=="revoked"{return rec.Connection,nil}
  rec.Status="revoked";rec.Token="";rec.RefreshToken="";rec.RefreshExpiresAt=nil;rec.Version++
  if err=m.save(rec);err!=nil{return Connection{},err};return rec.Connection,nil
 }
 func(m *Manager) Rotate(ctx context.Context,id,token string,expiry *time.Time)(Connection,error){
- m.mu.Lock();defer m.mu.Unlock()
+ defer m.lock(id)()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
  if rec.Status!="active"||rec.AuthType=="oauth"||!validToken(token)||(expiry!=nil&&!time.Now().Before(*expiry)){return Connection{},errors.New("rotation not permitted")}
  account,scopes,err:=m.github(token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("replacement must verify same provider account")}
@@ -96,7 +98,7 @@ func(m *Manager) Rotate(ctx context.Context,id,token string,expiry *time.Time)(C
  if err=m.save(rec);err!=nil{return Connection{},err};return rec.Connection,nil
 }
 func(m *Manager) Test(ctx context.Context,id string)(Connection,error){
- m.mu.Lock();defer m.mu.Unlock()
+ defer m.lock(id)()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
  if err:=m.ensureToken(ctx,&rec);err!=nil{return Connection{},err}
  account,_,err:=m.github(rec.Token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("provider identity verification failed")}

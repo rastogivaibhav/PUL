@@ -5,6 +5,7 @@ import(
  "context"
  "encoding/json"
  "net/http/httptest"
+ "net/url"
  "os"
  "path/filepath"
  "strings"
@@ -65,4 +66,39 @@ func TestF04T01T02T05NamedConnections(t *testing.T){
  restored:=connections.New(vault2,factory);if _,err:=restored.Test(context.Background(),"github:work");err==nil{t.Fatal("revocation lost on restart")}
  if _,err:=restored.Test(context.Background(),"github:personal");err!=nil{t.Fatal("active named connection lost")}
  if w:=call("GET","/v1/connections","b",nil);w.Code!=401{t.Fatal("app read management metadata")}
+}
+
+func TestF04OAuthHTTPBoundary(t *testing.T){
+ t.Setenv("PUL_ADMIN_TOKEN","fixture-admin")
+ dir:=t.TempDir();st,err:=store.New(filepath.Join(dir,"state.json"));if err!=nil{t.Fatal(err)}
+ if err:=st.UpsertApp(model.App{ID:"a",Environment:"local",Status:"active",TokenHash:model.HashToken("app-fixture")});err!=nil{t.Fatal(err)}
+ vault,err:=secret.NewEncryptedFileStore(filepath.Join(dir,"secrets.json"));if err!=nil{t.Fatal(err)}
+ var counts sync.Map
+ m:=connections.New(vault,func(token string)connections.ScopedConnector{return &namedFixture{token:token,counts:&counts}})
+ redirect:="http://127.0.0.1:8080/v1/oauth/github/callback"
+ if err:=m.ConfigureGitHubOAuth(connections.OAuthConfig{ClientID:"fixture-client",ClientSecret:"fixture-secret",RedirectURI:redirect});err!=nil{t.Fatal(err)}
+ h:=NewWithConnections(st,connector.NewRegistry(),m).Handler()
+ start:=func(admin bool)*httptest.ResponseRecorder{
+  req:=httptest.NewRequest("POST","http://127.0.0.1:8080/v1/oauth/github/start",strings.NewReader(`{"id":"github:work","appId":"a","environment":"local"}`));if admin{req.Header.Set("X-PUL-Admin-Token","fixture-admin")};w:=httptest.NewRecorder();h.ServeHTTP(w,req);return w
+ }
+ if w:=start(false);w.Code!=401{t.Fatal("unauthenticated OAuth start")}
+ w:=start(true);if w.Code!=200{t.Fatalf("OAuth start %d",w.Code)}
+ var response connections.OAuthStart;if err:=json.Unmarshal(w.Body.Bytes(),&response);err!=nil{t.Fatal(err)}
+ u,err:=url.Parse(response.AuthorizationURL);if err!=nil||u.Query().Get("state")==""{t.Fatal("invalid authorization URL")}
+ callback:=redirect+"?code=fixture-code&state="+u.Query().Get("state")
+ // No real token exchange: reject forwarded, remote, wrong host and wrong state at HTTP boundary.
+ for _,tc:=range []struct{url,remote,forwarded string}{
+  {callback,"192.0.2.1:1234",""},
+  {callback,"127.0.0.1:1234","for=192.0.2.1"},
+  {strings.Replace(callback,"127.0.0.1","localhost",1),"127.0.0.1:1234",""},
+  {redirect+"?code=fixture-code&state=wrong","127.0.0.1:1234",""},
+ }{
+  req:=httptest.NewRequest("GET",tc.url,nil);req.RemoteAddr=tc.remote;if tc.forwarded!=""{req.Header.Set("Forwarded",tc.forwarded)}
+  out:=httptest.NewRecorder();h.ServeHTTP(out,req)
+  if out.Code!=400||out.Header().Get("Cache-Control")!="no-store"||strings.Contains(out.Body.String(),"fixture-code"){t.Fatal("unsafe callback response")}
+ }
+ app,_:=st.GetApp("a");app.Status="revoked";if err:=st.UpsertApp(app);err!=nil{t.Fatal(err)}
+ req:=httptest.NewRequest("GET",callback,nil);req.RemoteAddr="127.0.0.1:1234"
+ out:=httptest.NewRecorder();h.ServeHTTP(out,req);if out.Code!=400{t.Fatal("revoked app callback accepted")}
+ list,err:=m.List();if err!=nil||len(list)!=0{t.Fatal("invalid callback created connection")}
 }
