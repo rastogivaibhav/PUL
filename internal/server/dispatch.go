@@ -26,7 +26,8 @@ func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.P
  if status==model.ExecSimulated{rec.Mode="mock";if out["mode"]=="replay"{rec.Mode="replay"}}
  if err:=s.st.SaveReceipt(rec);err!=nil{
   if effect!="not_attempted"{return uncertain(id,req.Mode),http.StatusServiceUnavailable}
-  return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"execution evidence persistence failed"},500
+  if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507}
+ return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"execution evidence persistence failed"},500
  }
  return model.ExecutionResult{Status:status,ReceiptID:id,ExecutionID:id,ProviderEffect:effect,Mode:rec.Mode,Error:message,Output:out},code
 }
@@ -45,7 +46,7 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  rec.PolicyVersion=policy.Version(app);rec.ProviderEffect="attempted_unknown"
  err=s.st.SaveReceipt(rec)
  s.appMutation.Unlock()
- if err!=nil{return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"dispatch intent persistence failed"},500}
+ if err!=nil{if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507};return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"dispatch intent persistence failed"},500}
  return s.invokeConnector(ctx,c,req,op,dec,id,started,approval)
 }
 func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval string)(model.ExecutionResult,int){

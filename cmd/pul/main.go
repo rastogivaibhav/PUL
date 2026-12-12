@@ -120,7 +120,9 @@ Commands:
   pul approvals list
   pul approve <approval-id>
   pul reject <approval-id>
-  pul receipts list
+  pul receipts list [--app <id>] [--status <status>] [--limit <n>]
+  pul receipts export --format jsonl --redacted [--app <id>]
+  pul diagnostics
   pul receipt show <receipt-id>
 
 Env:
@@ -176,7 +178,8 @@ func main() {
 	case "reject":
 		decide(os.Args[2:], "reject")
 	case "receipts":
-		get("/v1/receipts")
+  receiptsCmd(os.Args[2:])
+ case "diagnostics":get("/v1/diagnostics")
 	case "receipt":
 		receiptCmd(os.Args[2:])
 	default:
