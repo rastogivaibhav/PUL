@@ -6,6 +6,9 @@ c=Client(os.environ["F16_TEST_URL"],"a",os.environ["F16_TEST_TOKEN"])
 action=sys.argv[1]
 if action=="pending":
     r=c.execute("repo.github.create_issue","github:work",{"owner":"Example","repo":"Checkout","title":"fixture"},"f16-shared")
+elif action=="recorded":
+    r=c.replay_recorded("repo.github.search_code","github:work",{"query":"fixture"}, "f17-python")
+    assert r.status=="simulated" and not r.confirmed and r.output["source"]=="recorded"
 elif action=="status":
     r=c.execution(sys.argv[2])
 elif action=="uncertain":

@@ -110,3 +110,9 @@ class Client:
             raise ValueError("invalid execution ID")
         status,value=self._request("POST","/v1/executions/"+receipt_id+"/cancel",{})
         return result_from(value,status)
+
+    def replay_recorded(self, operation, connection, input, idempotency_key):
+        if not OP.fullmatch(operation) or not connection or not isinstance(input, dict) or not idempotency_key or len(idempotency_key)>128:
+            raise ValueError("invalid replay")
+        status,value=self._request("POST","/v1/execute",{"operation":operation,"connection":connection,"input":input,"mode":"replay","fixtureNamespace":"recorded","idempotencyKey":idempotency_key})
+        return result_from(value,status)

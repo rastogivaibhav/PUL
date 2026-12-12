@@ -29,6 +29,7 @@ import (
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/fixtures"
+ "github.com/vaibhav/pul/internal/recording"
 	"github.com/vaibhav/pul/internal/pack"
 	"github.com/vaibhav/pul/internal/secret"
 	"github.com/vaibhav/pul/internal/server"
@@ -89,6 +90,7 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul recording drift <baseline-schema.json> <observed-schema.json>
   pul fixture validate <catalog.json>
   pul fixture key <operation> --namespace <name> --input <json>
   pul test --mode mock|replay --fixtures <catalog.json>
@@ -167,6 +169,7 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
  if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}
  if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
  switch os.Args[1] {
@@ -253,6 +256,10 @@ func startCmd() {
  reg:=registry(secrets)
  srv:=server.NewWithConnections(st,reg,manager)
  if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}
+ if dir:=os.Getenv("PUL_RECORDING_DIR");dir!=""{
+  if ip==nil||!ip.IsLoopback(){cliFailure("recording requires local listener",2)}
+  rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")});if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs)
+ }
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})
  listener,err:=net.Listen("tcp",addr);if err!=nil{cliFailure("local listener unavailable",7)}
