@@ -66,6 +66,13 @@ type ConnectorDef struct {
 }
 
 type Operation struct {
+ Version string `json:"version,omitempty"`
+ Maturity string `json:"maturity,omitempty"`
+ ExecutionMode string `json:"executionMode,omitempty"`
+ InputSchema map[string]any `json:"inputSchema,omitempty"`
+ Retry string `json:"retry,omitempty"`
+ AllowedHosts []string `json:"allowedHosts,omitempty"`
+ AuthSchemes []string `json:"authSchemes,omitempty"`
 	Name            string       `json:"name"`
 	Domain          string       `json:"domain"`
 	Provider        string       `json:"provider"`

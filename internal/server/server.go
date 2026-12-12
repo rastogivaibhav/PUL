@@ -72,6 +72,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/connectors", s.listConnectors)
 	mux.HandleFunc("GET /v1/connectors/", s.connectorHealth)
 	mux.HandleFunc("GET /v1/operations", s.listOps)
+ mux.HandleFunc("GET /v1/connector-collisions",s.connectorCollisions)
 	mux.HandleFunc("GET /v1/operations/", s.getOp)
 	mux.HandleFunc("POST /v1/execute", s.execute)
 	mux.HandleFunc("GET /v1/receipts", s.listReceipts)
@@ -471,7 +472,9 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
 	}
-	if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
+	if op.ExecutionMode=="catalog_only"{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","catalogue operation is not executable",nil,started,"none",403)}
+ if err:=connector.ValidateInput(op,req.Input);err!=nil{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",err.Error(),nil,started,"none",400)}
+ if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
  if dec.ApprovalRequired {
@@ -576,12 +579,14 @@ type mcpCallRequest struct {
 func (s *Server) mcpTools(w http.ResponseWriter, r *http.Request) {
 	tools := []map[string]any{}
 	for _, op := range s.reg.Operations() {
+ if op.ExecutionMode=="catalog_only"{continue}
 		tools = append(tools, map[string]any{
 			"name":          strings.ReplaceAll(op.Name, ".", "_"),
 			"operation":     op.Name,
 			"description":   op.Description,
 			"risk":          op.Risk,
 			"requiredInput": op.RequiredInput,
+ "inputSchema":op.InputSchema,
 		})
 	}
 	write(w, 200, map[string]any{"tools": tools})
@@ -644,3 +649,5 @@ func (s *Server) adminIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("content-type", "text/html; charset=utf-8")
 	fmt.Fprintf(w, `<!doctype html><html><head><title>PUL Admin</title><style>body{font-family:system-ui;margin:32px;max-width:1100px}button{margin:2px}.card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:14px 0}pre{background:#111;color:#eee;padding:12px;overflow:auto;border-radius:8px}table{border-collapse:collapse;width:100%%}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}</style></head><body><h1>PUL Admin</h1><label>Operator token <input id="operator-token" type="password" autocomplete="off"></label><p>Minimal operator console for apps, connectors, operations, approvals and receipts.</p><div class="card"><h2>Runtime</h2><button onclick="load('/health')">Health</button><button onclick="load('/v1/apps')">Apps</button><button onclick="load('/v1/connectors')">Connectors</button><button onclick="load('/v1/operations')">Operations</button><button onclick="load('/v1/approvals')">Approvals</button><button onclick="load('/v1/receipts')">Receipts</button><button onclick="load('/mcp/tools')">MCP Tools</button></div><div class="card"><h2>Approval action</h2><input id="apr" placeholder="approval id"><button onclick="decide('approve')">Approve</button><button onclick="decide('reject')">Reject</button></div><pre id="out">Click a button to load runtime state.</pre><script>async function load(p){let h={'X-PUL-Admin-Token':document.getElementById('operator-token').value}; let r=await fetch(p,{headers:h}); out.textContent=JSON.stringify(await r.json(),null,2)} async function decide(a){let id=document.getElementById('apr').value; if(!id){alert('approval id required');return} let h={'X-PUL-Admin-Token':document.getElementById('operator-token').value}; let r=await fetch('/v1/approvals/'+id+'/'+a,{method:'POST',headers:h}); out.textContent=JSON.stringify(await r.json(),null,2)}</script></body></html>`)
 }
+
+func(s *Server) connectorCollisions(w http.ResponseWriter,r *http.Request){if ok,reason:=s.authorizeAdmin(r);!ok{write(w,401,map[string]string{"error":reason});return};write(w,200,map[string]any{"collisions":s.reg.Collisions()})}

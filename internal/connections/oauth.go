@@ -18,6 +18,7 @@ import (
  "time"
 
  "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/outbound"
 )
 
 var ErrReauth=errors.New("connection requires reauthentication")
@@ -48,7 +49,7 @@ func(m *Manager) ConfigureGitHubOAuth(cfg OAuthConfig)error{
  if !clientIDPattern.MatchString(cfg.ClientID)||!validToken(cfg.ClientSecret){return errors.New("OAuth client ID and secret required")}
  m.mu.Lock();defer m.mu.Unlock()
  if m.oauth!=nil{return errors.New("OAuth already configured")}
- m.oauth=&oauthClient{config:cfg,authorizeURL:"https://github.com/login/oauth/authorize",tokenURL:"https://github.com/login/oauth/access_token",http:&http.Client{Timeout:15*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}}
+ m.oauth=&oauthClient{config:cfg,authorizeURL:"https://github.com/login/oauth/authorize",tokenURL:"https://github.com/login/oauth/access_token",http:outbound.Client(15*time.Second,"github.com")}
  return nil
 }
 func randomURLToken()(string,error){b:=make([]byte,32);if _,err:=rand.Read(b);err!=nil{return "",err};return base64.RawURLEncoding.EncodeToString(b),nil}

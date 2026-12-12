@@ -12,6 +12,7 @@ import (
 
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/outbound"
 	"github.com/vaibhav/pul/internal/secret"
 )
 
@@ -29,7 +30,7 @@ func New(secrets ...secret.Store) *GitHub {
 	if len(secrets) > 0 {
 		st = secrets[0]
 	}
-	return &GitHub{client: &http.Client{Timeout: 20 * time.Second}, secrets: st, baseURL: "https://api.github.com", maxRetries: 2}
+	return &GitHub{client: outbound.Client(20*time.Second,"api.github.com"), secrets: st, baseURL: "https://api.github.com", maxRetries: 2}
 }
 // NewScoped holds one explicitly supplied credential; it must never use legacy fallback.
 func NewScoped(token string)*GitHub{
@@ -44,15 +45,18 @@ func (g *GitHub) VerifyIdentity(ctx context.Context)(string,[]string,error){
  resp,err:=client.Do(req);if err!=nil{return "",nil,fmt.Errorf("GitHub identity verification failed")};defer resp.Body.Close()
  if resp.StatusCode!=200{return "",nil,fmt.Errorf("GitHub identity verification rejected")}
  var account struct{ID json.Number `json:"id"`}
- dec:=json.NewDecoder(io.LimitReader(resp.Body,64<<10));dec.UseNumber()
+ raw,err:=outbound.ReadBounded(resp.Body,64<<10);if err!=nil{return "",nil,err}
+ dec:=json.NewDecoder(bytes.NewReader(raw));dec.UseNumber()
  if err:=dec.Decode(&account);err!=nil||account.ID==""||account.ID=="0"{return "",nil,fmt.Errorf("GitHub identity response invalid")}
- return account.ID.String(),nil,nil
+ if err:=dec.Decode(new(any));err!=io.EOF{return "",nil,fmt.Errorf("invalid identity response")};return account.ID.String(),nil,nil
 }
 func (g *GitHub) Provider() string { return "github" }
 func (g *GitHub) Operations() []model.Operation {
 	return []model.Operation{{Name: "repo.github.search_code", Domain: "repo", Provider: "github", Verb: "search_code", Risk: model.RiskRead, ApprovalDefault: model.ApprovalNone, Description: "Search GitHub code", RequiredInput: []string{"query"}}, {Name: "repo.github.create_issue", Domain: "repo", Provider: "github", Verb: "create_issue", Risk: model.RiskWrite, ApprovalDefault: model.ApprovalRequired, Description: "Create GitHub issue", RequiredInput: []string{"owner", "repo", "title"}}, {Name: "repo.github.comment_issue", Domain: "repo", Provider: "github", Verb: "comment_issue", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Comment on GitHub issue", RequiredInput: []string{"owner", "repo", "issue_number", "body"}}}
 }
 func (g *GitHub) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+ local:=*g;g=&local
+ if err:=connector.ValidateRequest(g.Operations(),req);err!=nil{return nil,err}
 	if err := connector.MustMatch(req, "repo.github."); err != nil {
 		return nil, err
 	}
@@ -104,27 +108,28 @@ func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map
 	if method != "GET" { retries=0 }
 	for attempt := 0; attempt <= retries; attempt++ {
 		client := *g.client
-		if g.scoped||method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r.Clone(ctx))
 		if err != nil {
 			lastErr = err
 			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
 			continue
 		}
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
-		_ = resp.Body.Close()
+		b,readErr := outbound.ReadBounded(resp.Body,256*1024)
+ _=resp.Body.Close();if readErr!=nil{return nil,readErr}
 		var out map[string]any
-		_ = json.Unmarshal(b, &out)
+		decodeErr := json.Unmarshal(b, &out)
+ if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
 		if resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0" {
 			return nil, fmt.Errorf("github rate limit exceeded; reset=%s", resp.Header.Get("X-RateLimit-Reset"))
 		}
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("github transient status %d: %s", resp.StatusCode, string(b))
+			lastErr = fmt.Errorf("github transient status %d", resp.StatusCode)
 			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
 			continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("github status %d: %s", resp.StatusCode, string(b))
+			return nil, fmt.Errorf("github status %d", resp.StatusCode)
 		}
 		if out == nil {
 			out = map[string]any{}
@@ -151,7 +156,7 @@ func (g *GitHub) commentIssue(ctx context.Context, req model.ExecutionRequest) (
 	if err := connector.Require(req.Input, "owner", "repo", "issue_number", "body"); err != nil {
 		return nil, err
 	}
-	n := fmt.Sprintf("%v", req.Input["issue_number"])
+	n := fmt.Sprintf("%v", req.Input["issue_number"]);if v,ok:=req.Input["issue_number"].(float64);ok{n=fmt.Sprintf("%.0f",v)}
 	payload := map[string]any{"body": connector.String(req.Input, "body")}
 	return g.api(ctx, "POST", fmt.Sprintf("/repos/%s/%s/issues/%s/comments", connector.String(req.Input, "owner"), connector.String(req.Input, "repo"), n), payload)
 }

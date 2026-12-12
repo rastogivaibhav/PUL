@@ -59,7 +59,7 @@ func TestExecuteReadAllowedCompletes(t *testing.T) {
 func TestExecuteWriteRequiresApproval(t *testing.T) {
 	s := newTestServer(t)
 	_ = s.st.UpsertApp(model.App{ID: "app_acos", Status: "active", AllowedOperations: []string{"ticket.jira.create"}})
-	req := model.ExecutionRequest{Operation: "ticket.jira.create", Input: map[string]any{"summary": "x"}, Caller: model.Caller{App: "app_acos"}}
+	req := model.ExecutionRequest{Operation: "ticket.jira.create", Input: map[string]any{"summary": "x","project":"FIX","issueType":"Task"}, Caller: model.Caller{App: "app_acos"}}
 	b, _ := json.Marshal(req)
 	rr := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/execute", bytes.NewReader(b)))
@@ -74,7 +74,7 @@ func TestExecuteWriteRequiresApproval(t *testing.T) {
 func TestApproveExecutesPendingWrite(t *testing.T) {
 	s := newTestServer(t)
 	_ = s.st.UpsertApp(model.App{ID: "app_acos", Status: "active", AllowedOperations: []string{"ticket.jira.create"}})
-	req := model.ExecutionRequest{Operation: "ticket.jira.create", Input: map[string]any{"summary": "x"}, Caller: model.Caller{App: "app_acos"}}
+	req := model.ExecutionRequest{Operation: "ticket.jira.create", Input: map[string]any{"summary": "x","project":"FIX","issueType":"Task"}, Caller: model.Caller{App: "app_acos"}}
 	b, _ := json.Marshal(req)
 	rr := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/execute", bytes.NewReader(b)))
@@ -107,7 +107,7 @@ func TestApproveExecutesPendingWrite(t *testing.T) {
 func TestRejectMarksReceiptRejected(t *testing.T) {
 	s := newTestServer(t)
 	_ = s.st.UpsertApp(model.App{ID: "app_acos", Status: "active", AllowedOperations: []string{"ticket.jira.create"}})
-	req := model.ExecutionRequest{Operation: "ticket.jira.create", Input: map[string]any{"summary": "x"}, Caller: model.Caller{App: "app_acos"}}
+	req := model.ExecutionRequest{Operation: "ticket.jira.create", Input: map[string]any{"summary": "x","project":"FIX","issueType":"Task"}, Caller: model.Caller{App: "app_acos"}}
 	b, _ := json.Marshal(req)
 	rr := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/execute", bytes.NewReader(b)))
@@ -540,7 +540,7 @@ func TestAppCannotRegisterOrApproveItself(t *testing.T) {
 			t.Fatalf("privilege escalation %s: %d", path, w.Code)
 		}
 	}
-	body := `{"operation":"ticket.jira.create","caller":{"app":"app_test"},"input":{"summary":"test"}}`
+	body := `{"operation":"ticket.jira.create","caller":{"app":"app_test"},"input":{"summary":"test","project":"FIX","issueType":"Task"}}`
 	r := httptest.NewRequest("POST", "/v1/execute", strings.NewReader(body))
 	r.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()

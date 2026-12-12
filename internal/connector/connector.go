@@ -20,6 +20,7 @@ type Registry struct {
 	connectors  map[string]Connector
 	operations  map[string]Connector
 	definitions map[string]model.Operation
+ collisions []string
 }
 
 func NewRegistry(cs ...Connector) *Registry {
@@ -33,15 +34,16 @@ func (r *Registry) Register(c Connector) {
 	// Native typed connectors are registered first. Imported catalogue packs may
 	// add operations for the same provider, but must never replace the native
 	// provider or a native operation implementation.
-	if _, exists := r.connectors[c.Provider()]; !exists {
+	if prior, exists := r.connectors[c.Provider()]; !exists || (catalogOnly(prior)&&!catalogOnly(c)) {
 		r.connectors[c.Provider()] = c
 	}
 	for _, op := range c.Operations() {
-		if _, exists := r.operations[op.Name]; exists {
-			continue
-		}
+		if prior, exists := r.definitions[op.Name]; exists {
+ r.collisions=append(r.collisions,op.Name)
+ if prior.ExecutionMode!="catalog_only"||op.ExecutionMode=="catalog_only"{continue}
+ }
 		r.operations[op.Name] = c
-		r.definitions[op.Name] = op
+		r.definitions[op.Name] = Describe(op)
 	}
 }
 func (r *Registry) ConnectorForOperation(op string) (Connector, bool) {
@@ -90,3 +92,6 @@ func String(input map[string]any, key string) string {
 	}
 	return ""
 }
+
+func catalogOnly(c Connector)bool{if c==nil{return false};ops:=c.Operations();if len(ops)==0{return false};for _,op:=range ops{if op.ExecutionMode!="catalog_only"{return false}};return true}
+func(r *Registry) Collisions()[]string{return append([]string(nil),r.collisions...)}

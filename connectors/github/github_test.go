@@ -2,9 +2,9 @@ package github
 
 import (
 	"context"
+ "strings"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -27,7 +27,7 @@ func TestGitHubCreateIssueDoesNotRetryAmbiguousFailure(t *testing.T) {
 	}))
 	defer srv.Close()
 	gh := New()
-	gh.baseURL = srv.URL
+	gh.baseURL=srv.URL;gh.client=srv.Client()
 	gh.token = "test-token"
 	_, err := gh.Execute(context.Background(), model.ExecutionRequest{Operation: "repo.github.create_issue", Input: map[string]any{"owner": "o", "repo": "r", "title": "t"}})
 	if err == nil { t.Fatal("ambiguous 500 must not report success") }
@@ -42,7 +42,7 @@ func TestGitHubRateLimitError(t *testing.T) {
 	}))
 	defer srv.Close()
 	gh := New()
-	gh.baseURL = srv.URL
+	gh.baseURL=srv.URL;gh.client=srv.Client()
 	gh.token = "test-token"
 	_, err := gh.Execute(context.Background(), model.ExecutionRequest{Operation: "repo.github.search_code", Input: map[string]any{"query": "pul"}})
 	if err == nil || !strings.Contains(err.Error(), "rate limit") {
@@ -58,7 +58,7 @@ func TestGitHubSafeReadRetriesTransientFailure(t *testing.T) {
   w.Write([]byte(`{"items":[]}`))
  }))
  defer srv.Close()
- gh:=New();gh.baseURL=srv.URL;gh.token="fixture"
+ gh:=New();gh.baseURL=srv.URL;gh.client=srv.Client();gh.token="fixture"
  if _,err:=gh.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}});err!=nil{t.Fatal(err)}
  if calls.Load()!=2{t.Fatalf("safe reads=%d",calls.Load())}
 }
@@ -80,12 +80,23 @@ func TestF04ScopedGitHubAccountsAndNoFallback(t *testing.T){
  }))
  defer srv.Close()
  for _,tc:=range []struct{token,id,account string}{{"alice-fixture","101","alice"},{"bob-fixture","202","bob"}}{
-  g:=NewScoped(tc.token);g.baseURL=srv.URL
+  g:=NewScoped(tc.token);g.baseURL=srv.URL;g.client=srv.Client()
   id,_,err:=g.VerifyIdentity(context.Background());if err!=nil||id!=tc.id{t.Fatalf("identity mismatch %s %v",id,err)}
   out,err:=g.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}})
   if err!=nil||out["account"]!=tc.account{t.Fatal("scoped HTTP request crossed credentials")}
  }
- empty:=NewScoped("");empty.baseURL=srv.URL
+ empty:=NewScoped("");empty.baseURL=srv.URL;empty.client=srv.Client()
  if _,err:=empty.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}});err==nil{t.Fatal("empty scoped token fell back")}
  if calls.Load()!=4{t.Fatalf("unexpected dispatches %d",calls.Load())}
+}
+
+func TestF06T03GitHubRejectsTruncatedAndInvalidSuccess(t *testing.T){
+ for _,body:=range []string{strings.Repeat("x",256*1024+1), "not-json"}{
+  var calls atomic.Int32
+  srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){calls.Add(1);w.Write([]byte(body))}))
+  gh:=NewScoped("fixture");gh.baseURL=srv.URL;gh.client=srv.Client()
+  _,err:=gh.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}})
+  srv.Close()
+  if err==nil||calls.Load()!=1{t.Fatal("oversized or malformed success accepted or retried")}
+ }
 }

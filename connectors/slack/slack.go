@@ -12,6 +12,7 @@ import (
 
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/outbound"
 	"github.com/vaibhav/pul/internal/secret"
 )
 
@@ -29,7 +30,7 @@ func New(secrets ...secret.Store) *Slack {
 	if len(secrets) > 0 {
 		st = secrets[0]
 	}
-	return &Slack{client: &http.Client{Timeout: 20 * time.Second}, secrets: st, baseURL: "https://slack.com/api", maxRetries: 2}
+	return &Slack{client: outbound.Client(20*time.Second,"slack.com"), secrets: st, baseURL: "https://slack.com/api", maxRetries: 2}
 }
 func NewScoped(token string)*Slack{c:=New();c.token=token;c.scoped=true;return c}
 func (s *Slack) VerifyIdentity(ctx context.Context)(string,[]string,error){
@@ -51,6 +52,8 @@ func (s *Slack) Operations() []model.Operation {
 	}
 }
 func (s *Slack) Execute(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
+ local:=*s;s=&local
+ if err:=connector.ValidateRequest(s.Operations(),req);err!=nil{return nil,err}
 	if err := connector.MustMatch(req, "chat.slack."); err != nil {
 		return nil, err
 	}
@@ -107,30 +110,32 @@ func (s *Slack) api(ctx context.Context, method string, payload map[string]any) 
 			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
 			continue
 		}
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
-		_ = resp.Body.Close()
+		raw,readErr := outbound.ReadBounded(resp.Body,128*1024)
+ _=resp.Body.Close();if readErr!=nil{return nil,readErr}
 		var out map[string]any
-		_ = json.Unmarshal(raw, &out)
+		decodeErr := json.Unmarshal(raw, &out)
+ if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
 		if out == nil {
 			out = map[string]any{}
 		}
 		out["statusCode"] = resp.StatusCode
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("slack transient status %d: %s", resp.StatusCode, string(raw))
+			lastErr = fmt.Errorf("slack transient status %d", resp.StatusCode)
 			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
 			continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("slack status %d: %s", resp.StatusCode, string(raw))
+			return nil, fmt.Errorf("slack status %d", resp.StatusCode)
 		}
 		if ok, _ := out["ok"].(bool); !ok {
-			return nil, fmt.Errorf("slack api error: %v", out["error"])
+			return nil, fmt.Errorf("slack API rejected request")
 		}
 		return out, nil
 	}
 	return nil, lastErr
 }
 func (s *Slack) Health(ctx context.Context) error {
+ local:=*s;s=&local
 	if s.token == ""&&!s.scoped {
 		s.token = s.lookup("token")
 	}
