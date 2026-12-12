@@ -76,14 +76,17 @@ func (s *Slack) lookup(name string) string {
 func (s *Slack) api(ctx context.Context, method string, payload map[string]any) (map[string]any, error) {
 	b, _ := json.Marshal(payload)
 	var lastErr error
-	for attempt := 0; attempt <= s.maxRetries; attempt++ {
+	retries := 0
+	for attempt := 0; attempt <= retries; attempt++ {
 		r, err := http.NewRequestWithContext(ctx, "POST", s.baseURL+"/"+method, bytes.NewReader(b))
 		if err != nil {
 			return nil, err
 		}
 		r.Header.Set("authorization", "Bearer "+s.token)
 		r.Header.Set("content-type", "application/json")
-		resp, err := s.client.Do(r)
+		client := *s.client
+		client.CheckRedirect = func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
+		resp, err := client.Do(r)
 		if err != nil {
 			lastErr = err
 			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)

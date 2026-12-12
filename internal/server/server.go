@@ -107,6 +107,7 @@ func decodeRequest(w http.ResponseWriter, r *http.Request, v any) bool {
 		}
 		return false
 	}
+	if err:=validateExecutionJSON(body);err!=nil {write(w,http.StatusBadRequest,map[string]string{"error":"ambiguous or unsupported JSON"});return false}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if err := dec.Decode(v); err != nil {
 		write(w, http.StatusBadRequest, map[string]string{"error":"invalid JSON"})
@@ -383,7 +384,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 	receiptID := ""
 	if req.IdempotencyKey != "" {
 		receiptID = fmt.Sprintf("rec_%d", time.Now().UnixNano())
-		requestHash := model.HashInput(req.Input)
+		requestHash := model.RequestFingerprint(req)
 		rec, exists, err := s.st.ReserveIdempotency(req.Caller.App, req.IdempotencyKey, receiptID, req.Operation, requestHash)
 		if err != nil {
 			return model.ExecutionResult{Status: model.ExecFailed, Error: err.Error()}, http.StatusInternalServerError
@@ -395,8 +396,8 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 			code := http.StatusOK
 			if rec.ExecutionStatus == model.ExecInProgress || rec.ExecutionStatus == model.ExecApprovalRequired {
 				code = http.StatusAccepted
-			}
-			return model.ExecutionResult{Status: rec.ExecutionStatus, ReceiptID: rec.ID, Error: rec.Error}, code
+			} else if rec.ExecutionStatus == model.ExecUncertain { code = http.StatusConflict }
+			return model.ExecutionResult{Status:rec.ExecutionStatus, ReceiptID:rec.ID, ExecutionID:rec.ID, ApprovalID:rec.ApprovalID, ProviderEffect:rec.ProviderEffect, Mode:rec.Mode, Error:rec.Error},code
 		}
 	}
 	return s.executeInternal(ctx, req, "none", started, receiptID)
@@ -436,41 +437,31 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	}
 	op, ok := findOp(s.reg.Operations(), req.Operation)
 	if !ok {
-		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: "unknown operation"}, model.ExecFailed, "", "unknown operation", started, "none")
-		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: "unknown operation"}, 404
+		return s.finish(req, model.Operation{Name:req.Operation}, model.PolicyDecision{Decision:"deny",Reason:"unknown operation"},receiptID,model.ExecFailed,"not_attempted","","unknown operation",nil,started,"none",404)
 	}
 	app, ok := s.st.GetApp(req.Caller.App)
 	if !ok {
-		s.saveReceipt(receiptID, req, op, model.PolicyDecision{Decision: "deny", Reason: "unknown app"}, model.ExecFailed, "", "unknown app", started, "none")
-		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: "unknown app"}, 403
+		return s.finish(req,op,model.PolicyDecision{Decision:"deny",Reason:"unknown app"},receiptID,model.ExecFailed,"not_attempted","","unknown app",nil,started,"none",403)
 	}
 	dec := policy.Evaluate(app, op)
 	if dec.Decision != "allow" {
-		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", dec.Reason, started, "none")
-		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: dec.Reason}, 403
+		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
+	}
+	if req.Connection != "" || (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
+		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
 	if dec.ApprovalRequired && forcedApprovalStatus != "approved" {
 		approvalID := fmt.Sprintf("apr_%d", time.Now().UnixNano())
-		apr := model.ApprovalRequest{ID: approvalID, ReceiptID: receiptID, Operation: req.Operation, App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Input: req.Input, IdempotencyKey: req.IdempotencyKey, Status: "pending", CreatedAt: time.Now().UTC()}
+		apr := model.ApprovalRequest{Connection:req.Connection,Mode:req.Mode,Environment:req.Environment,OperationVersion:req.OperationVersion,ID: approvalID, ReceiptID: receiptID, Operation: req.Operation, App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Input: req.Input, IdempotencyKey: req.IdempotencyKey, Status: "pending", CreatedAt: time.Now().UTC()}
 		rec := s.buildReceipt(receiptID, req, op, dec, model.ExecApprovalRequired, "approval pending", "", started, "pending")
+		rec.ApprovalID=approvalID
+		rec.ProviderEffect="not_attempted"
 		if err := s.st.SaveApprovalAndReceipt(apr, rec); err != nil {
 			return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: err.Error()}, 500
 		}
-		return model.ExecutionResult{Status: model.ExecApprovalRequired, ReceiptID: receiptID, ApprovalID: approvalID}, 202
+		return model.ExecutionResult{Status:model.ExecApprovalRequired,ReceiptID:receiptID,ExecutionID:receiptID,ApprovalID:approvalID,ProviderEffect:"not_attempted",Mode:req.Mode},202
 	}
-	c, _ := s.reg.ConnectorForOperation(req.Operation)
-	out, err := c.Execute(ctx, req)
-	if err != nil {
-		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", err.Error(), started, forcedApprovalStatus)
-		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: err.Error()}, 500
-	}
-	if os.Getenv("PUL_REQUIRE_LIVE") == "true" && (out["mode"] == "dry_run" || out["mode"] == "catalog_only" || out["mode"] == "synthetic_sandbox") {
-		reason := "provider execution is not live"
-		s.saveReceipt(receiptID, req, op, dec, model.ExecFailed, "", reason, started, forcedApprovalStatus)
-		return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason}, 503
-	}
-	s.saveReceipt(receiptID, req, op, dec, model.ExecCompleted, summary(out), "", started, forcedApprovalStatus)
-	return model.ExecutionResult{Status: model.ExecCompleted, ReceiptID: receiptID, Output: out}, 200
+	return s.dispatch(ctx,req,op,dec,receiptID,started,forcedApprovalStatus)
 }
 func summary(out map[string]any) string {
 	if digest, ok := out["responseSha256"].(string); ok {
@@ -487,10 +478,7 @@ func (s *Server) buildReceipt(id string, req model.ExecutionRequest, op model.Op
 	if approvalStatus == "" {
 		approvalStatus = "none"
 	}
-	return model.Receipt{ID: id, Timestamp: time.Now().UTC(), App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Operation: req.Operation, Risk: op.Risk, PolicyDecision: dec.Decision, PolicyReason: dec.Reason, ApprovalStatus: approvalStatus, ExecutionStatus: status, IdempotencyKey: req.IdempotencyKey, InputHash: model.HashInput(req.Input), OutputSummary: outSummary, Error: errMsg, DurationMs: time.Since(started).Milliseconds()}
-}
-func (s *Server) saveReceipt(id string, req model.ExecutionRequest, op model.Operation, dec model.PolicyDecision, status model.ExecutionStatus, outSummary, errMsg string, started time.Time, approvalStatus string) {
-	_ = s.st.SaveReceipt(s.buildReceipt(id, req, op, dec, status, outSummary, errMsg, started, approvalStatus))
+	return model.Receipt{ID: id, Timestamp: time.Now().UTC(), App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Operation: req.Operation, Risk: op.Risk, PolicyDecision: dec.Decision, PolicyReason: dec.Reason, ApprovalStatus: approvalStatus, ExecutionStatus: status, IdempotencyKey: req.IdempotencyKey, InputHash: model.RequestFingerprint(req), Connection:req.Connection, Mode:req.Mode, OutputSummary: outSummary, Error: errMsg, DurationMs: time.Since(started).Milliseconds()}
 }
 func (s *Server) listReceipts(w http.ResponseWriter, r *http.Request) {
 	appID := strings.TrimSpace(r.URL.Query().Get("app"))
@@ -587,26 +575,28 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == "rejected" {
-		req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey}
+		req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey, Connection:a.Connection, Mode:a.Mode, Environment:a.Environment, OperationVersion:a.OperationVersion}
 		rec := s.buildReceipt(a.ReceiptID, req, model.Operation{Name: a.Operation}, model.PolicyDecision{Decision: "allow", Reason: "approval rejected"}, model.ExecRejected, "", "approval rejected", time.Now(), "rejected")
-		_ = s.st.UpdateApprovalAndReceipt(a, rec)
+		rec.ProviderEffect="not_attempted"
+		if err := s.st.UpdateApprovalAndReceipt(a,rec);err!=nil {write(w,500,model.ExecutionResult{Status:model.ExecFailed,ReceiptID:a.ReceiptID,ProviderEffect:"not_attempted",Error:"approval evidence persistence failed"});return}
 		write(w, 200, map[string]string{"status": status})
 		return
 	}
-	req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey}
+	req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey, Connection:a.Connection, Mode:a.Mode, Environment:a.Environment, OperationVersion:a.OperationVersion}
 	res, code := s.executeInternal(r.Context(), req, "approved", time.Now(), a.ReceiptID)
 	if rec, ok := s.st.GetReceipt(a.ReceiptID); ok {
-		if res.Status == model.ExecCompleted {
-			a.Status = "executed"
-		} else {
-			a.Status = "failed_after_approval"
-		}
-		_ = s.st.UpdateApprovalAndReceipt(a, rec)
+		if res.Status==model.ExecCompleted||res.Status==model.ExecSimulated {a.Status="executed"} else if res.Status==model.ExecUncertain {a.Status="uncertain"} else {a.Status="failed_after_approval"}
+		// Never replace a persisted dispatch intent with a fabricated terminal receipt.
+		if err := s.st.UpdateApprovalAndReceipt(a,rec);err!=nil && res.ProviderEffect!="not_attempted" {res=uncertain(a.ReceiptID,req.Mode);code=503}
 	}
 	write(w, code, res)
 }
 
 type mcpCallRequest struct {
+	Connection string `json:"connection,omitempty"`
+	Mode string `json:"mode,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	OperationVersion string `json:"operationVersion,omitempty"`
 	Tool           string         `json:"tool"`
 	Input          map[string]any `json:"input"`
 	Caller         model.Caller   `json:"caller"`
@@ -645,7 +635,7 @@ func (s *Server) mcpCall(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Caller.App = claim
 	}
-	req := model.ExecutionRequest{Operation: op, Input: in.Input, Caller: in.Caller, IdempotencyKey: in.IdempotencyKey}
+	req := model.ExecutionRequest{Operation:op,Input:in.Input,Caller:in.Caller,IdempotencyKey:in.IdempotencyKey,Connection:in.Connection,Mode:in.Mode,Environment:in.Environment,OperationVersion:in.OperationVersion}
 	if req.Input == nil {
 		req.Input = map[string]any{}
 	}

@@ -25,12 +25,10 @@ type Store struct {
 
 func New(path string) (*Store, error) {
 	s := &Store{path: path, state: State{map[string]model.App{}, map[string]model.Receipt{}, map[string]model.ApprovalRequest{}, map[string]string{}}}
-	_ = os.MkdirAll(filepath.Dir(path), 0755)
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		if err := json.Unmarshal(b, &s.state); err != nil {
-			return nil, err
-		}
-	}
+	if err:=os.MkdirAll(filepath.Dir(path),0700);err!=nil{return nil,err}
+	if b, err := os.ReadFile(path); err == nil {
+		if err := json.Unmarshal(b, &s.state); err != nil { return nil, err }
+	} else if !os.IsNotExist(err){return nil,err}
 	if s.state.Apps == nil {
 		s.state.Apps = map[string]model.App{}
 	}
@@ -43,8 +41,8 @@ func New(path string) (*Store, error) {
 	// Rebuild the idempotency index from receipts on every load. Older PUL
 	// releases stored idempotency keys globally, which allowed one app to
 	// suppress another app's execution by reusing the same key. Rebuilding
-	// also removes dangling reservations left by an interrupted process.
-	s.rebuildIdempotencyIndex()
+	// preserves interrupted reservations; a restart cannot prove no effect.
+	if err:=s.rebuildIdempotencyIndex();err!=nil{return nil,err}
 	return s, nil
 }
 
@@ -53,26 +51,21 @@ func idempotencyIndexKey(appID, key string) string {
 	return string(b)
 }
 
-func (s *Store) rebuildIdempotencyIndex() {
-	index := map[string]string{}
-	latest := map[string]time.Time{}
-	for id, receipt := range s.state.Receipts {
-		if receipt.ExecutionStatus == model.ExecInProgress {
-			// An in-progress receipt cannot survive a process restart. Remove the
-			// stale reservation so a caller may safely retry the request.
-			delete(s.state.Receipts, id)
-			continue
-		}
-		if receipt.IdempotencyKey == "" {
-			continue
-		}
-		scoped := idempotencyIndexKey(receipt.App, receipt.IdempotencyKey)
-		if at, exists := latest[scoped]; !exists || receipt.Timestamp.After(at) {
-			index[scoped] = receipt.ID
-			latest[scoped] = receipt.Timestamp
-		}
-	}
-	s.state.Idempotency = index
+func (s *Store) rebuildIdempotencyIndex() error {
+ index:=map[string]string{}
+ changed:=false
+ for id,receipt:=range s.state.Receipts{
+  if receipt.ExecutionStatus==model.ExecInProgress{receipt.ExecutionStatus=model.ExecUncertain;receipt.ProviderEffect="attempted_unknown";receipt.Error="interrupted execution; reconcile before retrying";s.state.Receipts[id]=receipt;changed=true}
+  if receipt.IdempotencyKey==""{continue}
+  scoped:=idempotencyIndexKey(receipt.App,receipt.IdempotencyKey)
+  if prior,exists:=index[scoped];exists&&prior!=receipt.ID{return errors.New("ambiguous legacy idempotency index")}
+  index[scoped]=receipt.ID
+ }
+ // A dangling old reservation may represent a side effect. Refuse to open
+ // rather than silently discard it and permit a duplicate.
+ for key,id:=range s.state.Idempotency{if _,ok:=s.state.Receipts[id];!ok{return errors.New("dangling legacy reservation: reconcile before startup")};_ = key}
+ s.state.Idempotency=index
+ if changed{return s.save()};return nil
 }
 func (s *Store) save() error {
 	b, err := json.MarshalIndent(s.state, "", "  ")
@@ -80,10 +73,15 @@ func (s *Store) save() error {
 		return err
 	}
 	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	f, err := os.OpenFile(tmp,os.O_WRONLY|os.O_CREATE|os.O_TRUNC,0600)
+	if err!=nil{return err}
+	if _,err=f.Write(b);err==nil{err=f.Sync()}
+	if closeErr:=f.Close();err==nil{err=closeErr}
+	if err!=nil{return err}
+	if err=os.Rename(tmp,s.path);err!=nil{return err}
+	// Sync directory metadata on platforms that support directory fsync.
+	if d,openErr:=os.Open(filepath.Dir(s.path));openErr==nil{_ = d.Sync();_ = d.Close()}
+	return nil
 }
 func (s *Store) CreateApp(a model.App) (bool, error) {
 	s.mu.Lock()
@@ -135,8 +133,11 @@ func (s *Store) ListApps() []model.App {
 func (s *Store) SaveReceipt(r model.Receipt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r.IdempotencyKey!="" {if id,ok:=s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)];ok&&id!=r.ID{return errors.New("idempotency key already bound")}}
+	old, existed:=s.state.Receipts[r.ID]
 	s.applyReceipt(r)
-	return s.save()
+	if err:=s.save();err!=nil{if existed{s.state.Receipts[r.ID]=old}else{delete(s.state.Receipts,r.ID)};if r.IdempotencyKey!=""&&!existed{delete(s.state.Idempotency,idempotencyIndexKey(r.App,r.IdempotencyKey))};return err}
+	return nil
 }
 func (s *Store) applyReceipt(r model.Receipt) {
 	s.state.Receipts[r.ID] = r
@@ -144,20 +145,19 @@ func (s *Store) applyReceipt(r model.Receipt) {
 		s.state.Idempotency[idempotencyIndexKey(r.App, r.IdempotencyKey)] = r.ID
 	}
 }
-func (s *Store) SaveApprovalAndReceipt(a model.ApprovalRequest, r model.Receipt) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.state.Approvals[a.ID] = a
-	s.applyReceipt(r)
-	return s.save()
+func (s *Store) SaveApprovalAndReceipt(a model.ApprovalRequest,r model.Receipt)error{
+ s.mu.Lock();defer s.mu.Unlock()
+ if r.IdempotencyKey!=""{if id,ok:=s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)];ok&&id!=r.ID{return errors.New("idempotency key already bound")}}
+ oldA,hadA:=s.state.Approvals[a.ID];oldR,hadR:=s.state.Receipts[r.ID]
+ s.state.Approvals[a.ID]=a;s.applyReceipt(r)
+ if err:=s.save();err!=nil{
+  if hadA{s.state.Approvals[a.ID]=oldA}else{delete(s.state.Approvals,a.ID)}
+  if hadR{s.state.Receipts[r.ID]=oldR}else{delete(s.state.Receipts,r.ID);if r.IdempotencyKey!=""{delete(s.state.Idempotency,idempotencyIndexKey(r.App,r.IdempotencyKey))}}
+  return err
+ }
+ return nil
 }
-func (s *Store) UpdateApprovalAndReceipt(a model.ApprovalRequest, r model.Receipt) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.state.Approvals[a.ID] = a
-	s.applyReceipt(r)
-	return s.save()
-}
+func (s *Store) UpdateApprovalAndReceipt(a model.ApprovalRequest,r model.Receipt)error{return s.SaveApprovalAndReceipt(a,r)}
 func (s *Store) GetReceipt(id string) (model.Receipt, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -252,6 +252,8 @@ func (s *Store) DecideApproval(id, status, by string) (model.ApprovalRequest, er
 	a.Status = status
 	a.DecidedAt = &now
 	a.DecisionBy = by
+	old:=s.state.Approvals[id]
 	s.state.Approvals[id] = a
-	return a, s.save()
+	if err:=s.save();err!=nil{s.state.Approvals[id]=old;return a,err}
+	return a,nil
 }
