@@ -17,7 +17,7 @@ export function activate(ctx:vscode.ExtensionContext){
   ctx.subscriptions.push(changed,vscode.lm.registerMcpServerDefinitionProvider("pul.local",{
     onDidChangeMcpServerDefinitions:changed.event,
     provideMcpServerDefinitions:()=>allowed()&&definition?[definition]:[],
-    resolveMcpServerDefinition:async(server)=>{guard();if(server!==definition)throw Error("Explicit configuration required.");return server;}
+    resolveMcpServerDefinition:async(server)=>{guard();if(!definition||server.label!==definition.label)throw Error("Explicit configuration required.");return definition;}
   }));
   command("connect",async()=>{
     const endpoint=await vscode.window.showInputBox({prompt:"Explicit local runtime URL",value:"http://127.0.0.1:8080",ignoreFocusOut:true});if(!endpoint)return;

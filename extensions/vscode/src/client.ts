@@ -36,7 +36,7 @@ export class Client {
     if(body&&Buffer.byteLength(body)>1<<20)throw Error("Input too large.");
     const u=new URL(this.profile.endpoint);
     return new Promise((resolve,reject)=>{
-      const req=http.request({hostname:"127.0.0.1",port:Number(u.port),path,method,agent:false,headers:{"Authorization":"Bearer "+this.token,"X-PUL-App":this.profile.app,"Content-Type":"application/json",...(body?{"Content-Length":Buffer.byteLength(body)}:{})}},res=>{
+      const req=http.request({hostname:"127.0.0.1",port:Number(u.port||80),path,method,agent:false,headers:{"Authorization":"Bearer "+this.token,"X-PUL-App":this.profile.app,"Content-Type":"application/json",...(body?{"Content-Length":Buffer.byteLength(body)}:{})}},res=>{
         const chunks:Buffer[]=[];let size=0;
         res.on("data",(chunk:Buffer)=>{size+=chunk.length;if(size>4<<20){res.destroy();reject(Error("Runtime response too large."));}else chunks.push(chunk);});
         res.on("error",()=>reject(Error("Runtime response unavailable; reconcile before retry.")));

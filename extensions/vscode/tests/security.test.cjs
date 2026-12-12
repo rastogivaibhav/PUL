@@ -21,5 +21,5 @@ test("F14 scoped HTTP, approval status, receipt refresh and no redirects",async(
   else{res.statusCode=302;res.setHeader("Location","http://127.0.0.1:1/");res.end("{}");}
  });
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
- try{const c=new Client({app:"a",endpoint:"http://127.0.0.1:"+server.address().port},token);const p=await c.execute("repo.github.create_issue","github:work",{title:"fixture"},"k");assert.equal(p.status,"approval_required");assert.equal(p.receiptId,"rec_123");assert.equal((await c.receipt(p.receiptId)).status,"completed");assert.equal(calls,1);await assert.rejects(c.operations());assert.throws(()=>c.receipt("../apps"));}finally{await new Promise(r=>server.close(r));}
+ try{const c=new Client({app:"a",endpoint:"http://127.0.0.1:"+server.address().port},token);const p=await c.execute("repo.github.create_issue","github:work",{title:"fixture"},"k");assert.equal(p.status,"approval_required");assert.equal(p.receiptId,"rec_123");assert.equal((await c.receipt(p.receiptId)).status,"completed");assert.equal(calls,1);await assert.rejects(c.operations());await assert.rejects(c.receipt("../apps"));}finally{await new Promise(r=>server.close(r));}
 });

@@ -19,10 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          echo LOCK_BEGIN
-          cat package-lock.json
-          echo LOCK_END
+          npm ci --ignore-scripts --no-audit --no-fund
           npm test
       - run: npm exec --yes --package=@vscode/vsce@3.9.2 -- vsce package --no-dependencies --out pul-local.vsix
       - run: unzip -l pul-local.vsix
