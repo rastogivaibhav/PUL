@@ -1,0 +1,93 @@
+{
+  "name": "pul-local",
+  "displayName": "PUL Local",
+  "description": "Scoped developer integration utility for an explicitly selected local PUL runtime.",
+  "publisher": "rasvai",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.103.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "All connection, execution and MCP configuration actions require a trusted local workspace."
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onMcpServerDefinitionProvider:pul.local"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "pul.connect",
+        "title": "PUL: Connect to local runtime"
+      },
+      {
+        "command": "pul.doctor",
+        "title": "PUL: Runtime doctor"
+      },
+      {
+        "command": "pul.search",
+        "title": "PUL: Search integrations"
+      },
+      {
+        "command": "pul.describe",
+        "title": "PUL: Describe operation"
+      },
+      {
+        "command": "pul.snippet",
+        "title": "PUL: Generate snippet"
+      },
+      {
+        "command": "pul.run",
+        "title": "PUL: Operation playground"
+      },
+      {
+        "command": "pul.receipts",
+        "title": "PUL: Refresh receipt"
+      },
+      {
+        "command": "pul.approvals",
+        "title": "PUL: Pending approvals"
+      },
+      {
+        "command": "pul.configureMcp",
+        "title": "PUL: Configure MCP explicitly"
+      },
+      {
+        "command": "pul.validateConfig",
+        "title": "PUL: Review project validation steps"
+      },
+      {
+        "command": "pul.disconnect",
+        "title": "PUL: Disconnect"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "pul.local",
+        "label": "PUL scoped local runtime"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test tests/*.test.cjs",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.3",
+    "@types/vscode": "1.103.0",
+    "typescript": "5.9.3"
+  }
+}

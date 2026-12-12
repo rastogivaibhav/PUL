@@ -1,0 +1,28 @@
+name: F14 VS Code extension build and local tests
+on:
+  push:
+    branches: [feature/pul-next-F14-vscode]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  extension:
+    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F14-vscode'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          echo LOCK_BEGIN
+          cat package-lock.json
+          echo LOCK_END
+          npm test
+      - run: npm exec --yes --package=@vscode/vsce@3.9.2 -- vsce package --no-dependencies --out pul-local.vsix
+      - run: unzip -l pul-local.vsix
