@@ -67,7 +67,12 @@ func (s *Server) Handler() http.Handler {
  mux.HandleFunc("GET /ready",s.ready)
  mux.HandleFunc("GET /v1/doctor",s.doctor)
  mux.HandleFunc("POST /v1/runtime/stop",s.stopRuntime)
-	mux.HandleFunc("POST /v1/apps", s.createApp)
+	mux.HandleFunc("POST /v1/config/validate",s.validateConfig)
+ mux.HandleFunc("POST /v1/config/plan",s.planConfig)
+ mux.HandleFunc("POST /v1/config/apply",s.applyConfig)
+ mux.HandleFunc("GET /v1/config/export",s.exportConfig)
+ mux.HandleFunc("GET /v1/config/events",s.configEvents)
+ mux.HandleFunc("POST /v1/apps", s.createApp)
 	mux.HandleFunc("GET /v1/apps", s.listApps)
 	mux.HandleFunc("POST /v1/apps/", s.mutateApp)
 	mux.HandleFunc("POST /v1/oauth/github/start",s.beginGitHubOAuth)
@@ -241,6 +246,7 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		a.ApprovalRequired = []string{}
 	}
 	if err:=policy.ValidateRules(a.PolicyRules,s.reg.Operations());err!=nil{write(w,400,map[string]string{"error":err.Error()});return}
+ a.ConfigProject="";a.ConfigProfile="";a.ConnectorLocks=nil
  a.PolicyRevision=1
  token := ""
 	a.TokenHash = ""
