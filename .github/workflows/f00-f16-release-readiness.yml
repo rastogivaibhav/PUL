@@ -111,19 +111,35 @@ jobs:
         run: |
           set -euo pipefail
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+          umask 077
           export HOME="$(mktemp -d)"
+          pid=""
+          trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf -- "$HOME"' EXIT
+          unset PUL_ADMIN_TOKEN PUL_ADMIN_TOKEN_FILE PUL_APP_TOKEN PUL_APP_TOKEN_FILE
           export PUL_DB_DSN="$HOME/pul.sqlite"
           export PUL_SECRET_MODE=env
-          "$RUNNER_TEMP/pul" init
+          "$RUNNER_TEMP/pul" init --operator-token-file "$HOME/operator.token" >"$HOME/init.log" 2>&1
           test -f "$PUL_DB_DSN"
-          "$RUNNER_TEMP/pul" start 127.0.0.1:18080 >"$RUNNER_TEMP/pul.log" 2>&1 &
+          test "$(stat -c %a "$HOME/operator.token")" = 600
+          set +e
+          timeout 10 "$RUNNER_TEMP/pul" start 127.0.0.1:18080 >"$HOME/denied.log" 2>&1
+          rc=$?
+          set -e
+          test "$rc" = 3
+          grep -q 'operator credential required for local startup' "$HOME/denied.log"
+          echo "Unauthenticated startup denied as required"
+          PUL_ADMIN_TOKEN_FILE="$HOME/operator.token" "$RUNNER_TEMP/pul" start 127.0.0.1:18080 >"$HOME/runtime.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS --max-time 1 http://127.0.0.1:18080/health; then exit 0; fi
+            kill -0 "$pid" 2>/dev/null || { echo 'Runtime exited before readiness'; exit 1; }
+            if curl -fsS --max-time 1 http://127.0.0.1:18080/health >"$HOME/health.json" 2>/dev/null; then
+              python3 -c 'import pathlib,sys; root=pathlib.Path(sys.argv[1]); token=(root/"operator.token").read_text().strip(); assert token and all(token not in (root/n).read_text() for n in ("init.log","denied.log","runtime.log","health.json"))' "$HOME"
+              echo "Authenticated SQLite native startup and credential non-disclosure PASS"
+              exit 0
+            fi
             sleep 1
           done
-          cat "$RUNNER_TEMP/pul.log"
+          echo 'Runtime readiness timeout'
           exit 1
   gate_3_native:
     strategy:
