@@ -379,3 +379,14 @@ jobs:
       - run: go test -race -count=1 -v ./internal/recording ./internal/server -run '^TestF17'
         env:
           PUL_F17_SDK_TEST: 'true'
+      - name: Drift CLI rejects incompatible schema
+        run: |
+          go build -o /tmp/pul-f17 ./cmd/pul
+          printf '%s' '{"type":"object","properties":{"count":{"type":"integer"}}}' > /tmp/f17-before.json
+          printf '%s' '{"type":"object","properties":{"count":{"type":"string"}}}' > /tmp/f17-after.json
+          /tmp/pul-f17 recording drift /tmp/f17-before.json /tmp/f17-before.json
+          set +e
+          /tmp/pul-f17 recording drift /tmp/f17-before.json /tmp/f17-after.json
+          rc=$?
+          set -e
+          test "$rc" = 5

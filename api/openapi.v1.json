@@ -515,12 +515,12 @@
             "type": "object"
           },
           "mode": {
-            "const": "live",
             "enum": [
               "live",
               "mock",
               "replay"
-            ]
+            ],
+            "type": "string"
           },
           "idempotencyKey": {
             "type": "string",
@@ -576,6 +576,9 @@
             "type": "object"
           },
           "error": {
+            "type": "string"
+          },
+          "errorCode": {
             "type": "string"
           }
         }

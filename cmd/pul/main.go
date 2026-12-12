@@ -90,6 +90,7 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul recording drift <baseline-schema.json> <observed-schema.json>
   pul fixture validate <catalog.json>
   pul fixture key <operation> --namespace <name> --input <json>
   pul test --mode mock|replay --fixtures <catalog.json>
@@ -168,6 +169,7 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
  if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}
  if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
  switch os.Args[1] {
