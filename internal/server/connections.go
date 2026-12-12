@@ -14,15 +14,15 @@ import (
  "github.com/vaibhav/pul/internal/model"
 )
 
-func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,op model.Operation,app model.App)(connector.Connector,error){
+func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,op model.Operation,app model.App)(connector.Connector,string,error){
  if req.Connection!=""{
-  if s.connections==nil{return nil,errors.New("named connection broker unavailable")}
-  return s.connections.ResolveContext(ctx,req.Connection,app,op)
+  if s.connections==nil{return nil,"",errors.New("named connection broker unavailable")}
+  return s.connections.ResolveBound(ctx,req.Connection,app,op)
  }
  if s.requireNamed&&os.Getenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS")!="true"{
-  switch req.Operation{case "economics.ons.datasets","economics.ons.dataset","environment.ea.latest_readings":default:return nil,errors.New("named connection required; unsupported legacy providers require explicit compatibility opt-in")}
+  switch req.Operation{case "economics.ons.datasets","economics.ons.dataset","environment.ea.latest_readings":default:return nil,"",errors.New("named connection required; unsupported legacy providers require explicit compatibility opt-in")}
  }
- c,ok:=s.reg.ConnectorForOperation(req.Operation);if !ok{return nil,errors.New("connector unavailable")};return c,nil
+ c,ok:=s.reg.ConnectorForOperation(req.Operation);if !ok{return nil,"",errors.New("connector unavailable")};return c,"legacy-unversioned",nil
 }
 func(s *Server) connectionAdmin(w http.ResponseWriter,r *http.Request)bool{
  if ok,reason:=s.authorizeAdmin(r);!ok{write(w,401,map[string]string{"error":reason});return false}
@@ -36,6 +36,7 @@ func(s *Server) listConnections(w http.ResponseWriter,r *http.Request){
 }
 func(s *Server) createConnection(w http.ResponseWriter,r *http.Request){
  if !s.connectionAdmin(w,r){return}
+ s.appMutation.Lock();defer s.appMutation.Unlock()
  var in struct{ID string `json:"id"`;AppID string `json:"appId"`;Environment string `json:"environment"`;Operations []string `json:"operations"`;ExpiresAt *time.Time `json:"expiresAt,omitempty"`;Token string `json:"token"`;Source string `json:"source,omitempty"`}
  if !decodeRequest(w,r,&in){return}
  app,ok:=s.st.GetApp(in.AppID);if !ok||app.Status!="active"||app.Environment!=in.Environment{write(w,400,map[string]string{"error":"invalid app or environment"});return}
@@ -50,6 +51,7 @@ func(s *Server) createConnection(w http.ResponseWriter,r *http.Request){
 }
 func(s *Server) mutateConnection(w http.ResponseWriter,r *http.Request){
  if !s.connectionAdmin(w,r){return}
+ s.appMutation.Lock();defer s.appMutation.Unlock()
  parts:=strings.Split(strings.TrimPrefix(r.URL.Path,"/v1/connections/"),"/");if len(parts)!=2{write(w,400,map[string]string{"error":"invalid connection action"});return}
  var result connections.Connection;var err error
  switch parts[1]{
@@ -65,6 +67,7 @@ func(s *Server) mutateConnection(w http.ResponseWriter,r *http.Request){
 
 func(s *Server) beginGitHubOAuth(w http.ResponseWriter,r *http.Request){
  if !s.connectionAdmin(w,r){return}
+ s.appMutation.Lock();defer s.appMutation.Unlock()
  var in struct{ID string `json:"id"`;AppID string `json:"appId"`;Environment string `json:"environment"`;Operations []string `json:"operations"`}
  if !decodeRequest(w,r,&in){return}
  app,ok:=s.st.GetApp(in.AppID);if !ok||app.Status!="active"||app.Environment!=in.Environment{write(w,400,map[string]string{"error":"invalid app or environment"});return}
@@ -76,6 +79,7 @@ func(s *Server) githubOAuthCallback(w http.ResponseWriter,r *http.Request){
  // Never accept a forwarded callback or credentials supplied in headers.
  peer,_,peerErr:=net.SplitHostPort(r.RemoteAddr)
  if s.connections==nil||peerErr!=nil||net.ParseIP(peer)==nil||!net.ParseIP(peer).IsLoopback()||r.TLS!=nil||r.Header.Get("Forwarded")!=""||r.Header.Get("X-Forwarded-Host")!=""||r.Header.Get("X-Forwarded-Proto")!=""||r.Header.Get("X-Forwarded-For")!=""{http.Error(w,"OAuth callback rejected",400);return}
+ s.appMutation.Lock();defer s.appMutation.Unlock()
  _,err:=s.connections.FinishOAuth(r.Context(),"http://"+r.Host+r.URL.RequestURI(),func(c connections.Connection)bool{app,ok:=s.st.GetApp(c.AppID);return ok&&app.Status=="active"&&app.Environment==c.Environment})
  if err!=nil{http.Error(w,"OAuth callback rejected; restart authorization if necessary",400);return}
  w.Header().Set("Content-Type","text/plain; charset=utf-8");w.Write([]byte("PUL connection authorized. Close this window and run pul connection test."))

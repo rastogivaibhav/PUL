@@ -309,3 +309,21 @@ func(s *Store) RecoverInterrupted(ctx context.Context)error{
  for _,rec:=range pending{rec.ExecutionStatus=model.ExecUncertain;rec.ProviderEffect="attempted_unknown";rec.Error="interrupted execution; reconcile before retrying";if _,err:=tx.ExecContext(ctx,"UPDATE receipts SET json=? WHERE id=?",encode(rec),rec.ID);err!=nil{return err};if err:=appendStorageEvent(tx,"receipt",rec.ID,string(rec.ExecutionStatus));err!=nil{return err}}
  return tx.Commit()
 }
+
+func(s *Store) ClaimApproval(expected,next model.ApprovalRequest,r model.Receipt)error{
+ tx,err:=s.db.Begin();if err!=nil{return err};defer tx.Rollback()
+ var raw string
+ if err:=tx.QueryRow("SELECT json FROM approvals WHERE id=? AND status='pending'",expected.ID).Scan(&raw);err!=nil{return err}
+ var current model.ApprovalRequest;if err:=decode(raw,&current);err!=nil{return err}
+ if !model.ValidApprovalClaim(current,expected,next,r,time.Now().UTC()){return fmt.Errorf("approval claim rejected")}
+ if err:=tx.QueryRow("SELECT json FROM receipts WHERE id=?",r.ID).Scan(&raw);err!=nil{return err}
+ var old model.Receipt;if err:=decode(raw,&old);err!=nil{return err}
+ if old.ApprovalID!=expected.ID||old.ExecutionStatus!=model.ExecApprovalRequired{return fmt.Errorf("approval receipt unavailable")}
+ result,err:=tx.Exec("UPDATE approvals SET json=?,status=? WHERE id=? AND status='pending'",encode(next),next.Status,next.ID);if err!=nil{return err}
+ n,err:=result.RowsAffected();if err!=nil||n!=1{return fmt.Errorf("approval already consumed")}
+ if _,err:=tx.Exec("UPDATE receipts SET json=?,ts=? WHERE id=?",encode(r),r.Timestamp.Format(time.RFC3339Nano),r.ID);err!=nil{return err}
+ if err:=bindReceipt(tx,r);err!=nil{return err}
+ if err:=appendStorageEvent(tx,"receipt",r.ID,string(r.ExecutionStatus));err!=nil{return err}
+ if err:=appendStorageEvent(tx,"approval",next.ID,next.Status);err!=nil{return err}
+ return tx.Commit()
+}

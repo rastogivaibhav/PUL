@@ -37,6 +37,7 @@ type StoreAPI interface {
 	GetApproval(string) (model.ApprovalRequest, bool)
 	ListApprovals() []model.ApprovalRequest
 	DecideApproval(id, status, by string) (model.ApprovalRequest, error)
+ ClaimApproval(expected,next model.ApprovalRequest,receipt model.Receipt)error
 }
 
 type Server struct {
@@ -206,6 +207,7 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		write(w, 401, map[string]string{"error": reason})
 		return
 	}
+	s.appMutation.Lock();defer s.appMutation.Unlock()
 	var a model.App
 	if !decodeRequest(w, r, &a) {
 		return
@@ -228,7 +230,9 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 	if a.ApprovalRequired == nil {
 		a.ApprovalRequired = []string{}
 	}
-	token := ""
+	if err:=policy.ValidateRules(a.PolicyRules,s.reg.Operations());err!=nil{write(w,400,map[string]string{"error":err.Error()});return}
+ a.PolicyRevision=1
+ token := ""
 	a.TokenHash = ""
 	if a.TokenHash == "" {
 		token = model.GenerateToken()
@@ -270,7 +274,8 @@ func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
 			app.TokenHash = ""
 			app.Status = "revoked"
 		}
-		if err := s.st.UpsertApp(app); err != nil {
+		app.PolicyRevision++
+ if err := s.st.UpsertApp(app); err != nil {
 			write(w, 500, map[string]string{"error":"credential update failed"})
 			return
 		}
@@ -278,7 +283,8 @@ func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, model.AppRegistrationResponse{App:publicApp(app), Token:token})
 		return
 	}
-	if len(parts) != 3 {
+	if len(parts)==2&&parts[1]=="policy"{s.replacePolicy(w,r,parts[0]);return}
+ if len(parts) != 3 {
 		write(w, 400, map[string]string{"error": "expected /v1/apps/{id}/allow|deny|approval-required/{operation}"})
 		return
 	}
@@ -288,19 +294,22 @@ func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	op := parts[2]
+ if _,ok:=findOp(s.reg.Operations(),op);!ok{write(w,400,map[string]string{"error":"unknown operation"});return}
 	switch parts[1] {
 	case "allow":
 		app.AllowedOperations = appendUnique(app.AllowedOperations, op)
-		app.DeniedOperations = remove(app.DeniedOperations, op)
+		// Explicit denial wins; an allow mutation does not remove it.
 	case "deny":
 		app.DeniedOperations = appendUnique(app.DeniedOperations, op)
 	case "approval-required":
 		app.ApprovalRequired = appendUnique(app.ApprovalRequired, op)
+ case "undeny":app.DeniedOperations=remove(app.DeniedOperations,op)
 	default:
 		write(w, 400, map[string]string{"error": "unsupported app mutation"})
 		return
 	}
-	if err := s.st.UpsertApp(app); err != nil {
+	app.PolicyRevision++
+ if err := s.st.UpsertApp(app); err != nil {
 		write(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
@@ -457,29 +466,17 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	if !ok {
 		return s.finish(req,op,model.PolicyDecision{Decision:"deny",Reason:"unknown app"},receiptID,model.ExecFailed,"not_attempted","","unknown app",nil,started,"none",403)
 	}
-	dec := policy.Evaluate(app, op)
+	dec := policy.EvaluateRequest(app,op,req,s.reg.Operations())
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
 	}
 	if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
-	if _,err:=s.resolveConnector(ctx,req,op,app);err!=nil{
- if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","reauth_required",nil,started,"none",409)}
- return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,"none",403)
+ if dec.ApprovalRequired {
+  return s.queueApproval(ctx,req,op,receiptID,started)
  }
- if dec.ApprovalRequired && forcedApprovalStatus != "approved" {
-		approvalID := fmt.Sprintf("apr_%d", time.Now().UnixNano())
-		apr := model.ApprovalRequest{Connection:req.Connection,Mode:req.Mode,Environment:req.Environment,OperationVersion:req.OperationVersion,ID: approvalID, ReceiptID: receiptID, Operation: req.Operation, App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Input: req.Input, IdempotencyKey: req.IdempotencyKey, Status: "pending", CreatedAt: time.Now().UTC()}
-		rec := s.buildReceipt(receiptID, req, op, dec, model.ExecApprovalRequired, "approval pending", "", started, "pending")
-		rec.ApprovalID=approvalID
-		rec.ProviderEffect="not_attempted"
-		if err := s.st.SaveApprovalAndReceipt(apr, rec); err != nil {
-			return model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: err.Error()}, 500
-		}
-		return model.ExecutionResult{Status:model.ExecApprovalRequired,ReceiptID:receiptID,ExecutionID:receiptID,ApprovalID:approvalID,ProviderEffect:"not_attempted",Mode:req.Mode},202
-	}
-	return s.dispatch(ctx,req,op,dec,receiptID,started,forcedApprovalStatus)
+ return s.dispatch(ctx,req,op,dec,receiptID,started,"none")
 }
 func summary(out map[string]any) string {
 	if digest, ok := out["responseSha256"].(string); ok {
@@ -564,52 +561,6 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 	}
 	write(w, 200, filtered)
 }
-func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
-	p := strings.TrimPrefix(r.URL.Path, "/v1/approvals/")
-	parts := strings.Split(p, "/")
-	if len(parts) != 2 {
-		write(w, 400, map[string]string{"error": "expected /v1/approvals/{id}/approve|reject"})
-		return
-	}
-	if ok, reason := s.authorizeAdmin(r); !ok {
-		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-		return
-	}
-	_, found := s.st.GetApproval(parts[0])
-	if !found {
-		write(w, 404, map[string]string{"error": "approval not found"})
-		return
-	}
-	status := "approved"
-	if parts[1] == "reject" {
-		status = "rejected"
-	} else if parts[1] != "approve" {
-		write(w, 400, map[string]string{"error": "invalid decision"})
-		return
-	}
-	a, err := s.st.DecideApproval(parts[0], status, "local-operator-token")
-	if err != nil {
-		write(w, 404, map[string]string{"error": err.Error()})
-		return
-	}
-	if status == "rejected" {
-		req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey, Connection:a.Connection, Mode:a.Mode, Environment:a.Environment, OperationVersion:a.OperationVersion}
-		rec := s.buildReceipt(a.ReceiptID, req, model.Operation{Name: a.Operation}, model.PolicyDecision{Decision: "allow", Reason: "approval rejected"}, model.ExecRejected, "", "approval rejected", time.Now(), "rejected")
-		rec.ProviderEffect="not_attempted"
-		if err := s.st.UpdateApprovalAndReceipt(a,rec);err!=nil {write(w,500,model.ExecutionResult{Status:model.ExecFailed,ReceiptID:a.ReceiptID,ProviderEffect:"not_attempted",Error:"approval evidence persistence failed"});return}
-		write(w, 200, map[string]string{"status": status})
-		return
-	}
-	req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey, Connection:a.Connection, Mode:a.Mode, Environment:a.Environment, OperationVersion:a.OperationVersion}
-	res, code := s.executeInternal(r.Context(), req, "approved", time.Now(), a.ReceiptID)
-	if rec, ok := s.st.GetReceipt(a.ReceiptID); ok {
-		if res.Status==model.ExecCompleted||res.Status==model.ExecSimulated {a.Status="executed"} else if res.Status==model.ExecUncertain {a.Status="uncertain"} else {a.Status="failed_after_approval"}
-		// Never replace a persisted dispatch intent with a fabricated terminal receipt.
-		if err := s.st.UpdateApprovalAndReceipt(a,rec);err!=nil && res.ProviderEffect!="not_attempted" {res=uncertain(a.ReceiptID,req.Mode);code=503}
-	}
-	write(w, code, res)
-}
-
 type mcpCallRequest struct {
 	Connection string `json:"connection,omitempty"`
 	Mode string `json:"mode,omitempty"`
@@ -678,6 +629,8 @@ func (s *Server) authorizeAdmin(r *http.Request) (bool, string) {
 	if len(got) != len(expected) || subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 		return false, "invalid admin token"
 	}
+ // The operator credential must not also be an application credential.
+ for _,app:=range s.st.ListApps(){if app.TokenHash!=""&&subtle.ConstantTimeCompare([]byte(model.HashToken(got)),[]byte(app.TokenHash))==1{return false,"operator credential overlaps application credential"}}
 	return true, "authenticated"
 }
 
