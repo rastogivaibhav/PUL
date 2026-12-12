@@ -62,6 +62,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/apps", s.createApp)
 	mux.HandleFunc("GET /v1/apps", s.listApps)
 	mux.HandleFunc("POST /v1/apps/", s.mutateApp)
+	mux.HandleFunc("POST /v1/oauth/github/start",s.beginGitHubOAuth)
+	mux.HandleFunc("GET /v1/oauth/github/callback",s.githubOAuthCallback)
 	mux.HandleFunc("GET /v1/connections",s.listConnections)
 	mux.HandleFunc("POST /v1/connections",s.createConnection)
 	mux.HandleFunc("POST /v1/connections/",s.mutateConnection)
@@ -182,6 +184,7 @@ func logging(next http.Handler) http.Handler {
 		}
 		w.Header().Set("x-request-id", id)
 		next.ServeHTTP(w, r)
+		if r.URL.Path=="/v1/oauth/github/callback"{return}
 		slog.Info("request", "requestId", id, "method", r.Method, "path", r.URL.Path, "durationMs", time.Since(start).Milliseconds())
 	})
 }
@@ -461,7 +464,8 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	if (req.Mode != "" && req.Mode != "live") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
-	if _,err:=s.resolveConnector(req,op,app);err!=nil{
+	if _,err:=s.resolveConnector(ctx,req,op,app);err!=nil{
+ if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","reauth_required",nil,started,"none",409)}
  return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,"none",403)
  }
  if dec.ApprovalRequired && forcedApprovalStatus != "approved" {

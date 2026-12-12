@@ -33,10 +33,11 @@ type Connection struct{
  Status string `json:"status"`
  Version uint64 `json:"version"`
  ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+ AuthType string `json:"authType,omitempty"`
 }
-type record struct{ Connection; Token string `json:"token"` }
-type Manager struct{mu sync.Mutex; store secret.Store; github func(string)ScopedConnector}
-func New(st secret.Store,factory func(string)ScopedConnector)*Manager{return &Manager{store:st,github:factory}}
+type record struct{ Connection; Token string `json:"token"`; RefreshToken string `json:"refreshToken,omitempty"`; RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`; OAuthClientID string `json:"oauthClientId,omitempty"` }
+type Manager struct{mu sync.Mutex; store secret.Store; github func(string)ScopedConnector; oauth *oauthClient; pending map[string]oauthPending; refreshBlocked map[string]bool}
+func New(st secret.Store,factory func(string)ScopedConnector)*Manager{return &Manager{store:st,github:factory,pending:make(map[string]oauthPending),refreshBlocked:make(map[string]bool)}}
 var githubName=regexp.MustCompile("^github:[a-z][a-z0-9_-]{0,63}$")
 func key(id string)string{return "connection/"+id}
 func validToken(token string)bool{return token!=""&&len(token)<=4096&&strings.TrimSpace(token)==token&&!strings.ContainsAny(token,"\r\n\x00")}
@@ -61,7 +62,7 @@ func(m *Manager) Create(ctx context.Context,spec Connection,token string)(Connec
  if len(spec.Operations)==0{spec.Operations=[]string{"repo.github.search_code"}}
  for _,op:=range spec.Operations{if !slices.ContainsFunc(c.Operations(),func(v model.Operation)bool{return v.Name==op}){return Connection{},errors.New("unsupported connection operation")}}
  account,scopes,err:=c.VerifyIdentity(ctx);if err!=nil||account==""{return Connection{},errors.New("provider identity verification failed")}
- spec.AccountID=account;spec.Scopes=scopes;spec.CredentialRef=key(spec.ID);spec.Version=1;spec.Status="active"
+ spec.AuthType="api_token";spec.AccountID=account;spec.Scopes=scopes;spec.CredentialRef=key(spec.ID);spec.Version=1;spec.Status="active"
  if err:=m.save(record{Connection:spec,Token:token});err!=nil{return Connection{},err};return spec,nil
 }
 func(m *Manager) List()([]Connection,error){
@@ -71,24 +72,25 @@ func(m *Manager) List()([]Connection,error){
  for _,k:=range keys{rec,err:=m.load(strings.TrimPrefix(k,"connection/"));if err!=nil{return nil,err};out=append(out,rec.Connection)}
  return out,nil
 }
-func(m *Manager) Resolve(id string,app model.App,op model.Operation)(connector.Connector,error){
+func(m *Manager) Resolve(id string,app model.App,op model.Operation)(connector.Connector,error){return m.ResolveContext(context.Background(),id,app,op)}
+func(m *Manager) ResolveContext(ctx context.Context,id string,app model.App,op model.Operation)(connector.Connector,error){
  m.mu.Lock();defer m.mu.Unlock()
  rec,err:=m.load(id);if err!=nil{return nil,err}
- if app.Status!="active"||rec.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name)||!validToken(rec.Token){return nil,errors.New("connection not authorized")}
- if rec.ExpiresAt!=nil&&!time.Now().Before(*rec.ExpiresAt){return nil,errors.New("connection expired; reauthenticate")}
+ if app.Status!="active"||rec.AppID!=app.ID||rec.Environment!=app.Environment||op.Provider!=rec.Provider||!slices.Contains(rec.Operations,op.Name){return nil,errors.New("connection not authorized")}
+ if err:=m.ensureToken(ctx,&rec);err!=nil{return nil,err}
  return m.github(rec.Token),nil
 }
 func(m *Manager) Revoke(id string)(Connection,error){
  m.mu.Lock();defer m.mu.Unlock()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
  if rec.Status=="revoked"{return rec.Connection,nil}
- rec.Status="revoked";rec.Token="";rec.Version++
+ rec.Status="revoked";rec.Token="";rec.RefreshToken="";rec.RefreshExpiresAt=nil;rec.Version++
  if err=m.save(rec);err!=nil{return Connection{},err};return rec.Connection,nil
 }
 func(m *Manager) Rotate(ctx context.Context,id,token string,expiry *time.Time)(Connection,error){
  m.mu.Lock();defer m.mu.Unlock()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
- if rec.Status!="active"||!validToken(token)||(expiry!=nil&&!time.Now().Before(*expiry)){return Connection{},errors.New("rotation not permitted")}
+ if rec.Status!="active"||rec.AuthType=="oauth"||!validToken(token)||(expiry!=nil&&!time.Now().Before(*expiry)){return Connection{},errors.New("rotation not permitted")}
  account,scopes,err:=m.github(token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("replacement must verify same provider account")}
  rec.Token=token;rec.Scopes=scopes;rec.ExpiresAt=expiry;rec.Version++
  if err=m.save(rec);err!=nil{return Connection{},err};return rec.Connection,nil
@@ -96,7 +98,7 @@ func(m *Manager) Rotate(ctx context.Context,id,token string,expiry *time.Time)(C
 func(m *Manager) Test(ctx context.Context,id string)(Connection,error){
  m.mu.Lock();defer m.mu.Unlock()
  rec,err:=m.load(id);if err!=nil{return Connection{},err}
- if rec.Status!="active"||!validToken(rec.Token)||(rec.ExpiresAt!=nil&&!time.Now().Before(*rec.ExpiresAt)){return Connection{},errors.New("connection inactive or expired")}
+ if err:=m.ensureToken(ctx,&rec);err!=nil{return Connection{},err}
  account,_,err:=m.github(rec.Token).VerifyIdentity(ctx);if err!=nil||account!=rec.AccountID{return Connection{},errors.New("provider identity verification failed")}
  return rec.Connection,nil
 }

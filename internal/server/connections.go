@@ -2,6 +2,7 @@ package server
 
 import (
  "errors"
+ "context"
  "net/http"
  "os"
  "strings"
@@ -12,10 +13,10 @@ import (
  "github.com/vaibhav/pul/internal/model"
 )
 
-func(s *Server) resolveConnector(req model.ExecutionRequest,op model.Operation,app model.App)(connector.Connector,error){
+func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,op model.Operation,app model.App)(connector.Connector,error){
  if req.Connection!=""{
   if s.connections==nil{return nil,errors.New("named connection broker unavailable")}
-  return s.connections.Resolve(req.Connection,app,op)
+  return s.connections.ResolveContext(ctx,req.Connection,app,op)
  }
  if s.requireNamed&&op.Provider=="github"&&os.Getenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS")!="true"{return nil,errors.New("named GitHub connection required")}
  c,ok:=s.reg.ConnectorForOperation(req.Operation);if !ok{return nil,errors.New("connector unavailable")};return c,nil
@@ -50,5 +51,22 @@ func(s *Server) mutateConnection(w http.ResponseWriter,r *http.Request){
   if !decodeRequest(w,r,&in){return};result,err=s.connections.Rotate(r.Context(),parts[0],in.Token,in.ExpiresAt)
  default:write(w,400,map[string]string{"error":"unsupported connection action"});return
  }
- if err!=nil{write(w,400,map[string]string{"error":"connection operation or verification failed"});return};write(w,200,result)
+ if errors.Is(err,connections.ErrReauth){write(w,409,map[string]string{"error":"reauth_required"});return};if err!=nil{write(w,400,map[string]string{"error":"connection operation or verification failed"});return};write(w,200,result)
+}
+
+func(s *Server) beginGitHubOAuth(w http.ResponseWriter,r *http.Request){
+ if !s.connectionAdmin(w,r){return}
+ var in struct{ID string `json:"id"`;AppID string `json:"appId"`;Environment string `json:"environment"`;Operations []string `json:"operations"`}
+ if !decodeRequest(w,r,&in){return}
+ app,ok:=s.st.GetApp(in.AppID);if !ok||app.Status!="active"||app.Environment!=in.Environment{write(w,400,map[string]string{"error":"invalid app or environment"});return}
+ result,err:=s.connections.BeginOAuth(connections.Connection{ID:in.ID,Provider:"github",AppID:in.AppID,Environment:in.Environment,Operations:in.Operations})
+ if err!=nil{write(w,400,map[string]string{"error":"OAuth authorization could not start"});return};write(w,200,result)
+}
+func(s *Server) githubOAuthCallback(w http.ResponseWriter,r *http.Request){
+ w.Header().Set("Cache-Control","no-store");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("Content-Security-Policy","default-src 'none'");w.Header().Set("X-Content-Type-Options","nosniff")
+ // Never accept a forwarded callback or credentials supplied in headers.
+ if s.connections==nil||r.TLS!=nil||r.Header.Get("Forwarded")!=""||r.Header.Get("X-Forwarded-Host")!=""{http.Error(w,"OAuth callback rejected",400);return}
+ _,err:=s.connections.FinishOAuth(r.Context(),"http://"+r.Host+r.URL.RequestURI(),func(c connections.Connection)bool{app,ok:=s.st.GetApp(c.AppID);return ok&&app.Status=="active"&&app.Environment==c.Environment})
+ if err!=nil{http.Error(w,"OAuth callback rejected; restart authorization if necessary",400);return}
+ w.Header().Set("Content-Type","text/plain; charset=utf-8");w.Write([]byte("PUL connection authorized. Close this window and run pul connection test."))
 }

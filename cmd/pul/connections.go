@@ -34,10 +34,11 @@ func connectionAPI(method,path string,payload any){
  copyPretty(io.LimitReader(resp.Body,1<<20))
 }
 func connectArgs(id string,args []string,legacy bool){
- fs:=flag.NewFlagSet("connect",flag.ExitOnError);name:=fs.String("name","","connection name");app:=fs.String("app","","app ID");env:=fs.String("environment","local","app environment");ops:=fs.String("operations","repo.github.search_code","comma-separated approved operations")
+ fs:=flag.NewFlagSet("connect",flag.ExitOnError);name:=fs.String("name","","connection name");app:=fs.String("app","","app ID");env:=fs.String("environment","local","app environment");ops:=fs.String("operations","repo.github.search_code","comma-separated approved operations");oauth:=fs.Bool("oauth",false,"browser authorization with registered GitHub app")
  if err:=fs.Parse(args);err!=nil{log.Fatal("invalid flags")}
  if fs.NArg()!=0||*app==""{log.Fatal("--app required; unexpected arguments rejected")}
  if id==""{if *name==""{log.Fatal("--name required")};id="github:"+*name}else if *name!=""{log.Fatal("name already specified")}
+ if *oauth{if legacy{log.Fatal("OAuth cannot be combined with legacy migration")};connectionAPI("POST","/v1/oauth/github/start",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,",")});return}
  token:=""
  if legacy{token=os.Getenv("PUL_CONNECTOR_GITHUB_TOKEN");if token==""{log.Fatal("legacy env token missing; use protected stdin onboarding")}}else{token=protectedToken()}
  connectionAPI("POST","/v1/connections",map[string]any{"id":id,"appId":*app,"environment":*env,"operations":strings.Split(*ops,","),"token":token})

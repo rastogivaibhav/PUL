@@ -92,7 +92,7 @@ Commands:
   pul app deny <app-id> <operation>
   pul app approval-required <app-id> <operation>
 
-  pul connect github --name <name> --app <app-id> [--environment local] [--operations op1,op2]
+  pul connect github [--oauth] --name <name> --app <app-id> [--environment local] [--operations op1,op2]
   pul connection list|test|revoke|rotate <github:name>
   pul connection migrate github:<name> --app <app-id>
   pul connector list
@@ -199,6 +199,10 @@ func startCmd() {
  var manager *connections.Manager
  if _,ok:=secrets.(*secret.EncryptedFileStore);ok{
   manager=connections.New(secrets,func(token string)connections.ScopedConnector{return github.NewScoped(token)})
+  if os.Getenv("PUL_GITHUB_OAUTH_CLIENT_ID")!=""||os.Getenv("PUL_GITHUB_OAUTH_CLIENT_SECRET")!=""||os.Getenv("PUL_GITHUB_OAUTH_REDIRECT")!=""{
+   redirect:=os.Getenv("PUL_GITHUB_OAUTH_REDIRECT");if redirect!="http://"+addr+"/v1/oauth/github/callback"{log.Fatal("OAuth callback must match explicit loopback listener")}
+   if err:=manager.ConfigureGitHubOAuth(connections.OAuthConfig{ClientID:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_ID"),ClientSecret:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_SECRET"),RedirectURI:redirect});err!=nil{log.Fatal(err)}
+  }
  }
  srv := server.NewWithConnections(st,registry(secrets),manager)
 	fmt.Println("PUL runtime listening on", addr, "store=", mode)

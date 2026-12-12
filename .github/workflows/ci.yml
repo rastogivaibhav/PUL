@@ -13,6 +13,6 @@ jobs:
       - run: go vet ./...
       - run: go test -race -count=1 -v ./internal/server -run '^TestF01'
       - run: go test -race -count=1 -v ./internal/server -run '^TestF03'
-      - run: go test -race -count=1 -v ./internal/server -run '^TestF04'
+      - run: go test -race -count=1 -v ./internal/server ./internal/connections ./internal/secret ./connectors/github ./cmd/pul -run '^TestF04'
       - run: go test -race -count=1 ./...
       - run: go build -o /tmp/pul ./cmd/pul
