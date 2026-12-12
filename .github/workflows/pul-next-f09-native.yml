@@ -1,14 +1,14 @@
 name: PUL F09 native binary smoke
 on:
   push:
-    branches: [feature/pul-next-F09-onboarding]
+    branches: [feature/pul-next-F09-onboarding, feature/pul-next-F12-native-mcp]
   pull_request:
     branches: [main, feature/pul-next-F08-contracts]
 permissions:
   contents: read
 jobs:
   native:
-    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F09-onboarding'
+    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F09-onboarding' || github.head_ref == 'feature/pul-next-F12-native-mcp'
     strategy:
       fail-fast: false
       matrix:
@@ -33,3 +33,8 @@ jobs:
           cache: false
       - run: go build -o ${{ matrix.binary }} ./cmd/pul
       - run: python tests/cli/f09_smoke.py ${{ matrix.binary }}
+      - run: go test -count=1 -v ./internal/server -run '^TestF12Stdio'
+        if: github.ref_name == 'feature/pul-next-F12-native-mcp' || github.head_ref == 'feature/pul-next-F12-native-mcp'
+        env:
+          PUL_REQUIRE_F12_BINARY: 'true'
+          PUL_F12_BINARY: ${{ github.workspace }}/${{ matrix.binary }}
