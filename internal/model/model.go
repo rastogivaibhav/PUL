@@ -44,6 +44,9 @@ const (
 )
 
 type App struct {
+ ConfigProject string `json:"configProject,omitempty"`
+ ConfigProfile string `json:"configProfile,omitempty"`
+ ConnectorLocks map[string]string `json:"connectorLocks"`
  PolicyRules []PolicyRule `json:"policyRules"`
  PolicyRevision uint64 `json:"policyRevision,omitempty"`
 	ID                string    `json:"id"`
