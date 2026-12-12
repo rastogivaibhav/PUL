@@ -22,4 +22,4 @@ jobs:
       - run: |
           go test -c -o /tmp/pul-replay-server.test ./internal/server
           go test -c -o /tmp/pul-replay-cli.test ./cmd/pul
-          sudo unshare --net sh -eu -c 'test "$(ls /sys/class/net | wc -l)" = 1; test -d /sys/class/net/lo; /tmp/pul-replay-server.test -test.v -test.run "^TestF13"; /tmp/pul-replay-cli.test -test.v -test.run "^TestF13"'
+          sudo unshare --net setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups sh -eux -c 'ip -o link show; test "$(ip -o link show | wc -l)" = 1; ip -o link show lo; test -z "$(ip route show)"; /tmp/pul-replay-server.test -test.v -test.run "^TestF13"; /tmp/pul-replay-cli.test -test.v -test.run "^TestF13"'
