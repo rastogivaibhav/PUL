@@ -96,12 +96,12 @@ func parseRunArgs(args []string)(model.ExecutionRequest,error){
  var req model.ExecutionRequest
  if len(args)==0||args[0]==""{return req,fmt.Errorf("operation required")}
  fs:=flag.NewFlagSet("run",flag.ContinueOnError);fs.SetOutput(io.Discard)
- app:=fs.String("app","","application ID");conn:=fs.String("connection","","named connection");idem:=fs.String("idempotency-key","","key");input:=fs.String("input","{}","JSON or @file");mode:=fs.String("mode","live","mode")
- if fs.Parse(args[1:])!=nil||fs.NArg()!=0||!safeAppID(*app)||*mode!="live"{return req,fmt.Errorf("invalid args or unavailable mode")}
+ app:=fs.String("app","","application ID");conn:=fs.String("connection","","named connection");idem:=fs.String("idempotency-key","","key");input:=fs.String("input","{}","JSON or @file");mode:=fs.String("mode","live","mode");ns:=fs.String("fixture-namespace","","explicit fixture namespace")
+ if fs.Parse(args[1:])!=nil||fs.NArg()!=0||!safeAppID(*app)||(*mode!="live"&&*mode!="mock"&&*mode!="replay")||(*mode=="live"&&*ns!="")||(*mode!="live"&&*ns==""){return req,fmt.Errorf("invalid args or unavailable mode")}
  raw:=[]byte(*input)
  if strings.HasPrefix(*input,"@"){file,err:=os.Open(strings.TrimPrefix(*input,"@"));if err!=nil{return req,fmt.Errorf("invalid input file")};raw,err=io.ReadAll(io.LimitReader(file,(1<<20)+1));file.Close();if err!=nil{return req,err}}
  if len(raw)>1<<20||json.Unmarshal(raw,&req.Input)!=nil||req.Input==nil{return req,fmt.Errorf("invalid input")}
- req.Operation=args[0];req.Caller=model.Caller{App:*app};req.Connection=*conn;req.IdempotencyKey=*idem;req.Mode=*mode
+ req.Operation=args[0];req.Caller=model.Caller{App:*app};req.Connection=*conn;req.IdempotencyKey=*idem;req.Mode=*mode;req.FixtureNamespace=*ns
  return req,nil
 }
 func executionExit(status int,result model.ExecutionResult,mode string)int{
