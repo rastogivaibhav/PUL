@@ -25,14 +25,14 @@ type Plan struct{
  Bindings map[string]string `json:"bindings"`
  Digest string `json:"digest"`
 }
-func MakePlan(p Project,app model.App,profile string,bindings map[string]string,ops []model.Operation,connections []connections.Connection,now time.Time)(Plan,error){
+func MakePlan(p Project,app model.App,profile string,bindings map[string]string,ops []model.Operation,rows []connections.Connection,now time.Time)(Plan,error){
  var out Plan
  if app.Status!="active"||app.Environment!="local"{return out,errors.New("only active local applications may receive project profiles")}
  if err:=Validate(p,ops);err!=nil{return out,err}
  selected,ok:=p.Profiles[profile];if !ok{return out,errors.New("unknown profile")}
  if len(bindings)!=len(p.Connections){return out,errors.New("explicit binding required for every alias")}
  known:=map[string]model.Operation{};for _,op:=range ops{known[op.Name]=op}
- byID:=map[string]connections.Connection{};for _,c:=range connections{byID[c.ID]=c}
+ byID:=map[string]connections.Connection{};for _,c:=range rows{byID[c.ID]=c}
  bound:=map[string]connections.Connection{};used:=map[string]bool{}
  for alias,hint:=range p.Connections{
   id:=bindings[alias];c,ok:=byID[id]
