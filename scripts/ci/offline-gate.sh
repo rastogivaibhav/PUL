@@ -13,7 +13,7 @@ mkdir "$tmp/home"
 (cd "$GITHUB_ACTION_PATH"; go build -mod=readonly -o "$tmp/pul" ./cmd/pul)
 # Build may access dependency mirrors; execution is network-isolated and starts with an empty environment.
 offline() {
-  sudo -n unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups -- env -i PATH=/usr/bin:/bin HOME="$tmp/home" "$tmp/pul" "$@"
+  sudo -n unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups -- env -i PATH=/usr/bin:/bin HOME="$tmp/home" bash -ec 'test -z "$(ip route show)"; test "$(ip -o link show | wc -l)" -eq 1; test -z "$(ip -o link show up)"; test -z "${PUL_CI_CANARY:-}${GITHUB_TOKEN:-}${PUL_SECRETS:-}"; exec "$@"' bash "$tmp/pul" "$@"
 }
 offline fixture validate "$fixture" > "$tmp/validation.json" 2>/dev/null || { echo 'Fixture validation failed' >&2; exit 2; }
 set +e
@@ -36,6 +36,12 @@ with open(os.environ["GITHUB_OUTPUT"], "a") as f:
     f.write("passed=%d\nfailed=%d\n" % (r["passed"], r["failed"]))
 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
     f.write("### PUL synthetic gate\nMode: %s; passed: %d; failed: %d. No live provider effect.\n" % (r["mode"], r["passed"], r["failed"]))
+audit_dir = os.environ["RUNNER_TEMP"]
+import tempfile
+with tempfile.NamedTemporaryFile(mode="w", dir=audit_dir, prefix="pul-audit-", suffix=".json", delete=False) as audit:
+    json.dump(dict(r, schemaVersion=1, providerEffect="none_simulated"), audit, sort_keys=True)
+with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+    f.write("audit_path=%s\n" % audit.name)
 print(json.dumps(r, sort_keys=True))
 sys.exit(int(sys.argv[3]))
 PY

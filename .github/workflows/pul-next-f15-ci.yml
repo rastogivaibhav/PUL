@@ -3,13 +3,15 @@ on:
   push:
     branches: [feature/pul-next-F15-ci]
   pull_request:
-    branches: [main, feature/pul-next-F14-vscode]
+    branches: [main]
 permissions:
   contents: read
 jobs:
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PUL_CI_CANARY: synthetic-ci-canary-not-a-secret
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -29,6 +31,8 @@ jobs:
           row = dict(key, version=1, app='fixture_app', namespace='suite', input={'query':'fixture'}, response={'count':1}, status='success', source='synthetic', sanitized=True)
           with open('f15-catalog.json','w') as f:
               json.dump([row], f)
+          with open('f15-denied.json','w') as f:
+              json.dump([dict(row, app='fixture_app', status='failure', response={}, errorCode='fixture_timeout')], f)
           with open('f15-invalid.json','w') as f:
               json.dump([dict(row, source='recorded')], f)
           PY
@@ -54,6 +58,34 @@ jobs:
         with:
           fixtures: f15-catalog.json
           mode: live
+      - uses: ./
+        id: expected_failure
+        with:
+          fixtures: f15-denied.json
+          mode: replay
+      - uses: ./
+        id: traversal
+        continue-on-error: true
+        with:
+          fixtures: ../outside.json
+          mode: replay
+      - name: Verify bounded audit evidence
+        env:
+          AUDIT: ${{ steps.replay.outputs.audit_path }}
+        run: |
+          python3 - <<'PY'
+          import os, json
+          with open(os.environ['AUDIT']) as f:
+              raw = f.read()
+          assert os.environ['PUL_CI_CANARY'] not in raw
+          assert json.loads(raw) == dict(mode='replay', passed=1, failed=0, simulated=True, schemaVersion=1, providerEffect='none_simulated')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pul-synthetic-audit
+          path: ${{ steps.replay.outputs.audit_path }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify fail-closed outcomes
         env:
           REPLAY_PASSED: ${{ steps.replay.outputs.passed }}
@@ -62,7 +94,10 @@ jobs:
           MOCK_FAILED: ${{ steps.mock.outputs.failed }}
           INVALID: ${{ steps.invalid.outcome }}
           LIVE: ${{ steps.live.outcome }}
+          TRAVERSAL: ${{ steps.traversal.outcome }}
+          EXPECTED: ${{ steps.expected_failure.outputs.passed }}
         run: |
           test "$REPLAY_PASSED:$REPLAY_FAILED" = 1:0
           test "$MOCK_PASSED:$MOCK_FAILED" = 1:0
-          test "$INVALID:$LIVE" = failure:failure
+          test "$INVALID:$LIVE:$TRAVERSAL" = failure:failure:failure
+          test "$EXPECTED" = 1
