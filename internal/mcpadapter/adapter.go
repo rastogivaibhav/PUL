@@ -138,6 +138,8 @@ type Result struct{
  ProviderEffect string `json:"providerEffect,omitempty"`
  ErrorCode string `json:"errorCode,omitempty"`
  IsError bool `json:"isError"`
+ Data map[string]any `json:"data,omitempty"`
+ DataPolicy string `json:"dataPolicy,omitempty"`
 }
 func fail(code string)Result{return Result{Status:"failed",ErrorCode:code,IsError:true}}
 func projectResult(status model.ExecutionStatus,mode,id,approval,effect string)Result{
@@ -180,7 +182,7 @@ func(a *Adapter) Call(ctx context.Context,name string,raw json.RawMessage)Result
  if err!=nil{return Result{Status:"uncertain",ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
  if status==401{return fail("not_authorized")}
  // Decode only known evidence fields. Do not copy arbitrary output or errors.
- var result struct{Status model.ExecutionStatus;Mode string;ReceiptID string;ApprovalID string;ProviderEffect string}
+ var result struct{Status model.ExecutionStatus;Mode string;ReceiptID string;ApprovalID string;ProviderEffect string;Output map[string]any}
  decodeErr:=json.Unmarshal(body,&result)
  if status==403{
   if decodeErr==nil&&result.Status==model.ExecFailed&&result.ProviderEffect=="not_attempted"{
@@ -191,6 +193,11 @@ func(a *Adapter) Call(ctx context.Context,name string,raw json.RawMessage)Result
  projected:=projectResult(result.Status,result.Mode,result.ReceiptID,result.ApprovalID,result.ProviderEffect)
  if projected.ErrorCode=="invalid_runtime_result"{return Result{Status:"uncertain",ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
  if !projected.IsError&&(status!=200&&status!=202||projected.Status=="completed"&&status!=200||projected.Status=="approval_required"&&status!=202){return Result{Status:"uncertain",ReceiptID:projected.ReceiptID,ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
+ if projected.Status=="completed"&&!projected.IsError{
+  projected.Data=projectOutput(selected.Operation,result.Output,a.token)
+  projected.DataPolicy="allowlisted_metadata_only"
+  if len(projected.Data)==0{projected.Data=nil;projected.DataPolicy="withheld"}
+ }
  return projected
 }
 func(a *Adapter) Receipt(ctx context.Context,id string)(Result,error){
