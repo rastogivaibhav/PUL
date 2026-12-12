@@ -360,3 +360,8 @@ func(s *Store) PruneReceipts(before time.Time)(int,error){
  for _,id:=range ids{if _,err:=tx.Exec("DELETE FROM storage_events WHERE entity_id=? AND kind IN ('receipt','receipt_imported')",id);err!=nil{return 0,err};if _,err:=tx.Exec("DELETE FROM receipts WHERE id=?",id);err!=nil{return 0,err}}
  if err:=tx.Commit();err!=nil{return 0,err};return len(ids),nil
 }
+
+func(s *Store) Readiness(ctx context.Context)error{
+ if err:=s.db.PingContext(ctx);err!=nil{return err}
+ return s.checkSQLite(ctx)
+}

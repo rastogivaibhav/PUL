@@ -48,6 +48,7 @@ type Server struct {
 	connections *connections.Manager
 	requireNamed bool
  approvalBuild string
+ shutdown func()
 	appMutation sync.Mutex
 	limitMu sync.Mutex
 	window time.Time
@@ -63,6 +64,9 @@ func NewWithConnections(st StoreAPI,reg *connector.Registry,manager *connections
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
+ mux.HandleFunc("GET /ready",s.ready)
+ mux.HandleFunc("GET /v1/doctor",s.doctor)
+ mux.HandleFunc("POST /v1/runtime/stop",s.stopRuntime)
 	mux.HandleFunc("POST /v1/apps", s.createApp)
 	mux.HandleFunc("GET /v1/apps", s.listApps)
 	mux.HandleFunc("POST /v1/apps/", s.mutateApp)

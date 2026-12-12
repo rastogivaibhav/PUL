@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+ "context"
 	"errors"
 	"github.com/vaibhav/pul/internal/model"
 	"os"
@@ -298,4 +299,13 @@ func(s *Store) PruneReceipts(before time.Time)(int,error){
  s.state.Events=newEvents
  if err:=s.save();err!=nil{for id,r:=range removed{s.state.Receipts[id]=r};s.state.Events=oldEvents;return 0,err}
  return len(removed),nil
+}
+
+func(s *Store) Readiness(ctx context.Context)error{
+ if err:=ctx.Err();err!=nil{return err}
+ s.mu.Lock();defer s.mu.Unlock()
+ info,err:=os.Lstat(s.path)
+ if os.IsNotExist(err)&&len(s.state.Apps)==0&&len(s.state.Receipts)==0&&len(s.state.Approvals)==0{return nil}
+ if err!=nil{return err};if !info.Mode().IsRegular(){return errors.New("state unavailable")}
+ file,err:=os.Open(s.path);if err!=nil{return err};return file.Close()
 }

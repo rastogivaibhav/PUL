@@ -7,9 +7,10 @@ func receiptsCmd(args []string){
  fs.Parse(args);if fs.NArg()!=0||*limit<1||*limit>1000{log.Fatal("invalid receipt arguments")}
  q:=url.Values{"limit":{strconv.Itoa(*limit)}};if *app!=""{q.Set("app",*app)};if *status!=""{q.Set("status",*status)}
  path:="/v1/receipts";if action=="export"{if *format!="jsonl"||!*redacted{log.Fatal("export requires --format jsonl --redacted")};path+="/export"}
- req,err:=http.NewRequest("GET",base()+path+"?"+q.Encode(),nil);if err!=nil{log.Fatal("invalid receipt request")}
+ endpoint,err:=localProbeURL(base());if err!=nil{cliFailure("local runtime URL required",2)}
+ req,err:=http.NewRequest("GET",endpoint+path+"?"+q.Encode(),nil);if err!=nil{log.Fatal("invalid receipt request")}
  if *app!=""{token:=os.Getenv("PUL_APP_TOKEN");if token==""{log.Fatal("PUL_APP_TOKEN required")};req.Header.Set("Authorization","Bearer "+token)}else{setAuth(req)}
- client:=&http.Client{Timeout:30*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+ client:=localHTTPClient(30*time.Second)
  resp,err:=client.Do(req);if err!=nil{log.Fatal("receipt request failed")};defer resp.Body.Close()
  if resp.StatusCode!=200{log.Fatalf("receipt request failed (HTTP %d)",resp.StatusCode)}
  if resp.Header.Get("X-PUL-Truncated")=="true"{log.Print("receipt result truncated; adjust filters or limit")}

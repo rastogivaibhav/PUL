@@ -12,6 +12,7 @@ import (
  "net/url"
  "os"
  "regexp"
+ "strconv"
  "strings"
  "time"
 
@@ -35,7 +36,8 @@ var probeOps=map[string]bool{
 var probeDigest=regexp.MustCompile("^[a-f0-9]{64}$")
 var probeReceipt=regexp.MustCompile("^rec_[0-9]+$")
 func localProbeURL(raw string)(string,error){
- u,err:=url.Parse(raw);if err!=nil||u.Scheme!="http"||u.User!=nil||u.Path!=""&&u.Path!="/"||u.RawQuery!=""||u.Fragment!=""||u.Port()==""{return "",fmt.Errorf("explicit local HTTP runtime required")}
+ u,err:=url.Parse(raw);if err!=nil||u.Scheme!="http"||u.User!=nil||u.Path!=""&&u.Path!="/"||u.RawQuery!=""||u.ForceQuery||u.Fragment!=""||u.Port()==""{return "",fmt.Errorf("explicit local HTTP runtime required")}
+ port,err:=strconv.Atoi(u.Port());if err!=nil||port<1||port>65535{return "",fmt.Errorf("invalid local port")}
  host:=u.Hostname();if host=="localhost"{host="127.0.0.1"}
  ip:=net.ParseIP(host);if ip==nil||!ip.IsLoopback(){return "",fmt.Errorf("loopback runtime required")}
  return "http://"+net.JoinHostPort(host,u.Port()),nil
@@ -52,7 +54,7 @@ func runProbe(ctx context.Context,endpoint,token string,req model.ExecutionReque
  body,err:=json.Marshal(req);if err!=nil||len(body)>1<<20{report.Reason="invalid_probe_input";return}
  request,err:=http.NewRequestWithContext(ctx,"POST",endpoint+"/v1/execute",bytes.NewReader(body));if err!=nil{report.Reason="invalid_probe_request";return}
  request.Header.Set("Content-Type","application/json");request.Header.Set("Authorization","Bearer "+token);request.Header.Set("X-PUL-App",req.Caller.App)
- client:=&http.Client{Timeout:90*time.Second,Transport:&http.Transport{Proxy:nil,DisableKeepAlives:true},CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+ client:=localHTTPClient(90*time.Second)
  response,err:=client.Do(request);if err!=nil{report.Reason="runtime_unavailable";return};defer response.Body.Close()
  if response.StatusCode==401||response.StatusCode==403||response.StatusCode==409||response.StatusCode==424{report.Reason="authorization_or_connection_not_ready";return}
  raw,err:=io.ReadAll(io.LimitReader(response.Body,(4<<20)+1))
