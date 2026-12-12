@@ -131,7 +131,6 @@ func(r *record) applyTokens(t tokenResponse,scopes []string){
 func(m *Manager) requireReauth(rec *record)error{
  rec.Status="reauth_required";rec.Token="";rec.RefreshToken="";rec.RefreshExpiresAt=nil;rec.Version++
  if err:=m.save(*rec);err!=nil{return fmt.Errorf("%w: credential state persistence failed",ErrReauth)}
- delete(m.refreshBlocked,rec.ID)
  return ErrReauth
 }
 // All lifecycle operations share a bounded per-connection lock stripe.
