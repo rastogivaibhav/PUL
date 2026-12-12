@@ -1,0 +1,8 @@
+package gmail
+import("testing";"net/http";"github.com/vaibhav/pul/internal/connector";"github.com/vaibhav/pul/internal/contracttest";"encoding/base64")
+func TestF08T01GmailContracts(t *testing.T){
+ 
+ contracttest.Run(t,func(client *http.Client)connector.Connector{c:=NewScoped("fixture-token");c.client=client;c.maxRetries=0;return c},[]contracttest.Case{{Operation:"email.gmail.search",Method:"GET",Host:"gmail.googleapis.com",Path:"/gmail/v1/users/me/messages",Auth:"Bearer fixture-token",Input:map[string]any{"query":"is:unread & fixture","page_token":"next+&token"},Query:map[string]string{"q":"is:unread & fixture","maxResults":"20","pageToken":"next+&token"},Status:200,Body:"{\"messages\":[],\"nextPageToken\":\"next\"}"},
+{Operation:"email.gmail.read",Method:"GET",Host:"gmail.googleapis.com",Path:"/gmail/v1/users/me/messages/abc123",Auth:"Bearer fixture-token",Input:map[string]any{"message_id":"abc123"},Query:nil,Status:200,Body:"{\"id\":\"abc123\"}"},
+{Operation:"email.gmail.draft",Method:"POST",Host:"gmail.googleapis.com",Path:"/gmail/v1/users/me/drafts",Auth:"Bearer fixture-token",Input:map[string]any{"to":"fixture@example.invalid","subject":"fixture","body":"body"},Query:nil,Status:200,Body:"{\"id\":\"draft1\"}",CheckBody:func(t *testing.T,p map[string]any){msg,ok:=p["message"].(map[string]any);if !ok{t.Fatal("draft message missing")};raw,ok:=msg["raw"].(string);if !ok{t.Fatal("draft MIME missing")};decoded,err:=base64.RawURLEncoding.DecodeString(raw);if err!=nil||string(decoded)!="To: fixture@example.invalid\r\nSubject: fixture\r\n\r\nbody"{t.Fatal("draft MIME mismatch")}}}})
+}
