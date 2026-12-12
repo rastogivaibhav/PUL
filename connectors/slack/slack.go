@@ -47,6 +47,7 @@ func (s *Slack) VerifyIdentity(ctx context.Context)(string,[]string,error){
 func (s *Slack) Provider() string { return "slack" }
 func (s *Slack) Operations() []model.Operation {
 	return []model.Operation{
+ {Name:"chat.slack.auth_test",Domain:"chat",Provider:"slack",Verb:"auth_test",Risk:model.RiskRead,ApprovalDefault:model.ApprovalNone,Description:"Verify Slack workspace identity (no message or channel reads)"},
 		{Name: "chat.slack.post_message", Domain: "chat", Provider: "slack", Verb: "post_message", Risk: model.RiskExternalWrite, ApprovalDefault: model.ApprovalRequired, Description: "Post Slack message", RequiredInput: []string{"channel", "text"}},
 		{Name: "chat.slack.create_channel", Domain: "chat", Provider: "slack", Verb: "create_channel", Risk: model.RiskAdmin, ApprovalDefault: model.ApprovalAlways, Description: "Create Slack channel", RequiredInput: []string{"name"}},
 	}
@@ -60,11 +61,13 @@ func (s *Slack) Execute(ctx context.Context, req model.ExecutionRequest) (map[st
 	if s.token == ""&&!s.scoped {
 		s.token = s.lookup("token")
 	}
-	if s.token==""&&s.scoped{return nil,fmt.Errorf("named credential missing")}
+	if s.token==""&&s.scoped{return nil,connector.ErrCredentialsMissing}
 	if s.token == "" {
+ if req.Mode=="live"{return nil,connector.ErrCredentialsMissing}
 		return map[string]any{"provider": "slack", "operation": req.Operation, "mode": "dry_run", "message": "set connector/slack/token secret or PUL_CONNECTOR_SLACK_TOKEN for live Slack calls"}, nil
 	}
 	switch req.Operation {
+ case "chat.slack.auth_test":return s.api(ctx,"auth.test",map[string]any{})
 	case "chat.slack.post_message":
 		if err := connector.Require(req.Input, "channel", "text"); err != nil {
 			return nil, err
@@ -106,9 +109,9 @@ func (s *Slack) api(ctx context.Context, method string, payload map[string]any) 
 		client.CheckRedirect = func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r)
 		if err != nil {
-			lastErr = err
-			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
-			continue
+			lastErr = connector.TransportError("slack")
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*250*time.Millisecond){break}
+ continue
 		}
 		raw,readErr := outbound.ReadBounded(resp.Body,128*1024)
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
@@ -119,16 +122,18 @@ func (s *Slack) api(ctx context.Context, method string, payload map[string]any) 
 			out = map[string]any{}
 		}
 		out["statusCode"] = resp.StatusCode
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("slack transient status %d", resp.StatusCode)
-			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
-			continue
+		if resp.StatusCode == http.StatusTooManyRequests {return nil,connector.HTTPError("slack",429)}
+ if resp.StatusCode >= 500 {
+			lastErr = connector.HTTPError("slack",resp.StatusCode)
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*300*time.Millisecond){break}
+ continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("slack status %d", resp.StatusCode)
+			return nil, connector.HTTPError("slack",resp.StatusCode)
 		}
 		if ok, _ := out["ok"].(bool); !ok {
-			return nil, fmt.Errorf("slack API rejected request")
+			switch out["error"]{case "invalid_auth","not_authed","token_revoked","account_inactive":return nil,connector.HTTPError("slack",401);case "missing_scope","no_permission","restricted_action":return nil,connector.HTTPError("slack",403);case "ratelimited":return nil,connector.HTTPError("slack",429)}
+ return nil,fmt.Errorf("slack API rejected request")
 		}
 		return out, nil
 	}

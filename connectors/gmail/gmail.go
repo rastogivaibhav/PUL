@@ -56,8 +56,9 @@ func (g *Gmail) Execute(ctx context.Context, req model.ExecutionRequest) (map[st
 		return nil, err
 	}
 	g.load()
-	if g.token==""&&g.scoped{return nil,fmt.Errorf("named credential missing")}
+	if g.token==""&&g.scoped{return nil,connector.ErrCredentialsMissing}
 	if g.token == "" {
+ if req.Mode=="live"{return nil,connector.ErrCredentialsMissing}
 		return map[string]any{"provider": "gmail", "operation": req.Operation, "mode": "dry_run", "message": "set connector/gmail/token encrypted secret or PUL_CONNECTOR_GMAIL_TOKEN for live Gmail calls; OAuth helper can store the access/refresh-token result into this binding"}, nil
 	}
 	switch req.Operation {
@@ -65,7 +66,8 @@ func (g *Gmail) Execute(ctx context.Context, req model.ExecutionRequest) (map[st
 		if err := connector.Require(req.Input, "query"); err != nil {
 			return nil, err
 		}
-		return g.api(ctx, "GET", "/gmail/v1/users/me/messages?q="+url.QueryEscape(connector.String(req.Input, "query")), nil)
+		q:=url.Values{"q":{connector.String(req.Input,"query")},"maxResults":{"20"}};if page:=connector.String(req.Input,"page_token");page!=""{q.Set("pageToken",page)}
+ return g.api(ctx,"GET","/gmail/v1/users/me/messages?"+q.Encode(),nil)
 	case "email.gmail.read":
 		if err := connector.Require(req.Input, "message_id"); err != nil {
 			return nil, err
@@ -125,9 +127,9 @@ func (g *Gmail) api(ctx context.Context, method, path string, payload any) (map[
 		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r)
 		if err != nil {
-			lastErr = err
-			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
-			continue
+			lastErr = connector.TransportError("gmail")
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*250*time.Millisecond){break}
+ continue
 		}
 		raw,readErr := outbound.ReadBounded(resp.Body,256*1024)
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
@@ -138,13 +140,14 @@ func (g *Gmail) api(ctx context.Context, method, path string, payload any) (map[
 			out = map[string]any{}
 		}
 		out["statusCode"] = resp.StatusCode
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("gmail transient status %d", resp.StatusCode)
-			time.Sleep(time.Duration(attempt+1) * 350 * time.Millisecond)
-			continue
+		if resp.StatusCode == http.StatusTooManyRequests {return nil,connector.HTTPError("gmail",429)}
+ if resp.StatusCode >= 500 {
+			lastErr = connector.HTTPError("gmail",resp.StatusCode)
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*350*time.Millisecond){break}
+ continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("gmail status %d", resp.StatusCode)
+			return nil, connector.HTTPError("gmail",resp.StatusCode)
 		}
 		return out, nil
 	}

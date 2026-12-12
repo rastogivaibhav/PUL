@@ -52,6 +52,7 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
 func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval string)(model.ExecutionResult,int){
  out,err:=c.Execute(ctx,req)
  if err!=nil {
+  if errors.Is(err,connector.ErrCredentialsMissing){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","credential_missing",nil,started,approval,424)}
   // The generic connector contract cannot prove whether the provider acted.
   return s.finish(req,op,dec,id,model.ExecUncertain,"attempted_unknown","","external outcome uncertain; reconcile before retrying",nil,started,approval,503)
  }

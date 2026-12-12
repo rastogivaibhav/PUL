@@ -6,6 +6,7 @@ import (
  "encoding/json"
  "fmt"
  "io"
+ "mime"
  "net/http"
  "os"
  "strings"
@@ -42,7 +43,8 @@ func(r *REST) Execute(ctx context.Context,req model.ExecutionRequest)(map[string
  // has no proxy, keepalive or redirects; injected clients are tests only.
  resp,err:=client.Do(httpReq);if err!=nil{return nil,fmt.Errorf("REST provider request failed")};defer resp.Body.Close()
  b,err:=outbound.ReadBounded(resp.Body,64<<10);if err!=nil{return nil,err}
- if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("REST provider status %d",resp.StatusCode)}
+ if resp.StatusCode<200||resp.StatusCode>=300{return nil,connector.HTTPError("rest",resp.StatusCode)}
+ media,_,_:=mime.ParseMediaType(resp.Header.Get("Content-Type"));if (media=="application/json"||strings.HasSuffix(media,"+json"))&&resp.StatusCode!=204&&!json.Valid(b){return nil,fmt.Errorf("invalid provider JSON response")}
  return map[string]any{"statusCode":resp.StatusCode,"body":string(b)},nil
 }
 func(r *REST) Health(context.Context)error{if os.Getenv("PUL_REST_ALLOWLIST")==""{return fmt.Errorf("PUL_REST_ALLOWLIST not configured")};return nil}
