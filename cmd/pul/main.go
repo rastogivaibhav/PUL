@@ -91,6 +91,7 @@ Commands:
   pul start [addr]
   pul status
   pul recording drift <baseline-schema.json> <observed-schema.json>
+  pul recording drift-upstream <baseline-schema.json> <https-url>
   pul fixture validate <catalog.json>
   pul fixture key <operation> --namespace <name> --input <json>
   pul test --mode mock|replay --fixtures <catalog.json>

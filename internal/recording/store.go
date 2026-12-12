@@ -53,6 +53,7 @@ func Open(dir,keyFile string,scope Scope,previousFile ...string)(*Store,error){
  s:=&Store{dir:dir,key:key,scope:scope}
  if len(previousFile)>1{return nil,ErrInvalid}
  if len(previousFile)==1&&previousFile[0]!=""{s.previous,err=readKey(previousFile[0]);if err!=nil||hmac.Equal(key,s.previous){return nil,ErrInvalid}}
+ if err=s.verifyDirectory();err!=nil{return nil,err}
  if _,err=s.Prune(time.Now().UTC());err!=nil{return nil,err}
  return s,nil
 }
@@ -161,4 +162,16 @@ func(r Record) ErrorCode()string{
 func(r Record) Output()map[string]any{
  result:=map[string]any{};if r.Observation.Count!=nil{result["count"]=*r.Observation.Count}
  return map[string]any{"mode":"replay","source":"recorded","simulated":true,"result":result}
+}
+
+// Refuse startup over legacy plaintext, unknown-key, malformed or unrelated files.
+// The operator must explicitly quarantine them; never silently delete unknown data.
+func(s *Store) verifyDirectory()error{
+ entries,err:=os.ReadDir(s.dir);if err!=nil||len(entries)>maxRecords{return ErrIntegrity}
+ for _,e:=range entries{
+  name:=e.Name();if len(name)!=69||name[64:]!=".json"||!hexKey.MatchString(name[:64]){return ErrIntegrity}
+  raw,err:=readRecord(filepath.Join(s.dir,name));if err!=nil{return ErrIntegrity}
+  valid:=false;for _,key:=range s.keys(){if _,err:=unseal(key,name[:64],raw);err==nil{valid=true;break}}
+  if !valid{return ErrIntegrity}
+ };return nil
 }

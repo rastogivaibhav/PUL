@@ -38,3 +38,10 @@ func TestF17ScopedPersistenceReplay(t *testing.T){
  if _,err=s.Replay(app,op,req,binding);err==nil{t.Fatal("expired record remained")}
  if _,err=os.Stat(path);!os.IsNotExist(err){t.Fatal("expired file still exists")}
 }
+
+func TestF17RejectLegacyRecordingAtStartup(t *testing.T){
+ root:=t.TempDir();dir:=filepath.Join(root,"records");if err:=os.Mkdir(dir,0700);err!=nil{t.Fatal(err)}
+ key:=filepath.Join(root,"key");if err:=os.WriteFile(key,[]byte(strings.Repeat("a",64)),0600);err!=nil{t.Fatal(err)}
+ if err:=os.WriteFile(filepath.Join(dir,strings.Repeat("b",64)+".json"),[]byte(`{"observation":{"count":12}}`),0600);err!=nil{t.Fatal(err)}
+ if _,err:=Open(dir,key,Scope{"app_a","example.read","example:local"});err==nil{t.Fatal("legacy plaintext accepted")}
+}
