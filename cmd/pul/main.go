@@ -123,6 +123,7 @@ Commands:
   pul receipts list [--app <id>] [--status <status>] [--limit <n>]
   pul receipts export --format jsonl --redacted [--app <id>]
   pul diagnostics
+  pul probe <read-operation> --allow-live-read --app <id> [--connection <provider:name>] [--input-file <json>]
   pul receipt show <receipt-id>
 
 Env:
@@ -180,6 +181,7 @@ func main() {
 	case "receipts":
   receiptsCmd(os.Args[2:])
  case "diagnostics":get("/v1/diagnostics")
+ case "probe":probeCmd(os.Args[2:])
 	case "receipt":
 		receiptCmd(os.Args[2:])
 	default:

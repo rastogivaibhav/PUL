@@ -57,7 +57,7 @@ func (p *Provider) key() (string, error) {
 			return string(b), nil
 		}
 	}
-	return "", fmt.Errorf("Companies House API key not configured")
+	return "",connector.ErrCredentialsMissing
 }
 func (p *Provider) Health(context.Context) error {
 	if p.name == "companies_house" {
@@ -81,7 +81,7 @@ func (p *Provider) Execute(ctx context.Context, req model.ExecutionRequest) (map
 	case "ons":
 		switch req.Operation {
 		case "economics.ons.datasets":
-			target = "https://api.beta.ons.gov.uk/v1/datasets?limit=10"
+			q:=url.Values{"limit":{"10"}};if offset:=input(req.Input,"offset");offset!=""{q.Set("offset",offset)};target="https://api.beta.ons.gov.uk/v1/datasets?"+q.Encode()
 		case "economics.ons.dataset":
 			id := input(req.Input, "dataset_id")
 			if !safeID.MatchString(id) {
@@ -113,7 +113,7 @@ func (p *Provider) Execute(ctx context.Context, req model.ExecutionRequest) (map
 			if q == "" || len(q) > 200 {
 				return nil, fmt.Errorf("invalid query")
 			}
-			target = "https://api.company-information.service.gov.uk/search/companies?" + url.Values{"q": {q}, "items_per_page": {"10"}}.Encode()
+			params:=url.Values{"q":{q},"items_per_page":{"10"}};if offset:=input(req.Input,"offset");offset!=""{params.Set("start_index",offset)};target="https://api.company-information.service.gov.uk/search/companies?"+params.Encode()
 		default:
 			return nil, fmt.Errorf("unsupported operation")
 		}
@@ -138,7 +138,7 @@ func (p *Provider) Execute(ctx context.Context, req model.ExecutionRequest) (map
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return nil, fmt.Errorf("%s returned HTTP %d", p.name, res.StatusCode)
+		return nil,connector.HTTPError(p.name,res.StatusCode)
 	}
 	const max = 2 << 20
 	b, err := io.ReadAll(io.LimitReader(res.Body, max+1))

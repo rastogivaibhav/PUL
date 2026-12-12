@@ -44,6 +44,7 @@ func (j *Jira) Execute(ctx context.Context, req model.ExecutionRequest) (map[str
 	}
 	j.load()
 	if j.baseURL == "" || j.email == "" || j.token == "" {
+ if req.Mode=="live"{return nil,connector.ErrCredentialsMissing}
 		return map[string]any{"provider": "jira", "operation": req.Operation, "mode": "dry_run", "message": "set connector/jira/base_url, email, token secrets for live Jira calls"}, nil
 	}
 	switch req.Operation {
@@ -85,7 +86,8 @@ func (j *Jira) search(ctx context.Context, req model.ExecutionRequest) (map[stri
 	if err := connector.Require(req.Input, "jql"); err != nil {
 		return nil, err
 	}
-	return j.api(ctx, "GET", "/rest/api/3/search?jql="+url.QueryEscape(connector.String(req.Input, "jql")), nil)
+	q:=url.Values{"jql":{connector.String(req.Input,"jql")},"maxResults":{"20"},"fields":{"summary,status"}};if page:=connector.String(req.Input,"page_token");page!=""{q.Set("nextPageToken",page)}
+ return j.api(ctx,"GET","/rest/api/3/search/jql?"+q.Encode(),nil)
 }
 func (j *Jira) create(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
 	if err := connector.Require(req.Input, "project", "summary", "issueType"); err != nil {
@@ -93,7 +95,7 @@ func (j *Jira) create(ctx context.Context, req model.ExecutionRequest) (map[stri
 	}
 	fields := map[string]any{"project": map[string]any{"key": connector.String(req.Input, "project")}, "summary": connector.String(req.Input, "summary"), "issuetype": map[string]any{"name": connector.String(req.Input, "issueType")}}
 	if d := connector.String(req.Input, "description"); d != "" {
-		fields["description"] = d
+		paragraphs:=[]any{};for _,line:=range strings.Split(strings.ReplaceAll(d,"\r\n","\n"),"\n"){paragraph:=map[string]any{"type":"paragraph"};if line!=""{paragraph["content"]=[]any{map[string]any{"type":"text","text":line}}};paragraphs=append(paragraphs,paragraph)};fields["description"]=map[string]any{"type":"doc","version":1,"content":paragraphs}
 	}
 	return j.api(ctx, "POST", "/rest/api/3/issue", map[string]any{"fields": fields})
 }
@@ -132,26 +134,28 @@ func (j *Jira) api(ctx context.Context, method, path string, payload any) (map[s
 		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r)
 		if err != nil {
-			lastErr = err
-			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
-			continue
+			lastErr = connector.TransportError("jira")
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*250*time.Millisecond){break}
+ continue
 		}
 		raw,readErr := outbound.ReadBounded(resp.Body,256*1024)
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
-		var out map[string]any
+		if resp.StatusCode==204&&method=="POST"&&strings.HasSuffix(path,"/transitions")&&len(raw)==0{return map[string]any{"statusCode":204},nil}
+ var out map[string]any
 		decodeErr := json.Unmarshal(raw, &out)
  if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
 		if out == nil {
 			out = map[string]any{}
 		}
 		out["statusCode"] = resp.StatusCode
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("jira transient status %d", resp.StatusCode)
-			time.Sleep(time.Duration(attempt+1) * 350 * time.Millisecond)
-			continue
+		if resp.StatusCode == http.StatusTooManyRequests {return nil,connector.HTTPError("jira",429)}
+ if resp.StatusCode >= 500 {
+			lastErr = connector.HTTPError("jira",resp.StatusCode)
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*350*time.Millisecond){break}
+ continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("jira status %d", resp.StatusCode)
+			return nil, connector.HTTPError("jira",resp.StatusCode)
 		}
 		return out, nil
 	}

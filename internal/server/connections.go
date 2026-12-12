@@ -20,7 +20,7 @@ func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,
   return s.connections.ResolveBound(ctx,req.Connection,app,op)
  }
  if s.requireNamed&&os.Getenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS")!="true"{
-  switch req.Operation{case "economics.ons.datasets","economics.ons.dataset","environment.ea.latest_readings":default:return nil,"",errors.New("named connection required; unsupported legacy providers require explicit compatibility opt-in")}
+  switch req.Operation{case "economics.ons.datasets","economics.ons.dataset","environment.ea.latest_readings","api.rest.get":default:return nil,"",errors.New("named connection required; unsupported legacy providers require explicit compatibility opt-in")}
  }
  c,ok:=s.reg.ConnectorForOperation(req.Operation);if !ok{return nil,"",errors.New("connector unavailable")};return c,"legacy-unversioned",nil
 }

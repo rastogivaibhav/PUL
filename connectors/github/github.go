@@ -60,9 +60,10 @@ func (g *GitHub) Execute(ctx context.Context, req model.ExecutionRequest) (map[s
 	if err := connector.MustMatch(req, "repo.github."); err != nil {
 		return nil, err
 	}
-	if g.token==""&&g.scoped{return nil,fmt.Errorf("named credential missing")}
+	if g.token==""&&g.scoped{return nil,connector.ErrCredentialsMissing}
  if g.token == "" {g.token = g.lookupToken()}
 	if g.token == "" {
+ if req.Mode=="live"{return nil,connector.ErrCredentialsMissing}
 		return map[string]any{"provider": "github", "operation": req.Operation, "mode": "dry_run", "message": "set connector/github/token secret or PUL_CONNECTOR_GITHUB_TOKEN for live GitHub calls"}, nil
 	}
 	switch req.Operation {
@@ -111,9 +112,9 @@ func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map
 		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r.Clone(ctx))
 		if err != nil {
-			lastErr = err
-			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
-			continue
+			lastErr = connector.TransportError("github")
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*200*time.Millisecond){break}
+ continue
 		}
 		b,readErr := outbound.ReadBounded(resp.Body,256*1024)
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
@@ -121,15 +122,16 @@ func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map
 		decodeErr := json.Unmarshal(b, &out)
  if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
 		if resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0" {
-			return nil, fmt.Errorf("github rate limit exceeded; reset=%s", resp.Header.Get("X-RateLimit-Reset"))
+			return nil,connector.HTTPError("github",429)
 		}
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("github transient status %d", resp.StatusCode)
-			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
-			continue
+		if resp.StatusCode == http.StatusTooManyRequests {return nil,connector.HTTPError("github",429)}
+ if resp.StatusCode >= 500 {
+			lastErr = connector.HTTPError("github",resp.StatusCode)
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*300*time.Millisecond){break}
+ continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("github status %d", resp.StatusCode)
+			return nil, connector.HTTPError("github",resp.StatusCode)
 		}
 		if out == nil {
 			out = map[string]any{}
@@ -143,7 +145,8 @@ func (g *GitHub) search(ctx context.Context, req model.ExecutionRequest) (map[st
 	if err := connector.Require(req.Input, "query"); err != nil {
 		return nil, err
 	}
-	return g.api(ctx, "GET", "/search/code?q="+url.QueryEscape(connector.String(req.Input, "query")), nil)
+	q:=url.Values{"q":{connector.String(req.Input,"query")},"per_page":{"10"}};if page:=connector.String(req.Input,"page");page!=""{q.Set("page",page)}
+ return g.api(ctx,"GET","/search/code?"+q.Encode(),nil)
 }
 func (g *GitHub) createIssue(ctx context.Context, req model.ExecutionRequest) (map[string]any, error) {
 	if err := connector.Require(req.Input, "owner", "repo", "title"); err != nil {
@@ -160,4 +163,4 @@ func (g *GitHub) commentIssue(ctx context.Context, req model.ExecutionRequest) (
 	payload := map[string]any{"body": connector.String(req.Input, "body")}
 	return g.api(ctx, "POST", fmt.Sprintf("/repos/%s/%s/issues/%s/comments", connector.String(req.Input, "owner"), connector.String(req.Input, "repo"), n), payload)
 }
-func (g *GitHub) Health(ctx context.Context) error { return nil }
+func (g *GitHub) Health(ctx context.Context) error {if g.token!=""||!g.scoped&&g.lookupToken()!=""{return nil};return connector.ErrCredentialsMissing}

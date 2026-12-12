@@ -17,12 +17,13 @@ func safePolicy(dec string)string{switch dec{case "allow":return "policy allowed
 func errorCode(status model.ExecutionStatus,decision,message string)string{
  if status==model.ExecUncertain{return "outcome_uncertain"}
  if message=="reauth_required"{return "reauth_required"}
+ if message=="credential_missing"{return "credential_missing"}
  if decision=="deny"{return "policy_denied"}
  switch status{case model.ExecRejected:return "approval_rejected";case model.ExecExpired:return "approval_expired";case model.ExecCancelled:return "approval_cancelled";default:return "execution_failed"}
 }
 func safeError(r model.Receipt)string{
  if r.Error==""&&r.ErrorCode==""{return ""}
- switch r.ErrorCode{case "outcome_uncertain":return "external outcome uncertain; reconcile before retrying";case "reauth_required":return "reauth_required";case "policy_denied":return "policy denied";case "approval_rejected":return "approval rejected";case "approval_expired":return "approval expired";case "approval_cancelled":return "approval cancelled";case "execution_failed":return "execution failed"}
+ switch r.ErrorCode{case "outcome_uncertain":return "external outcome uncertain; reconcile before retrying";case "reauth_required":return "reauth_required";case "credential_missing":return "credential_missing";case "policy_denied":return "policy denied";case "approval_rejected":return "approval rejected";case "approval_expired":return "approval expired";case "approval_cancelled":return "approval cancelled";case "execution_failed":return "execution failed"}
  if r.ExecutionStatus==model.ExecUncertain{return "external outcome uncertain; reconcile before retrying"}
  return "execution failed"
 }

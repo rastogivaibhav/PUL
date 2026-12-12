@@ -44,6 +44,7 @@ func (s *ServiceNow) Execute(ctx context.Context, req model.ExecutionRequest) (m
 	}
 	s.load()
 	if s.base == "" || s.user == "" || s.pass == "" {
+ if req.Mode=="live"{return nil,connector.ErrCredentialsMissing}
 		return map[string]any{"provider": "servicenow", "operation": req.Operation, "mode": "dry_run", "message": "set connector/servicenow/base_url,user,password encrypted secrets for live ServiceNow calls"}, nil
 	}
 	table := "incident"
@@ -55,7 +56,8 @@ func (s *ServiceNow) Execute(ctx context.Context, req model.ExecutionRequest) (m
 		if err := connector.Require(req.Input, "query"); err != nil {
 			return nil, err
 		}
-		return s.api(ctx, "GET", "/api/now/table/"+table+"?sysparm_query="+url.QueryEscape(connector.String(req.Input, "query"))+"&sysparm_limit=20", nil)
+		q:=url.Values{"sysparm_query":{connector.String(req.Input,"query")},"sysparm_limit":{"20"}};if offset:=connector.String(req.Input,"offset");offset!=""{q.Set("sysparm_offset",offset)}
+ return s.api(ctx,"GET","/api/now/table/"+table+"?"+q.Encode(),nil)
 	case strings.HasSuffix(req.Operation, ".create"):
 		if err := connector.Require(req.Input, "short_description"); err != nil {
 			return nil, err
@@ -129,9 +131,9 @@ func (s *ServiceNow) api(ctx context.Context, method, path string, payload any) 
 		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(r)
 		if err != nil {
-			lastErr = err
-			time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
-			continue
+			lastErr = connector.TransportError("servicenow")
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*250*time.Millisecond){break}
+ continue
 		}
 		raw,readErr := outbound.ReadBounded(resp.Body,256*1024)
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
@@ -142,13 +144,14 @@ func (s *ServiceNow) api(ctx context.Context, method, path string, payload any) 
 			out = map[string]any{"body": string(raw)}
 		}
 		out["statusCode"] = resp.StatusCode
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("servicenow transient status %d", resp.StatusCode)
-			time.Sleep(time.Duration(attempt+1) * 350 * time.Millisecond)
-			continue
+		if resp.StatusCode == http.StatusTooManyRequests {return nil,connector.HTTPError("servicenow",429)}
+ if resp.StatusCode >= 500 {
+			lastErr = connector.HTTPError("servicenow",resp.StatusCode)
+			if !connector.WaitRetry(ctx,attempt,retries,time.Duration(attempt+1)*350*time.Millisecond){break}
+ continue
 		}
 		if resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("servicenow status %d", resp.StatusCode)
+			return nil, connector.HTTPError("servicenow",resp.StatusCode)
 		}
 		return out, nil
 	}
