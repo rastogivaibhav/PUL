@@ -43,5 +43,8 @@ with tempfile.NamedTemporaryFile(mode="w", dir=audit_dir, prefix="pul-audit-", s
 with open(os.environ["GITHUB_OUTPUT"], "a") as f:
     f.write("audit_path=%s\n" % audit.name)
 print(json.dumps(r, sort_keys=True))
+expected = os.environ.get("PUL_CI_EXPECTED", "")
+if expected and (not expected.isascii() or not expected.isdecimal() or len(expected) > 3 or not 1 <= int(expected) <= 512 or r["passed"] != int(expected)):
+    sys.exit("PUL gate failed: runtime assertion count mismatch")
 sys.exit(int(sys.argv[3]))
 PY

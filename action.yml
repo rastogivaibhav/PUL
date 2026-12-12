@@ -7,6 +7,10 @@ inputs:
   mode:
     description: Explicit mock or replay mode
     required: true
+  expected_passed:
+    description: Optional independent expected number of passed runtime assertions
+    required: false
+    default: ''
 outputs:
   passed:
     description: Number of successful fixture assertions
@@ -28,5 +32,6 @@ runs:
       shell: bash
       env:
         PUL_CI_MODE: ${{ inputs.mode }}
+        PUL_CI_EXPECTED: ${{ inputs.expected_passed }}
         PUL_CI_FIXTURES: ${{ inputs.fixtures }}
       run: bash "$GITHUB_ACTION_PATH/scripts/ci/offline-gate.sh"
