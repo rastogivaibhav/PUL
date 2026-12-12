@@ -1,0 +1,25 @@
+name: F13 network-isolated replay
+on:
+  push:
+    branches: [feature/pul-next-F13-replay]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F13-replay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          go test -c -o /tmp/pul-replay-server.test ./internal/server
+          go test -c -o /tmp/pul-replay-cli.test ./cmd/pul
+          sudo unshare --net setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups sh -eux -c 'ip -o link show; test "$(ip -o link show | wc -l)" = 1; ip -o link show lo; test -z "$(ip route show)"; /tmp/pul-replay-server.test -test.v -test.run "^TestF13"; /tmp/pul-replay-cli.test -test.v -test.run "^TestF13"'
