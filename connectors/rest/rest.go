@@ -51,8 +51,7 @@ func (r *REST) Execute(ctx context.Context, req model.ExecutionRequest) (map[str
 		return nil, bad(req.Operation)
 	}
 	var lastErr error
-	retries := r.maxRetries
-	if method != "GET" { retries=0 }
+	retries := 0 // generic URLs have no documented safe retry semantics
 	for attempt := 0; attempt <= retries; attempt++ {
 		var rdr io.Reader
 		if body != nil {
@@ -79,7 +78,7 @@ func (r *REST) Execute(ctx context.Context, req model.ExecutionRequest) (map[str
 			httpReq.Header.Set("authorization", "Bearer "+token)
 		}
 		client := *r.client
-		if method!="GET"{client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+		client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
 		resp, err := client.Do(httpReq)
 		if err != nil {
 			lastErr = err

@@ -107,6 +107,7 @@ func decodeRequest(w http.ResponseWriter, r *http.Request, v any) bool {
 		}
 		return false
 	}
+	if err:=validateExecutionJSON(body);err!=nil {write(w,http.StatusBadRequest,map[string]string{"error":"ambiguous or unsupported JSON"});return false}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if err := dec.Decode(v); err != nil {
 		write(w, http.StatusBadRequest, map[string]string{"error":"invalid JSON"})

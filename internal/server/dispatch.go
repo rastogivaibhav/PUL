@@ -17,7 +17,8 @@ func uncertain(id,mode string)model.ExecutionResult{
 func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,status model.ExecutionStatus,effect,summary,message string,out map[string]any,started time.Time,approval string,code int)(model.ExecutionResult,int){
  rec:=s.buildReceipt(id,req,op,dec,status,summary,message,started,approval)
  rec.ProviderEffect=effect
- if status==model.ExecSimulated||effect=="none_simulated"{rec.Mode="simulated"}
+ if rec.Mode==""{rec.Mode="live"}
+ if status==model.ExecSimulated{rec.Mode="mock";if out["mode"]=="replay"{rec.Mode="replay"}}
  if err:=s.st.SaveReceipt(rec);err!=nil{
   if effect!="not_attempted"{return uncertain(id,req.Mode),http.StatusServiceUnavailable}
   return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"execution evidence persistence failed"},500

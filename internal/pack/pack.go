@@ -199,7 +199,9 @@ func (p *PackConnector) executeREST(ctx context.Context, spec OperationSpec, req
 	if requiresAuth(p.manifest) && token == "" {
 		return map[string]any{"provider": p.manifest.Provider, "operation": req.Operation, "mode": "dry_run", "maturity": spec.Maturity, "message": "set " + tokenEnvName(p.manifest.Provider) + " for live pack execution", "url": endpoint, "method": method}, nil
 	}
-	resp, err := p.client.Do(httpReq)
+	client := *p.client
+	client.CheckRedirect = func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		return nil, err
 	}
