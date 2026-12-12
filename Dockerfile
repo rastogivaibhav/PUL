@@ -11,6 +11,8 @@ WORKDIR /home/pul
 COPY --from=build /out/pul /usr/local/bin/pul
 COPY --from=build /src/pul-integrations /opt/pul/integrations
 ENV PUL_PACKS_DIR=/opt/pul/integrations
+# Container networking is an explicit exception; start still requires operator token.
+ENV PUL_ALLOW_NETWORK_LISTEN=true
 EXPOSE 8080
 ENTRYPOINT ["pul"]
 CMD ["start", ":8080"]

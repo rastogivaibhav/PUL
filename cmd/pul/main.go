@@ -1,13 +1,17 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+ "net"
+ "os/signal"
+ "syscall"
+ "sync"
+ "errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,16 +85,18 @@ func usage() {
 	fmt.Println(`PUL - Portable Utility Layer
 
 Commands:
-  pul init
+  pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul stop
+  pul doctor --json [--app <id> --connection <name>]
   pul store import-json <legacy-file>
   pul store backup <backup-file>
   pul store restore <backup-file>
 
-  pul app register <name>
+  pul app register <name> --token-file <newfile>
   pul app list
-  pul app rotate <app-id>
+  pul app rotate <app-id> --token-file <newfile>
   pul app revoke <app-id>
   pul app allow <app-id> <operation>
   pul app deny <app-id> <operation>
@@ -103,7 +109,7 @@ Commands:
   pul connection migrate <provider:name> --app <app-id>
   pul connector list
   pul connector test <provider>
-  pul connector auth set <provider> --stdin [--base-url <url>] [--email <email>] [--user <user>] [--password <password>]
+  pul connector auth set <provider> --stdin
 
   pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]
   pul catalog import-dir --source <apps-dir> --out <packs-dir>
@@ -115,7 +121,7 @@ Commands:
   pul operation list
   pul operation describe <operation>
 
-  pul run <operation> --app <app-id> --input '<json>' [--connection github:name] [--idempotency-key <key>]
+  pul run <operation> --app <app-id> --input '<json>' [--connection github:name] [--idempotency-key <key>] [--mode live]
 
   pul approvals list
   pul approve <approval-id>
@@ -147,13 +153,16 @@ func main() {
 		usage()
 		return
 	}
-	switch os.Args[1] {
+	if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
+ switch os.Args[1] {
 	case "init":
 		initCmd()
 	case "start":
 		startCmd()
 	case "status":
-		get("/health")
+  get("/ready")
+ case "stop":post("/v1/runtime/stop",map[string]any{})
+ case "doctor":doctorCmd(os.Args[2:])
 	case "store":
 		storeCmd(os.Args[2:])
 	case "app":
@@ -189,6 +198,8 @@ func main() {
 	}
 }
 func initCmd() {
+ args:=os.Args[2:];if len(args)!=0&&(len(args)!=2||args[0]!="--operator-token-file"){cliFailure("invalid init arguments",2)}
+ if len(args)==2{if err:=writeNewToken(args[1],model.GenerateToken());err!=nil{cliFailure("cannot create protected operator token file",7)}}
  defer acquireVaultLease()()
 	st, mode, err := openStore()
 	if err != nil { log.Fatal(err) }
@@ -199,14 +210,16 @@ func initCmd() {
 }
 func startCmd() {
  defer acquireVaultLease()()
-	addr := "127.0.0.1:8080"
-	if len(os.Args) > 2 {
-		addr = os.Args[2]
-	}
+ addr:="127.0.0.1:8080"
+ if len(os.Args)>3{cliFailure("invalid start arguments",2)}
+ if len(os.Args)==3{addr=os.Args[2]}
+ if os.Getenv("PUL_ADMIN_TOKEN")==""{cliFailure("operator credential required for local startup",3)}
+ host,port,err:=net.SplitHostPort(addr);if err!=nil||port==""{cliFailure("invalid listen address",2)}
+ if host=="localhost"{host="127.0.0.1";addr=net.JoinHostPort(host,port)}
+ ip:=net.ParseIP(host);if ip==nil||!ip.IsLoopback(){if os.Getenv("PUL_ALLOW_NETWORK_LISTEN")!="true"{cliFailure("non-loopback listener requires explicit container/network opt-in",2)}}
 	st, mode, err := openStore()
-	if err != nil {
-		log.Fatal(err)
-	}
+ if err != nil {cliFailure("local store unavailable",7)}
+ if closer,ok:=st.(io.Closer);ok{defer closer.Close()}
 	if recovery,ok:=st.(interface{RecoverInterrupted(context.Context)error});ok{if err:=recovery.RecoverInterrupted(context.Background());err!=nil{log.Fatal(err)}}
 	secrets:=localSecrets()
  var manager *connections.Manager
@@ -219,10 +232,18 @@ func startCmd() {
    if err:=manager.ConfigureGitHubOAuth(connections.OAuthConfig{ClientID:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_ID"),ClientSecret:os.Getenv("PUL_GITHUB_OAUTH_CLIENT_SECRET"),RedirectURI:redirect});err!=nil{log.Fatal(err)}
   }
  }
- srv := server.NewWithConnections(st,registry(secrets),manager)
-	fmt.Println("PUL runtime listening on", addr, "store=", mode)
-	httpServer := &http.Server{Addr:addr, Handler:srv.Handler(), ReadHeaderTimeout:5*time.Second, ReadTimeout:15*time.Second, IdleTimeout:60*time.Second, MaxHeaderBytes:32<<10}
-	log.Fatal(httpServer.ListenAndServe())
+ srv:=server.NewWithConnections(st,registry(secrets),manager)
+ stop:=make(chan struct{});var once sync.Once
+ srv.EnableShutdown(func(){once.Do(func(){close(stop)})})
+ listener,err:=net.Listen("tcp",addr);if err!=nil{cliFailure("local listener unavailable",7)}
+ fmt.Println("PUL runtime listening on",listener.Addr(),"store=",mode)
+ httpServer:=&http.Server{Handler:srv.Handler(),ReadHeaderTimeout:5*time.Second,ReadTimeout:15*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:32<<10}
+ serveErr:=make(chan error,1);go func(){serveErr<-httpServer.Serve(listener)}()
+ ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer cancel()
+ select{case err:=<-serveErr:if !errors.Is(err,http.ErrServerClosed){cliFailure("runtime listener failed",7)};return;case <-ctx.Done():case <-stop:}
+ shutdown,cancelShutdown:=context.WithTimeout(context.Background(),90*time.Second);defer cancelShutdown()
+ if err:=httpServer.Shutdown(shutdown);err!=nil{_ = httpServer.Close();cliFailure("shutdown incomplete; reconcile interrupted executions before retry",7)}
+ fmt.Println("PUL stopped")
 }
 
 func defaultSQLitePath() string {
@@ -274,36 +295,11 @@ func base() string {
 	}
 	return defaultURL
 }
-func get(path string) {
-	req, err := http.NewRequest("GET", base()+path, nil)
-	if err != nil {
-		log.Fatal(err)
-	}
-	setAuth(req)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer resp.Body.Close()
-	copyPretty(resp.Body)
-}
-func post(path string, v any) {
-	b, _ := json.Marshal(v)
-	req, err := http.NewRequest("POST", base()+path, bytes.NewReader(b))
-	if err != nil {
-		log.Fatal(err)
-	}
-	req.Header.Set("content-type", "application/json")
-	setAuth(req)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer resp.Body.Close()
-	copyPretty(resp.Body)
-}
+func get(path string){cliRequest("GET",path,nil)}
+func post(path string,v any){cliRequest("POST",path,v)}
 func setAuth(req *http.Request) {
-	if req.URL.Path == "/v1/execute" || req.URL.Path == "/mcp/call" {
+	if req.URL.Path=="/health"||req.URL.Path=="/ready"{return}
+ if req.URL.Path == "/v1/execute" || req.URL.Path == "/mcp/call" {
 		if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -331,19 +327,13 @@ func appCmd(args []string) {
 		return
 	}
 	switch args[0] {
-	case "register":
-		if len(args) < 2 {
-			log.Fatal("missing app name")
-		}
-		name := args[1]
-		id := "app_" + strings.ToLower(strings.ReplaceAll(name, " ", "_"))
-		post("/v1/apps", model.App{ID: id, Name: name, Environment: "local", Status: "active", AllowedOperations: []string{}, DeniedOperations: []string{}, ApprovalRequired: []string{}})
-	case "list":
-		get("/v1/apps")
-	case "rotate", "revoke":
-		if len(args) != 2 { log.Fatal("app id required") }
-		post("/v1/apps/"+args[1]+"/"+args[0], map[string]any{})
-	case "policy":
+ case "register","rotate":
+  if len(args)!=4||args[2]!="--token-file"{cliFailure("registration or rotation requires --token-file <newfile>",2)}
+  if args[0]=="register"{name:=args[1];id:="app_"+strings.ToLower(strings.ReplaceAll(name," ","_"));issueAppToken("/v1/apps",model.App{ID:id,Name:name,Environment:"local",Status:"active",AllowedOperations:[]string{},DeniedOperations:[]string{},ApprovalRequired:[]string{}},args[3])
+  }else{if !safeAppID(args[1]){cliFailure("invalid app ID",2)};issueAppToken("/v1/apps/"+args[1]+"/rotate",map[string]any{},args[3])}
+ case "list":get("/v1/apps")
+ case "revoke":if len(args)!=2||!safeAppID(args[1]){cliFailure("app ID required",2)};post("/v1/apps/"+args[1]+"/revoke",map[string]any{})
+ 	case "policy":
  if len(args)!=3{log.Fatal("usage: pul app policy <app-id> <rules.json>")};raw,err:=os.ReadFile(args[2]);if err!=nil{log.Fatal(err)};if !json.Valid(raw){log.Fatal("invalid policy JSON")};post("/v1/apps/"+args[1]+"/policy",json.RawMessage(raw))
  case "allow", "deny", "undeny", "approval-required":
 		if len(args) < 3 {
@@ -392,50 +382,12 @@ func opsCmd(args []string) {
 	}
 	usage()
 }
-func runCmd(args []string) {
-	if len(args) < 1 {
-		log.Fatal("missing operation")
-	}
-	op := args[0]
-	app := ""
-	idem := ""
-	connection := ""
-	input := map[string]any{}
-	for i := 1; i < len(args); i++ {
-		switch args[i] {
-		case "--app":
-			if i+1 < len(args) {
-				app = args[i+1]
-				i++
-			}
-		case "--input":
-			if i+1 < len(args) {
-				raw := args[i+1]
-				if strings.HasPrefix(raw, "@") {
-					b, err := os.ReadFile(strings.TrimPrefix(raw, "@"))
-					if err != nil {
-						log.Fatal(err)
-					}
-					raw = string(b)
-				}
-				if err := json.Unmarshal([]byte(raw), &input); err != nil {
-					log.Fatal(err)
-				}
-				i++
-			}
-		case "--connection":
-			if i+1<len(args){connection=args[i+1];i++}
-		case "--idempotency-key":
-			if i+1 < len(args) {
-				idem = args[i+1]
-				i++
-			}
-		}
-	}
-	if app == "" {
-		log.Fatal("--app required")
-	}
-	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app}, IdempotencyKey: idem,Connection:connection})
+func runCmd(args []string){
+ req,err:=parseRunArgs(args)
+ if err!=nil{cliFailure("invalid execution arguments",2)}
+ result,code:=runLocalExecution(context.Background(),base(),os.Getenv("PUL_APP_TOKEN"),req)
+ json.NewEncoder(os.Stdout).Encode(result)
+ if code!=0{os.Exit(code)}
 }
 func approvalsCmd(args []string) {
 	if len(args) == 0 || args[0] == "list" {

@@ -127,3 +127,13 @@ func(m *Manager) MigrateVault(ctx context.Context,spec Connection)(Connection,er
  if err!=nil||!exists||!validToken(string(raw)){return Connection{},errors.New("legacy vault credential unavailable")}
  return m.Create(ctx,spec,string(raw))
 }
+
+// LocalStatus inspects only stored metadata. Never refresh or call provider.
+func(m *Manager) LocalStatus(id,app string,now time.Time)string{
+ defer m.lock(id)()
+ rec,err:=m.load(id);if err!=nil||app!=""&&rec.AppID!=app{return "missing"}
+ if rec.Status!="active"{return "inactive"}
+ if rec.ExpiresAt!=nil&&!now.Before(*rec.ExpiresAt){return "expired"}
+ if !validToken(rec.Token){return "missing"}
+ return "configured"
+}

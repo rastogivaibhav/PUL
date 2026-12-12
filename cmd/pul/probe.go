@@ -52,7 +52,7 @@ func runProbe(ctx context.Context,endpoint,token string,req model.ExecutionReque
  body,err:=json.Marshal(req);if err!=nil||len(body)>1<<20{report.Reason="invalid_probe_input";return}
  request,err:=http.NewRequestWithContext(ctx,"POST",endpoint+"/v1/execute",bytes.NewReader(body));if err!=nil{report.Reason="invalid_probe_request";return}
  request.Header.Set("Content-Type","application/json");request.Header.Set("Authorization","Bearer "+token);request.Header.Set("X-PUL-App",req.Caller.App)
- client:=&http.Client{Timeout:90*time.Second,Transport:&http.Transport{Proxy:nil,DisableKeepAlives:true},CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+ client:=localHTTPClient(90*time.Second)
  response,err:=client.Do(request);if err!=nil{report.Reason="runtime_unavailable";return};defer response.Body.Close()
  if response.StatusCode==401||response.StatusCode==403||response.StatusCode==409||response.StatusCode==424{report.Reason="authorization_or_connection_not_ready";return}
  raw,err:=io.ReadAll(io.LimitReader(response.Body,(4<<20)+1))
