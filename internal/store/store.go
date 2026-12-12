@@ -16,6 +16,7 @@ type State struct {
 	Receipts    map[string]model.Receipt         `json:"receipts"`
 	Approvals   map[string]model.ApprovalRequest `json:"approvals"`
 	Idempotency map[string]string                `json:"idempotency"`
+ Events []model.ReceiptEvent `json:"receiptEvents,omitempty"`
 }
 type Store struct {
 	mu    sync.Mutex
@@ -24,7 +25,7 @@ type Store struct {
 }
 
 func New(path string) (*Store, error) {
-	s := &Store{path: path, state: State{map[string]model.App{}, map[string]model.Receipt{}, map[string]model.ApprovalRequest{}, map[string]string{}}}
+	s := &Store{path: path, state: State{Apps:map[string]model.App{}, Receipts:map[string]model.Receipt{}, Approvals:map[string]model.ApprovalRequest{}, Idempotency:map[string]string{}}}
 	if err:=os.MkdirAll(filepath.Dir(path),0700);err!=nil{return nil,err}
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, &s.state); err != nil { return nil, err }
@@ -55,7 +56,7 @@ func (s *Store) rebuildIdempotencyIndex() error {
  index:=map[string]string{}
  changed:=false
  for id,receipt:=range s.state.Receipts{
-  if receipt.ExecutionStatus==model.ExecInProgress{receipt.ExecutionStatus=model.ExecUncertain;receipt.ProviderEffect="attempted_unknown";receipt.Error="interrupted execution; reconcile before retrying";s.state.Receipts[id]=receipt;changed=true}
+  if receipt.ExecutionStatus==model.ExecInProgress{receipt.ExecutionStatus=model.ExecUncertain;receipt.ProviderEffect="attempted_unknown";receipt.Error="interrupted execution; reconcile before retrying";s.state.Receipts[id]=receipt;s.state.Events=append(s.state.Events,model.EventFor(receipt));changed=true}
   if receipt.IdempotencyKey==""{continue}
   scoped:=idempotencyIndexKey(receipt.App,receipt.IdempotencyKey)
   if prior,exists:=index[scoped];exists&&prior!=receipt.ID{return errors.New("ambiguous legacy idempotency index")}
@@ -135,12 +136,15 @@ func (s *Store) SaveReceipt(r model.Receipt) error {
 	defer s.mu.Unlock()
 	if r.IdempotencyKey!="" {if id,ok:=s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)];ok&&id!=r.ID{return errors.New("idempotency key already bound")}}
 	old, existed:=s.state.Receipts[r.ID]
+ if !existed&&len(s.state.Receipts)>=model.EvidenceLimit(){return model.ErrEvidenceQuota}
+ eventCount:=len(s.state.Events)
 	s.applyReceipt(r)
-	if err:=s.save();err!=nil{if existed{s.state.Receipts[r.ID]=old}else{delete(s.state.Receipts,r.ID)};if r.IdempotencyKey!=""&&!existed{delete(s.state.Idempotency,idempotencyIndexKey(r.App,r.IdempotencyKey))};return err}
+	if err:=s.save();err!=nil{s.state.Events=s.state.Events[:eventCount];if existed{s.state.Receipts[r.ID]=old}else{delete(s.state.Receipts,r.ID)};if r.IdempotencyKey!=""&&!existed{delete(s.state.Idempotency,idempotencyIndexKey(r.App,r.IdempotencyKey))};return err}
 	return nil
 }
 func (s *Store) applyReceipt(r model.Receipt) {
 	s.state.Receipts[r.ID] = r
+ s.state.Events=append(s.state.Events,model.EventFor(r))
 	if r.IdempotencyKey != "" {
 		s.state.Idempotency[idempotencyIndexKey(r.App, r.IdempotencyKey)] = r.ID
 	}
@@ -149,8 +153,11 @@ func (s *Store) SaveApprovalAndReceipt(a model.ApprovalRequest,r model.Receipt)e
  s.mu.Lock();defer s.mu.Unlock()
  if r.IdempotencyKey!=""{if id,ok:=s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)];ok&&id!=r.ID{return errors.New("idempotency key already bound")}}
  oldA,hadA:=s.state.Approvals[a.ID];oldR,hadR:=s.state.Receipts[r.ID]
+ if !hadR&&len(s.state.Receipts)>=model.EvidenceLimit(){return model.ErrEvidenceQuota}
+ eventCount:=len(s.state.Events)
  s.state.Approvals[a.ID]=a;s.applyReceipt(r)
  if err:=s.save();err!=nil{
+  s.state.Events=s.state.Events[:eventCount]
   if hadA{s.state.Approvals[a.ID]=oldA}else{delete(s.state.Approvals,a.ID)}
   if hadR{s.state.Receipts[r.ID]=oldR}else{delete(s.state.Receipts,r.ID);if r.IdempotencyKey!=""{delete(s.state.Idempotency,idempotencyIndexKey(r.App,r.IdempotencyKey))}}
   return err
@@ -178,7 +185,9 @@ func (s *Store) ReserveIdempotency(appID, key, receiptID, operation, inputHash s
 		}
 		return model.Receipt{ID: existingID, App: appID, IdempotencyKey: key, ExecutionStatus: model.ExecInProgress}, true, nil
 	}
-	s.state.Idempotency[scoped] = receiptID
+	if len(s.state.Receipts)>=model.EvidenceLimit(){return model.Receipt{},false,model.ErrEvidenceQuota}
+ eventCount:=len(s.state.Events)
+ s.state.Idempotency[scoped] = receiptID
 	s.state.Receipts[receiptID] = model.Receipt{
 		ID:              receiptID,
 		Timestamp:       time.Now().UTC(),
@@ -188,7 +197,9 @@ func (s *Store) ReserveIdempotency(appID, key, receiptID, operation, inputHash s
 		IdempotencyKey:  key,
 		InputHash:       inputHash,
 	}
-	if err := s.save(); err != nil {
+	s.state.Events=append(s.state.Events,model.EventFor(s.state.Receipts[receiptID]))
+ if err := s.save(); err != nil {
+  s.state.Events=s.state.Events[:eventCount]
 		delete(s.state.Idempotency, scoped)
 		delete(s.state.Receipts, receiptID)
 		return model.Receipt{}, false, err
@@ -265,6 +276,26 @@ func(s *Store) ClaimApproval(expected,next model.ApprovalRequest,r model.Receipt
  old,ok:=s.state.Receipts[r.ID];if !ok||old.ApprovalID!=expected.ID||old.ExecutionStatus!=model.ExecApprovalRequired{return errors.New("approval receipt unavailable")}
  if next.Status=="approved"&&(old.InputHash!=r.InputHash||old.PolicyVersion!=r.PolicyVersion||old.Connection!=r.Connection||old.IdempotencyKey!=r.IdempotencyKey){return errors.New("approval receipt binding mismatch")}
  if r.IdempotencyKey!=""&&s.state.Idempotency[idempotencyIndexKey(r.App,r.IdempotencyKey)]!=r.ID{return errors.New("approval idempotency binding mismatch")}
+ eventCount:=len(s.state.Events)
  s.state.Approvals[next.ID]=next;s.applyReceipt(r)
- if err:=s.save();err!=nil{s.state.Approvals[current.ID]=current;s.state.Receipts[old.ID]=old;return err};return nil
+ if err:=s.save();err!=nil{s.state.Events=s.state.Events[:eventCount];s.state.Approvals[current.ID]=current;s.state.Receipts[old.ID]=old;return err};return nil
+}
+
+func(s *Store) ReceiptEvents(id string)([]model.ReceiptEvent,error){
+ s.mu.Lock();defer s.mu.Unlock()
+ out:=[]model.ReceiptEvent{}
+ for _,event:=range s.state.Events{if event.ReceiptID==id{out=append(out,event)}}
+ return out,nil
+}
+func(s *Store) PruneReceipts(before time.Time)(int,error){
+ s.mu.Lock();defer s.mu.Unlock()
+ removed:=map[string]model.Receipt{}
+ protected:=map[string]bool{};for _,a:=range s.state.Approvals{protected[a.ReceiptID]=true}
+ for id,r:=range s.state.Receipts{if !protected[id]&&!model.RetainReceipt(r,before){removed[id]=r;delete(s.state.Receipts,id)}}
+ oldEvents:=s.state.Events
+ newEvents:=make([]model.ReceiptEvent,0,len(oldEvents))
+ for _,e:=range oldEvents{if _,gone:=removed[e.ReceiptID];!gone{newEvents=append(newEvents,e)}}
+ s.state.Events=newEvents
+ if err:=s.save();err!=nil{for id,r:=range removed{s.state.Receipts[id]=r};s.state.Events=oldEvents;return 0,err}
+ return len(removed),nil
 }

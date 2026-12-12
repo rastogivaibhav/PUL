@@ -142,6 +142,10 @@ type ApprovalRequest struct {
 }
 
 type Receipt struct {
+ SchemaVersion int `json:"schemaVersion,omitempty"`
+ ConnectorVersion string `json:"connectorVersion,omitempty"`
+ CreatedAt time.Time `json:"createdAt,omitempty"`
+ ErrorCode string `json:"errorCode,omitempty"`
  PolicyVersion string `json:"policyVersion,omitempty"`
 	ProviderEffect string `json:"providerEffect,omitempty"`
 	Mode string `json:"mode,omitempty"`

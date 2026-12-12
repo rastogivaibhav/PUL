@@ -31,6 +31,8 @@ type StoreAPI interface {
 	ReserveIdempotency(appID, key, receiptID, operation, inputHash string) (model.Receipt, bool, error)
 	ReceiptForIdempotency(appID, key string) (model.Receipt, bool)
 	ListReceipts() []model.Receipt
+ ReceiptEvents(string)([]model.ReceiptEvent,error)
+ PruneReceipts(time.Time)(int,error)
 	SaveApproval(model.ApprovalRequest) error
 	SaveApprovalAndReceipt(model.ApprovalRequest, model.Receipt) error
 	UpdateApprovalAndReceipt(model.ApprovalRequest, model.Receipt) error
@@ -76,6 +78,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/operations/", s.getOp)
 	mux.HandleFunc("POST /v1/execute", s.execute)
 	mux.HandleFunc("GET /v1/receipts", s.listReceipts)
+ mux.HandleFunc("GET /v1/receipts/export",s.exportReceipts)
+ mux.HandleFunc("POST /v1/receipts/prune",s.pruneReceipts)
+ mux.HandleFunc("GET /v1/diagnostics",s.diagnostics)
 	mux.HandleFunc("GET /v1/receipts/", s.getReceipt)
 	mux.HandleFunc("GET /v1/approvals", s.listApprovals)
 	mux.HandleFunc("POST /v1/approvals/", s.decideApproval)
@@ -179,17 +184,16 @@ func cors(next http.Handler) http.Handler {
 	})
 }
 func logging(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		id := r.Header.Get("x-request-id")
-		if id == "" {
-			id = fmt.Sprintf("req_%d", time.Now().UnixNano())
-		}
-		w.Header().Set("x-request-id", id)
-		next.ServeHTTP(w, r)
-		if r.URL.Path=="/v1/oauth/github/callback"{return}
-		slog.Info("request", "requestId", id, "method", r.Method, "path", r.URL.Path, "durationMs", time.Since(start).Milliseconds())
-	})
+ return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  start:=time.Now()
+  id:="req_"+model.GenerateToken()
+  w.Header().Set("x-request-id",id)
+  next.ServeHTTP(w,r)
+  // Never log untrusted path, query, headers, payload, or caller-supplied ID.
+  // ServeMux.Pattern is a registered route, not the concrete request URL.
+  route:=r.Pattern;if route==""{route="unmatched"}
+  slog.Info("request","requestId",id,"route",route,"durationMs",time.Since(start).Milliseconds())
+ })
 }
 func write(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("content-type", "application/json")
@@ -361,7 +365,7 @@ func (s *Server) connectorHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := c.Health(r.Context()); err != nil {
-		write(w, 503, map[string]string{"status": "down", "error": err.Error()})
+		write(w, 503, map[string]string{"status": "down", "error": "connector health check failed"})
 		return
 	}
 	write(w, 200, map[string]string{"provider": p, "status": "ok"})
@@ -412,7 +416,8 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 		requestHash := model.RequestFingerprint(req)
 		rec, exists, err := s.st.ReserveIdempotency(req.Caller.App, req.IdempotencyKey, receiptID, req.Operation, requestHash)
 		if err != nil {
-			return model.ExecutionResult{Status: model.ExecFailed, Error: err.Error()}, http.StatusInternalServerError
+			if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507}
+ return model.ExecutionResult{Status: model.ExecFailed,ProviderEffect:"not_attempted", Error: "execution reservation failed"}, http.StatusInternalServerError
 		}
 		if exists {
 			if rec.Operation != req.Operation || rec.InputHash != requestHash {
@@ -422,7 +427,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 			if rec.ExecutionStatus == model.ExecInProgress || rec.ExecutionStatus == model.ExecApprovalRequired {
 				code = http.StatusAccepted
 			} else if rec.ExecutionStatus == model.ExecUncertain { code = http.StatusConflict }
-			return model.ExecutionResult{Status:rec.ExecutionStatus, ReceiptID:rec.ID, ExecutionID:rec.ID, ApprovalID:rec.ApprovalID, ProviderEffect:rec.ProviderEffect, Mode:rec.Mode, Error:rec.Error},code
+			return model.ExecutionResult{Status:rec.ExecutionStatus, ReceiptID:rec.ID, ExecutionID:rec.ID, ApprovalID:rec.ApprovalID, ProviderEffect:rec.ProviderEffect, Mode:rec.Mode, Error:safeError(rec)},code
 		}
 	}
 	return s.executeInternal(ctx, req, "none", started, receiptID)
@@ -482,44 +487,26 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
  }
  return s.dispatch(ctx,req,op,dec,receiptID,started,"none")
 }
-func summary(out map[string]any) string {
-	if digest, ok := out["responseSha256"].(string); ok {
-		b, _ := json.Marshal(map[string]any{"provider": out["provider"], "mode": out["mode"], "responseSha256": digest, "retrievedAt": out["retrievedAt"], "statusCode": out["statusCode"]})
-		return string(b)
-	}
-	b, _ := json.Marshal(out)
-	if len(b) > 220 {
-		return string(b[:220]) + "..."
-	}
-	return string(b)
-}
+// Provider payload is returned only to the authenticated executing caller.
+// It is never serialized into evidence. Even nested "metadata" is untrusted.
+func summary(_ map[string]any)string{return "provider response received"}
+
 func (s *Server) buildReceipt(id string, req model.ExecutionRequest, op model.Operation, dec model.PolicyDecision, status model.ExecutionStatus, outSummary, errMsg string, started time.Time, approvalStatus string) model.Receipt {
 	if approvalStatus == "" {
 		approvalStatus = "none"
 	}
-	return model.Receipt{ID: id, Timestamp: time.Now().UTC(), App: req.Caller.App, Agent: req.Caller.Agent, User: req.Caller.User, Operation: req.Operation, Risk: op.Risk, PolicyDecision: dec.Decision, PolicyReason: dec.Reason, ApprovalStatus: approvalStatus, ExecutionStatus: status, IdempotencyKey: req.IdempotencyKey, InputHash: model.RequestFingerprint(req), Connection:req.Connection, Mode:req.Mode, OutputSummary: outSummary, Error: errMsg, DurationMs: time.Since(started).Milliseconds()}
+	rec:=model.Receipt{SchemaVersion:1,ID:id,Timestamp:time.Now().UTC(),CreatedAt:started.UTC(),App:req.Caller.App,Operation:req.Operation,Risk:op.Risk,PolicyDecision:dec.Decision,PolicyReason:safePolicy(dec.Decision),ApprovalStatus:approvalStatus,ExecutionStatus:status,IdempotencyKey:req.IdempotencyKey,InputHash:model.RequestFingerprint(req),Connection:req.Connection,Mode:req.Mode,ConnectorVersion:s.connectorVersion(op),DurationMs:time.Since(started).Milliseconds()}
+ if prior,ok:=s.st.GetReceipt(id);ok&&!prior.CreatedAt.IsZero(){rec.CreatedAt=prior.CreatedAt}
+ if app,ok:=s.st.GetApp(req.Caller.App);ok{rec.PolicyVersion=policy.Version(app)}
+ if rec.Mode==""{rec.Mode="live"}
+ if outSummary!=""{rec.OutputSummary="provider response received"}
+ if errMsg!=""{rec.ErrorCode=errorCode(status,dec.Decision,errMsg);rec.Error=safeError(rec)}
+ return rec
 }
-func (s *Server) listReceipts(w http.ResponseWriter, r *http.Request) {
-	appID := strings.TrimSpace(r.URL.Query().Get("app"))
-	if appID == "" {
-		if ok, reason := s.authorizeAdmin(r); !ok {
-			write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-			return
-		}
-		write(w, 200, s.st.ListReceipts())
-		return
-	}
-	if ok, reason := s.authorizeExecution(r, appID); !ok {
-		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-		return
-	}
-	filtered := make([]model.Receipt, 0)
-	for _, receipt := range s.st.ListReceipts() {
-		if receipt.App == appID {
-			filtered = append(filtered, receipt)
-		}
-	}
-	write(w, 200, filtered)
+func(s *Server) listReceipts(w http.ResponseWriter,r *http.Request){
+ app,ok:=s.receiptScope(w,r);if !ok{return}
+ items,ok:=s.receiptPage(w,r,app);if !ok{return}
+ write(w,200,items)
 }
 func (s *Server) getReceipt(w http.ResponseWriter, r *http.Request) {
 	appID := strings.TrimSpace(r.Header.Get("X-PUL-App"))
@@ -533,12 +520,15 @@ func (s *Server) getReceipt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/v1/receipts/")
+ events:=strings.HasSuffix(id,"/events");if events{id=strings.TrimSuffix(id,"/events")}
 	if rec, ok := s.st.GetReceipt(id); ok {
 		if appID != "" && appID != rec.App {
 			write(w, http.StatusForbidden, map[string]string{"error":"receipt belongs to another app"})
 			return
 		}
-		write(w, 200, rec)
+		w.Header().Set("Cache-Control","no-store")
+ if events{rows,err:=s.st.ReceiptEvents(id);if err!=nil{write(w,500,map[string]string{"error":"evidence history unavailable"});return};if len(rows)>1000{write(w,409,map[string]string{"error":"event history exceeds response limit"});return};write(w,200,rows);return}
+ write(w, 200, s.safeReceipt(rec))
 		return
 	}
 	write(w, 404, map[string]string{"error":"not found"})

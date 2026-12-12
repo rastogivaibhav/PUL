@@ -137,7 +137,8 @@ func (s *Store) SaveReceipt(r model.Receipt) error {
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(`INSERT INTO receipts(id,json,ts,idempotency_key) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json,ts=excluded.ts,idempotency_key=excluded.idempotency_key`, r.ID, encode(r), r.Timestamp.Format(time.RFC3339Nano), r.IdempotencyKey); err != nil {
+	if err:=checkReceiptCapacity(tx,r.ID);err!=nil{tx.Rollback();return err}
+ if _, err = tx.Exec(`INSERT INTO receipts(id,json,ts,idempotency_key) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json,ts=excluded.ts,idempotency_key=excluded.idempotency_key`, r.ID, encode(r), r.Timestamp.Format(time.RFC3339Nano), r.IdempotencyKey); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -193,7 +194,8 @@ func (s *Store) ReserveIdempotency(appID, key, receiptID, operation, inputHash s
 		return model.Receipt{ID: existingID, App: appID, Operation: operation, IdempotencyKey: key, InputHash: inputHash, ExecutionStatus: model.ExecInProgress}, true, nil
 	}
 
-	placeholder := model.Receipt{
+	if err:=checkReceiptCapacity(tx,receiptID);err!=nil{return model.Receipt{},false,err}
+ placeholder := model.Receipt{
 		ID: receiptID, Timestamp: time.Now().UTC(), App: appID, Operation: operation,
 		ExecutionStatus: model.ExecInProgress, IdempotencyKey: key, InputHash: inputHash,
 	}
@@ -248,7 +250,8 @@ func (s *Store) SaveApprovalAndReceipt(a model.ApprovalRequest, r model.Receipt)
 		_ = tx.Rollback()
 		return err
 	}
-	if _, err = tx.Exec(`INSERT INTO receipts(id,json,ts,idempotency_key) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json,ts=excluded.ts,idempotency_key=excluded.idempotency_key`, r.ID, encode(r), r.Timestamp.Format(time.RFC3339Nano), r.IdempotencyKey); err != nil {
+	if err:=checkReceiptCapacity(tx,r.ID);err!=nil{tx.Rollback();return err}
+ if _, err = tx.Exec(`INSERT INTO receipts(id,json,ts,idempotency_key) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json,ts=excluded.ts,idempotency_key=excluded.idempotency_key`, r.ID, encode(r), r.Timestamp.Format(time.RFC3339Nano), r.IdempotencyKey); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -327,4 +330,33 @@ func(s *Store) ClaimApproval(expected,next model.ApprovalRequest,r model.Receipt
  if err:=appendStorageEvent(tx,"receipt",r.ID,string(r.ExecutionStatus));err!=nil{return err}
  if err:=appendStorageEvent(tx,"approval",next.ID,next.Status);err!=nil{return err}
  return tx.Commit()
+}
+
+func checkReceiptCapacity(tx *sql.Tx,id string)error{
+ var existing int
+ if err:=tx.QueryRow("SELECT COUNT(*) FROM receipts WHERE id=?",id).Scan(&existing);err!=nil{return err}
+ if existing>0{return nil}
+ var n int
+ if err:=tx.QueryRow("SELECT COUNT(*) FROM receipts").Scan(&n);err!=nil{return err}
+ if n>=model.EvidenceLimit(){return model.ErrEvidenceQuota}
+ return nil
+}
+func(s *Store) ReceiptEvents(id string)([]model.ReceiptEvent,error){
+ rows,err:=s.db.Query("SELECT status,created_at FROM storage_events WHERE entity_id=? AND kind IN ('receipt','receipt_imported') ORDER BY id",id);if err!=nil{return nil,err};defer rows.Close()
+ out:=[]model.ReceiptEvent{}
+ for rows.Next(){var e model.ReceiptEvent;var raw string;e.ReceiptID=id;if err:=rows.Scan(&e.Status,&raw);err!=nil{return nil,err};e.Timestamp,err=time.Parse(time.RFC3339Nano,raw);if err!=nil{return nil,err};out=append(out,e)}
+ return out,rows.Err()
+}
+func(s *Store) PruneReceipts(before time.Time)(int,error){
+ tx,err:=s.db.Begin();if err!=nil{return 0,err};defer tx.Rollback()
+ protected:=map[string]bool{}
+ rows,err:=tx.Query("SELECT json FROM approvals");if err!=nil{return 0,err}
+ for rows.Next(){var raw string;var a model.ApprovalRequest;if err:=rows.Scan(&raw);err!=nil{rows.Close();return 0,err};if err:=decode(raw,&a);err!=nil{rows.Close();return 0,err};protected[a.ReceiptID]=true}
+ if err:=rows.Err();err!=nil{rows.Close();return 0,err};rows.Close()
+ rows,err=tx.Query("SELECT json FROM receipts");if err!=nil{return 0,err}
+ ids:=[]string{}
+ for rows.Next(){var raw string;var r model.Receipt;if err:=rows.Scan(&raw);err!=nil{rows.Close();return 0,err};if err:=decode(raw,&r);err!=nil{rows.Close();return 0,err};if !protected[r.ID]&&!model.RetainReceipt(r,before){ids=append(ids,r.ID)}}
+ if err:=rows.Err();err!=nil{rows.Close();return 0,err};rows.Close()
+ for _,id:=range ids{if _,err:=tx.Exec("DELETE FROM storage_events WHERE entity_id=? AND kind IN ('receipt','receipt_imported')",id);err!=nil{return 0,err};if _,err:=tx.Exec("DELETE FROM receipts WHERE id=?",id);err!=nil{return 0,err}}
+ if err:=tx.Commit();err!=nil{return 0,err};return len(ids),nil
 }
