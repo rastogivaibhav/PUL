@@ -19,5 +19,6 @@ jobs:
       - run: go test -race -count=1 -v ./internal/server ./internal/sqlstore ./internal/store -run '^TestF07'
       - run: go test -race -count=1 -v ./connectors/... ./cmd/pul ./internal/server -run '^TestF08'
       - run: go test -race -count=1 -v ./cmd/pul ./internal/server -run '^TestF09'
+      - run: go test -race -count=1 -v ./internal/project ./internal/server ./internal/store ./internal/sqlstore -run '^TestF11'
       - run: go test -race -count=1 ./...
       - run: go build -o /tmp/pul ./cmd/pul
