@@ -29,7 +29,9 @@ func safeError(r model.Receipt)string{
 // Reconstruct an allowlisted projection even for old receipts. Keep internal
 // fingerprints/idempotency state intact; never export raw keys or payloads.
 func(s *Server) safeReceipt(r model.Receipt)model.Receipt{
- out:=model.Receipt{SchemaVersion:1,ID:r.ID,Timestamp:r.Timestamp,CreatedAt:r.CreatedAt,App:r.App,Operation:"unknown",ExecutionStatus:r.ExecutionStatus,ProviderEffect:r.ProviderEffect,ApprovalID:r.ApprovalID,DurationMs:r.DurationMs}
+ out:=model.Receipt{SchemaVersion:1,ID:r.ID,Timestamp:r.Timestamp,CreatedAt:r.CreatedAt,App:r.App,Operation:"unknown",ApprovalID:r.ApprovalID,DurationMs:r.DurationMs}
+ switch r.ExecutionStatus{case model.ExecCompleted,model.ExecFailed,model.ExecApprovalRequired,model.ExecRejected,model.ExecExpired,model.ExecCancelled,model.ExecInProgress,model.ExecUncertain,model.ExecSimulated:out.ExecutionStatus=r.ExecutionStatus}
+ switch r.ProviderEffect{case "not_attempted","attempted_unknown","confirmed_success","confirmed_failure","none_simulated":out.ProviderEffect=r.ProviderEffect}
  if op,ok:=findOp(s.reg.Operations(),r.Operation);ok{out.Operation=op.Name;out.Risk=op.Risk}
  if safeConnection.MatchString(r.Connection){out.Connection=r.Connection}
  if safeDigest.MatchString(r.InputHash){out.InputHash=r.InputHash}
@@ -87,7 +89,7 @@ func(s *Server) exportReceipts(w http.ResponseWriter,r *http.Request){
  items,ok:=s.receiptPage(w,r,app);if !ok{return}
  // Historical records may lack version/digest/time fields. Do not invent
  // evidence to make them conform: reject export and preserve legacy list.
- for _,rec:=range items{if rec.InputHash==""||rec.PolicyVersion==""||rec.ConnectorVersion==""||rec.Timestamp.IsZero(){write(w,409,map[string]string{"error":"selected legacy receipt lacks versioned evidence; use legacy list"});return}}
+ for _,rec:=range items{if rec.InputHash==""||rec.PolicyVersion==""||rec.ConnectorVersion==""||rec.Timestamp.IsZero()||rec.ExecutionStatus==""||rec.ProviderEffect==""{write(w,409,map[string]string{"error":"selected legacy receipt lacks versioned evidence; use legacy list"});return}}
  w.Header().Set("Content-Type","application/x-ndjson")
  enc:=json.NewEncoder(w)
  for _,rec:=range items{
