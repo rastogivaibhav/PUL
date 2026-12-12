@@ -37,7 +37,7 @@ func TestF12AdapterRedactedOutcomeAndNoRedirect(t *testing.T){
   switch r.URL.Path{
   case "/v1/operations":json.NewEncoder(w).Encode([]model.Operation{op})
   case "/v1/execute":
-   if dispatch.Add(1)==2{http.Redirect(w,r,other.URL,http.StatusTemporaryRedirect);return}
+   switch dispatch.Add(1){case 2:http.Redirect(w,r,other.URL,http.StatusTemporaryRedirect);return;case 3:w.WriteHeader(503);w.Write([]byte(`{"error":"fixture-private-provider"}`));return}
    json.NewEncoder(w).Encode(model.ExecutionResult{Status:model.ExecCompleted,Mode:"live",ReceiptID:"rec_123",ProviderEffect:"confirmed_success",Output:map[string]any{"token":"fixture-private-provider","nested":map[string]any{"operator":"fixture-private-operator"}},Error:token})
   default:t.Error("unexpected request path")
   }
@@ -49,7 +49,8 @@ func TestF12AdapterRedactedOutcomeAndNoRedirect(t *testing.T){
  raw,_:=json.Marshal(result);if result.IsError||result.ReceiptID!="rec_123"{t.Fatal("valid outcome lost")}
  for _,secret:=range []string{token,"fixture-private-provider","fixture-private-operator"}{if strings.Contains(string(raw),secret){t.Fatal("secret copied to tool result")}}
  if result=a.Call(context.Background(),name,args);!result.IsError||redirect.Load()!=0{t.Fatal("redirect followed or classified as success")}
- if dispatch.Load()!=2{t.Fatal("unexpected automatic retry")}
+ if result=a.Call(context.Background(),name,args);!result.IsError||result.Status!="uncertain"||result.ProviderEffect!="attempted_unknown"{t.Fatal("missing runtime outcome was classified as known failure")}
+ if dispatch.Load()!=3{t.Fatal("unexpected automatic retry")}
 }
 func TestF12AdapterMalformedArguments(t *testing.T){
  for _,raw:=range []string{`null`,`[]`,`{"input":{}} {}`,`{"input":{"x":1,"x":2}}`,`{"input":{},"input":{}}`,strings.Repeat("[",40)+"0"+strings.Repeat("]",40)}{

@@ -88,7 +88,8 @@ func(a *Adapter) List(ctx context.Context)([]Tool,error){
  var ops []model.Operation;if json.Unmarshal(raw,&ops)!=nil||ops==nil||len(ops)>10000{return nil,errUnavailable}
  out:=[]Tool{};seen:=map[string]bool{}
  for _,op:=range ops{
-  if op.ExecutionMode!="native"||op.Version!="legacy-v1"||op.InputSchema==nil||op.InputSchema["type"]!="object"{continue}
+  schemaType,_:=op.InputSchema["type"].(string)
+  if op.ExecutionMode!="native"||op.Version!="legacy-v1"||schemaType!="object"{continue}
   requirement:=discovery.ConnectionRequirement(op)
   // Named credential and public-read adapters only in this initial slice.
   if requirement!="named_connection"&&requirement!="public_read"&&requirement!="operator_https_allowlist"{continue}
@@ -177,11 +178,18 @@ func(a *Adapter) Call(ctx context.Context,name string,raw json.RawMessage)Result
  if ctx.Err()!=nil{return fail("cancelled_before_dispatch")}
  status,body,err:=a.request(ctx,"POST","/v1/execute",req)
  if err!=nil{return Result{Status:"uncertain",ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
- if status==401||status==403{return fail("not_authorized")}
+ if status==401{return fail("not_authorized")}
  // Decode only known evidence fields. Do not copy arbitrary output or errors.
  var result struct{Status model.ExecutionStatus;Mode string;ReceiptID string;ApprovalID string;ProviderEffect string}
- if json.Unmarshal(body,&result)!=nil{return Result{Status:"uncertain",ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
+ decodeErr:=json.Unmarshal(body,&result)
+ if status==403{
+  if decodeErr==nil&&result.Status==model.ExecFailed&&result.ProviderEffect=="not_attempted"{
+   denied:=projectResult(result.Status,result.Mode,result.ReceiptID,result.ApprovalID,result.ProviderEffect);denied.Status="denied";denied.ErrorCode="not_authorized";return denied
+  };return fail("not_authorized")
+ }
+ if decodeErr!=nil||result.Status==""{return Result{Status:"uncertain",ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
  projected:=projectResult(result.Status,result.Mode,result.ReceiptID,result.ApprovalID,result.ProviderEffect)
+ if projected.ErrorCode=="invalid_runtime_result"{return Result{Status:"uncertain",ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
  if !projected.IsError&&(status!=200&&status!=202||projected.Status=="completed"&&status!=200||projected.Status=="approval_required"&&status!=202){return Result{Status:"uncertain",ReceiptID:projected.ReceiptID,ProviderEffect:"attempted_unknown",ErrorCode:"reconcile_before_retry",IsError:true}}
  return projected
 }

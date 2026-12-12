@@ -32,7 +32,7 @@ func TestF12AdapterScopedExecutionAndReceipts(t *testing.T){
  readResult:=a.Call(ctx,read,json.RawMessage(`{"input":{"query":"fixture"},"connection":"github:work","idempotencyKey":"read-1"}`))
  if readResult.IsError||readResult.Status!="completed"||readResult.ProviderEffect!="confirmed_success"||h.calls.Load()!=1{t.Fatal("scoped read did not use runtime")}
  denied:=a.Call(ctx,write,json.RawMessage(`{"input":{"owner":"example","repo":"forbidden","title":"fixture"},"connection":"github:work","idempotencyKey":"deny-1"}`))
- if !denied.IsError||h.calls.Load()!=1{t.Fatal("resource deny bypassed")}
+ if !denied.IsError||denied.Status!="denied"||denied.ReceiptID==""||denied.ProviderEffect!="not_attempted"||h.calls.Load()!=1{t.Fatal("resource deny bypassed or denial evidence lost")}
  pending:=a.Call(ctx,write,json.RawMessage(`{"input":{"owner":"example","repo":"checkout","title":"fixture"},"connection":"github:work","idempotencyKey":"write-1"}`))
  if pending.IsError||pending.Status!="approval_required"||pending.ProviderEffect!="not_attempted"||pending.ApprovalID==""||h.calls.Load()!=1{t.Fatal("pending write dispatched or lost evidence")}
  observed,err:=a.Receipt(ctx,pending.ReceiptID);if err!=nil||observed.Status!="approval_required"{t.Fatal("receipt lookup failed")}
