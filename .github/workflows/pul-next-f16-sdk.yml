@@ -1,0 +1,48 @@
+name: F16 cross-language SDK contracts
+on:
+  push:
+    branches: [feature/pul-next-F16-rest-sdk]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    if: github.event_name == 'push' || github.head_ref == 'feature/pul-next-F16-rest-sdk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          npm install --prefix sdk/typescript --ignore-scripts --no-audit --no-fund
+          echo LOCK_BEGIN
+          cat sdk/typescript/package-lock.json
+          echo LOCK_END
+          npm run --prefix sdk/typescript build
+          python3 -m py_compile sdk/python/pul_client.py sdk/python/example_fixture.py
+          python3 -m json.tool api/openapi.v1.json >/dev/null
+      - run: go test -race -count=1 -v ./internal/server ./sdk/go -run '^TestF16'
+        env:
+          PUL_F16_SDK_TEST: 'true'
+      - run: |
+          cd sdk/typescript
+          npm pack --ignore-scripts
+          tar -tzf pul-local-sdk-0.1.0.tgz
+          python3 - <<'PY'
+          import pathlib,re,tarfile
+          p=pathlib.Path("pul-local-sdk-0.1.0.tgz")
+          patterns=[rb"pul_[a-f0-9]{64}",rb"gh[pousr]_[A-Za-z0-9]{20,}",rb"xox[baprs]-[A-Za-z0-9-]{16,}"]
+          with tarfile.open(p) as t:
+              for m in t.getmembers():
+                  if m.isfile():
+                      assert not any(re.search(q,t.extractfile(m).read()) for q in patterns)
+          for p in [pathlib.Path("../python/pul_client.py"),pathlib.Path("../go/client.go")]:
+              assert not any(re.search(q,p.read_bytes()) for q in patterns)
+          print("SDK package and source secret-pattern check PASS")
+          PY

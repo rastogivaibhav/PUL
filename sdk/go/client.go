@@ -27,6 +27,7 @@ type Result struct{
  ProviderEffect string `json:"providerEffect,omitempty"`
  Mode string `json:"mode,omitempty"`
  HTTPStatus int `json:"httpStatus"`
+ Output map[string]any `json:"output,omitempty"`
 }
 func(r Result)Confirmed()bool{return r.Status=="completed"&&r.Mode=="live"&&r.ProviderEffect=="confirmed_success"}
 func New(endpoint,app,token string)(*Client,error){
@@ -46,12 +47,12 @@ func(c *Client) request(ctx context.Context,method,path string,payload any)(int,
  return resp.StatusCode,raw,nil
 }
 func decodeResult(raw []byte,code int)(Result,error){
- var v struct{Status string;ExecutionStatus string;ReceiptID string;ID string;ApprovalID string;ProviderEffect string;Mode string}
+ var v struct{Status string;ExecutionStatus string;ReceiptID string;ID string;ApprovalID string;ProviderEffect string;Mode string;Output map[string]any}
  if json.Unmarshal(raw,&v)!=nil{return Result{},errors.New("runtime outcome unavailable; reconcile before retry")}
  status:=v.Status;if status==""{status=v.ExecutionStatus};if status==""{status="unknown"};known:=status
  switch status{case "completed","approval_required","in_progress","failed","rejected","expired","cancelled","uncertain","simulated":default:known="unknown"}
  id:=v.ReceiptID;if id==""{id=v.ID}
- return Result{known,status,id,v.ApprovalID,v.ProviderEffect,v.Mode,code},nil
+ return Result{known,status,id,v.ApprovalID,v.ProviderEffect,v.Mode,code,v.Output},nil
 }
 func(c *Client) Execute(ctx context.Context,operation,connection string,input map[string]any,idempotencyKey string)(Result,error){
  if !operationPattern.MatchString(operation)||input==nil||idempotencyKey==""||len(idempotencyKey)>128{return Result{},errors.New("invalid execution")}
@@ -67,4 +68,9 @@ func(c *Client) Search(ctx context.Context,query,pageToken string,limit int)(jso
  if limit<1||limit>100{return nil,errors.New("invalid limit")}
  q:=url.Values{"q":{query},"pageToken":{pageToken},"limit":{strconv.Itoa(limit)}}
  code,raw,err:=c.request(ctx,"GET","/v1/search?"+q.Encode(),nil);if err!=nil||code!=200||!json.Valid(raw){return nil,errors.New("search unavailable")};return raw,nil
+}
+
+func(c *Client) Cancel(ctx context.Context,id string)(Result,error){
+ if !receiptPattern.MatchString(id){return Result{},errors.New("invalid ID")}
+ code,raw,err:=c.request(ctx,"POST","/v1/executions/"+id+"/cancel",map[string]any{});if err!=nil{return Result{},err};return decodeResult(raw,code)
 }

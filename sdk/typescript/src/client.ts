@@ -1,13 +1,13 @@
 import * as http from "node:http";
 export type Status="completed"|"approval_required"|"in_progress"|"failed"|"rejected"|"expired"|"cancelled"|"uncertain"|"simulated"|"unknown";
 const known=new Set(["completed","approval_required","in_progress","failed","rejected","expired","cancelled","uncertain","simulated"]);
-export type Result={status:Status;rawStatus:string;receiptId?:string;approvalId?:string;providerEffect?:string;mode?:string;httpStatus:number};
+export type Result={status:Status;rawStatus:string;receiptId?:string;approvalId?:string;providerEffect?:string;mode?:string;httpStatus:number;output?:Obj};
 type Obj=Record<string,unknown>;
 export function resultFrom(value:unknown,httpStatus:number):Result{
  if(!value||typeof value!=="object"||Array.isArray(value))throw Error("invalid result");
  const v=value as Obj,raw=typeof v.status==="string"?v.status:typeof v.executionStatus==="string"?v.executionStatus:"unknown";
  const str=(x:unknown)=>typeof x==="string"?x:undefined;
- return {status:(known.has(raw)?raw:"unknown") as Status,rawStatus:raw,receiptId:str(v.receiptId??v.id),approvalId:str(v.approvalId),providerEffect:str(v.providerEffect),mode:str(v.mode),httpStatus};
+ return {status:(known.has(raw)?raw:"unknown") as Status,rawStatus:raw,receiptId:str(v.receiptId??v.id),approvalId:str(v.approvalId),providerEffect:str(v.providerEffect),mode:str(v.mode),httpStatus,output:v.output&&typeof v.output==="object"&&!Array.isArray(v.output)?v.output as Obj:undefined};
 }
 export class Client{
  private port:number;
@@ -33,6 +33,7 @@ export class Client{
   const r=await this.request("POST","/v1/execute",{operation,connection,input,mode:"live",idempotencyKey},signal);return resultFrom(r.value,r.status);
  }
  private async status(path:string,id:string,signal?:AbortSignal){if(!/^rec_[0-9]{1,20}$/.test(id))throw Error("invalid ID");const r=await this.request("GET",path+id,undefined,signal);if(r.status!==200)throw Error("execution unavailable");return resultFrom(r.value,r.status);}
+ async cancel(id:string,signal?:AbortSignal){if(!/^rec_[0-9]{1,20}$/.test(id))throw Error("invalid ID");const r=await this.request("POST","/v1/executions/"+id+"/cancel",{},signal);return resultFrom(r.value,r.status);}
  execution(id:string,signal?:AbortSignal){return this.status("/v1/executions/",id,signal);}
  receipt(id:string,signal?:AbortSignal){return this.status("/v1/receipts/",id,signal);}
  async search(query:string,pageToken="",limit=25,signal?:AbortSignal){if(!Number.isInteger(limit)||limit<1||limit>100)throw Error("invalid limit");const q=new URLSearchParams({q:query,pageToken,limit:String(limit)});const r=await this.request("GET","/v1/search?"+q,undefined,signal);if(r.status!==200)throw Error("search unavailable");return r.value;}

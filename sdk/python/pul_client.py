@@ -27,6 +27,7 @@ class Result:
     provider_effect: Optional[str]
     mode: Optional[str]
     http_status: int
+    output: Optional[dict] = None
     @property
     def confirmed(self):
         return self.status == "completed" and self.provider_effect == "confirmed_success" and self.mode == "live"
@@ -39,7 +40,8 @@ def result_from(value, http_status):
         status = "unknown"
     return Result(status if status in KNOWN else "unknown", status,
                   value.get("receiptId", value.get("id")), value.get("approvalId"),
-                  value.get("providerEffect"), value.get("mode"), http_status)
+                  value.get("providerEffect"), value.get("mode"), http_status,
+                  value.get("output") if isinstance(value.get("output"), dict) else None)
 
 class Client:
     def __init__(self, endpoint, app, token):
@@ -102,3 +104,9 @@ class Client:
         if status!=200 or not isinstance(value,dict):
             raise RuntimeError("search unavailable")
         return value
+
+    def cancel(self, receipt_id):
+        if not RECEIPT.fullmatch(receipt_id):
+            raise ValueError("invalid execution ID")
+        status,value=self._request("POST","/v1/executions/"+receipt_id+"/cancel",{})
+        return result_from(value,status)

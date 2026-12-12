@@ -417,6 +417,47 @@
           }
         }
       }
+    },
+    "/v1/executions/{id}/cancel": {
+      "post": {
+        "operationId": "cancelPendingExecution",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/App"
+          },
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pending approval atomically cancelled; not attempted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or foreign execution"
+          },
+          "409": {
+            "description": "Already admitted or terminal; cannot promise rollback"
+          }
+        }
+      }
     }
   },
   "components": {
