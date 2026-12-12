@@ -88,6 +88,7 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul mcp serve --app <id> --token-file <private-file> [--runtime http://127.0.0.1:8080]
   pul config validate <pul.yaml>
   pul config plan <pul.yaml> --app <id> --profile <name> --bind alias=provider:name
   pul config apply <pul.yaml> --app <id> --profile <name> --bind alias=provider:name --expected-revision <n> --plan-digest <digest> --confirm
@@ -160,7 +161,9 @@ func main() {
 		usage()
 		return
 	}
-	if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
+	// MCP never loads the general operator or application credential environment.
+ if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
  switch os.Args[1] {
 	case "config":configCmd(os.Args[2:])
 	case "init":
