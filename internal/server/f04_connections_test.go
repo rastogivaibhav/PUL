@@ -124,7 +124,7 @@ func TestF04ProviderRoutingAndExplicitVaultMigration(t *testing.T){
  if w:=call("/v1/connections",payload,false);w.Code!=401{t.Fatal("app migrated global secret")}
  if w:=call("/v1/connections",payload,true);w.Code!=201||strings.Contains(w.Body.String(),"legacy-gmail-fixture"){t.Fatalf("migration failed %d",w.Code)}
  if b,ok,err:=vault.Get("connector/gmail/token");err!=nil||!ok||string(b)!="legacy-gmail-fixture"{t.Fatal("migration altered source")}
- run:=func(op,id,key string)*httptest.ResponseRecorder{return call("/v1/execute",model.ExecutionRequest{Operation:op,Connection:id,Caller:model.Caller{App:"a"},IdempotencyKey:key,Input:map[string]any{"channel":"C123","text":"fixture","query":"fixture"}},false)}
+ run:=func(op,id,key string)*httptest.ResponseRecorder{input:=map[string]any{"query":"fixture"};if op=="chat.slack.post_message"{input=map[string]any{"channel":"C123","text":"fixture"}};return call("/v1/execute",model.ExecutionRequest{Operation:op,Connection:id,Caller:model.Caller{App:"a"},IdempotencyKey:key,Input:input},false)}
  if w:=run("email.gmail.search","gmail:work","one");w.Code!=200{t.Fatalf("named Gmail failed %d",w.Code)}
  if w:=run("email.gmail.search","","two");w.Code!=403{t.Fatal("implicit legacy dispatch")}
  if w:=run("chat.slack.post_message","gmail:work","three");w.Code!=403{t.Fatal("cross provider dispatch")}

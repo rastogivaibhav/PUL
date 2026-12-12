@@ -48,7 +48,7 @@ func (g *GitHub) VerifyIdentity(ctx context.Context)(string,[]string,error){
  raw,err:=outbound.ReadBounded(resp.Body,64<<10);if err!=nil{return "",nil,err}
  dec:=json.NewDecoder(bytes.NewReader(raw));dec.UseNumber()
  if err:=dec.Decode(&account);err!=nil||account.ID==""||account.ID=="0"{return "",nil,fmt.Errorf("GitHub identity response invalid")}
- return account.ID.String(),nil,nil
+ if err:=dec.Decode(new(any));err!=io.EOF{return "",nil,fmt.Errorf("invalid identity response")};return account.ID.String(),nil,nil
 }
 func (g *GitHub) Provider() string { return "github" }
 func (g *GitHub) Operations() []model.Operation {

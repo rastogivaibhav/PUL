@@ -4,6 +4,7 @@ import(
  "encoding/json"
  "fmt"
  "regexp"
+ "sort"
  "strings"
  "unicode/utf8"
 
@@ -58,11 +59,10 @@ func Describe(op model.Operation)model.Operation{
  for k,v:=range d.required{props[k]=schema(v);required=append(required,k)}
  for k,v:=range d.optional{props[k]=schema(v)}
  // Preserve deterministic approval fingerprints across map iteration.
- sortStrings(required)
+ sort.Strings(required)
  op.InputSchema=map[string]any{"type":"object","properties":props,"required":required,"additionalProperties":false}
  return op
 }
-func sortStrings(v []string){for i:=1;i<len(v);i++{for j:=i;j>0&&v[j]<v[j-1];j--{v[j],v[j-1]=v[j-1],v[j]}}}
 func schema(v field)map[string]any{
  if v.kind=="json"{return map[string]any{}}
  if v.kind=="positive_integer"{return map[string]any{"anyOf":[]any{map[string]any{"type":"integer","minimum":1,"maximum":999999999999999},map[string]any{"type":"string","pattern":"^[1-9][0-9]{0,14}$"}}}}
@@ -79,6 +79,7 @@ func ValidateInput(op model.Operation,input map[string]any)error{
   switch f.kind{
   case "string":s,ok:=v.(string);if !ok||strings.TrimSpace(s)==""||!utf8.ValidString(s)||len(s)>f.max||strings.ContainsRune(s,0){return fmt.Errorf("invalid input field: %s",k)}
    if f.pattern!=""&&!regexp.MustCompile(f.pattern).MatchString(s){return fmt.Errorf("invalid input field: %s",k)}
+   if op.Name=="email.gmail.draft"&&(k=="to"||k=="subject"){for _,ch:=range s{if ch<32||ch==127{return fmt.Errorf("invalid message header")}}}
    if k=="repo"&&(s=="."||s==".."||strings.HasSuffix(strings.ToLower(s),".git")){return fmt.Errorf("invalid repository")}
   case "positive_integer":
    var n string

@@ -17,6 +17,7 @@ import (
 )
 
 const MaxRequestBytes=1<<20
+var alpha=regexp.MustCompile("[a-z]")
 var hostLabel=regexp.MustCompile("^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
 func Host(raw string)(string,error){
  if len(raw)>8192{return "",errors.New("destination too long")}
@@ -29,7 +30,7 @@ func Host(raw string)(string,error){
  for _,label:=range labels{if !hostLabel.MatchString(label){return "",errors.New("invalid DNS hostname")}}
  // Avoid ambiguous numeric hostname spellings and local DNS suffixes.
  last:=strings.ToLower(labels[len(labels)-1]);if last=="local"||last=="localhost"||last=="internal"||last=="home"||last=="lan"||last=="arpa"||last=="test"{return "",errors.New("local destination prohibited")}
- if !regexp.MustCompile("[a-z]").MatchString(last){return "",errors.New("numeric hostname prohibited")}
+ if !alpha.MatchString(last){return "",errors.New("numeric hostname prohibited")}
  return strings.ToLower(host),nil
 }
 func Allowed(raw string,hosts []string)error{
@@ -68,7 +69,7 @@ type guardedTransport struct{hosts []string; transport *http.Transport}
 func(t guardedTransport)RoundTrip(r *http.Request)(*http.Response,error){
  if err:=Allowed(r.URL.String(),t.hosts);err!=nil{return nil,err}
  if r.Host!=""&&r.Host!=r.URL.Host{return nil,errors.New("host override forbidden")}
- if r.Body!=nil&&r.Body!=http.NoBody&&(r.ContentLength<0||r.ContentLength>MaxRequestBytes){return nil,errors.New("unbounded outbound request body")}
+ if r.Body!=nil&&r.Body!=http.NoBody&&(r.ContentLength<=0||r.ContentLength>MaxRequestBytes){return nil,errors.New("unbounded outbound request body")}
  return t.transport.RoundTrip(r)
 }
 func Client(timeout time.Duration,hosts ...string)*http.Client{

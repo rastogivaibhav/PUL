@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+ "io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -48,7 +49,8 @@ type Manifest struct {
 
 func Validate(m Manifest) []string {
 	var errs []string
-	if strings.TrimSpace(m.Provider) == "" {
+	if m.SchemaVersion!="pul.integration-pack/v1"{errs=append(errs,"unsupported manifest schema version")}
+ if strings.TrimSpace(m.Provider) == "" {
 		errs = append(errs, "provider is required")
 	}
 	seen := map[string]bool{}
@@ -101,11 +103,9 @@ func WriteManifest(path string, m Manifest) error {
 
 func ReadManifest(path string) (Manifest, error) {
 	var m Manifest
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return m, err
-	}
-	return m, json.Unmarshal(b, &m)
+	f,err:=os.Open(path);if err!=nil{return m,err};defer f.Close()
+ b,err:=io.ReadAll(io.LimitReader(f,(4<<20)+1));if err!=nil{return m,err};if len(b)>4<<20{return m,fmt.Errorf("manifest exceeds size limit")}
+ return m,json.Unmarshal(b,&m)
 }
 
 func LoadDir(root string) ([]Manifest, error) {
