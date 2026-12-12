@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vaibhav/pul/connectors/github"
 	"github.com/vaibhav/pul/connectors/gmail"
@@ -85,6 +86,8 @@ Commands:
 
   pul app register <name>
   pul app list
+  pul app rotate <app-id>
+  pul app revoke <app-id>
   pul app allow <app-id> <operation>
   pul app deny <app-id> <operation>
   pul app approval-required <app-id> <operation>
@@ -177,7 +180,7 @@ func initCmd() {
 	fmt.Println("secrets:", secretPath())
 }
 func startCmd() {
-	addr := ":8080"
+	addr := "127.0.0.1:8080"
 	if len(os.Args) > 2 {
 		addr = os.Args[2]
 	}
@@ -187,7 +190,8 @@ func startCmd() {
 	}
 	srv := server.New(st, registry())
 	fmt.Println("PUL runtime listening on", addr, "store=", mode)
-	log.Fatal(http.ListenAndServe(addr, srv.Handler()))
+	httpServer := &http.Server{Addr:addr, Handler:srv.Handler(), ReadHeaderTimeout:5*time.Second, ReadTimeout:15*time.Second, IdleTimeout:60*time.Second, MaxHeaderBytes:32<<10}
+	log.Fatal(httpServer.ListenAndServe())
 }
 
 func defaultSQLitePath() string {
@@ -258,11 +262,16 @@ func post(path string, v any) {
 	copyPretty(resp.Body)
 }
 func setAuth(req *http.Request) {
-	if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	if req.URL.Path == "/v1/execute" || req.URL.Path == "/mcp/call" {
+		if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		return
 	}
 	if token := os.Getenv("PUL_ADMIN_TOKEN"); token != "" {
 		req.Header.Set("X-PUL-Admin-Token", token)
+	} else if token := os.Getenv("PUL_APP_TOKEN"); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 }
 func copyPretty(r io.Reader) {
@@ -290,6 +299,9 @@ func appCmd(args []string) {
 		post("/v1/apps", model.App{ID: id, Name: name, Environment: "local", Status: "active", AllowedOperations: []string{}, DeniedOperations: []string{}, ApprovalRequired: []string{}})
 	case "list":
 		get("/v1/apps")
+	case "rotate", "revoke":
+		if len(args) != 2 { log.Fatal("app id required") }
+		post("/v1/apps/"+args[1]+"/"+args[0], map[string]any{})
 	case "allow", "deny", "approval-required":
 		if len(args) < 3 {
 			log.Fatalf("usage: pul app %s <app-id> <operation>", args[0])
@@ -384,7 +396,7 @@ func runCmd(args []string) {
 	if app == "" {
 		log.Fatal("--app required")
 	}
-	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app, User: os.Getenv("USER")}, IdempotencyKey: idem})
+	post("/v1/execute", model.ExecutionRequest{Operation: op, Input: input, Caller: model.Caller{App: app}, IdempotencyKey: idem})
 }
 func approvalsCmd(args []string) {
 	if len(args) == 0 || args[0] == "list" {

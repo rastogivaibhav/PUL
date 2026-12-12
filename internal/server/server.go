@@ -10,6 +10,10 @@ import (
 	"os"
 	"strings"
 	"time"
+	"sync"
+	"io"
+	"errors"
+	"bytes"
 
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/model"
@@ -37,6 +41,10 @@ type StoreAPI interface {
 type Server struct {
 	st  StoreAPI
 	reg *connector.Registry
+	appMutation sync.Mutex
+	limitMu sync.Mutex
+	window time.Time
+	requests int
 }
 
 func New(st StoreAPI, reg *connector.Registry) *Server { return &Server{st: st, reg: reg} }
@@ -58,7 +66,57 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /mcp/tools", s.mcpTools)
 	mux.HandleFunc("POST /mcp/call", s.mcpCall)
 	mux.HandleFunc("GET /admin", s.adminIndex)
-	return cors(logging(mux))
+	return s.boundRequests(cors(logging(mux)))
+}
+
+// Fixed-memory, process-wide admission limit. Not a distributed DoS boundary.
+const maxRequestBody = 1 << 20
+const requestsPerSecond = 256
+
+func (s *Server) boundRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.limitMu.Lock()
+		now := time.Now()
+		if now.Sub(s.window) >= time.Second {
+			s.window, s.requests = now, 0
+		}
+		if s.requests >= requestsPerSecond {
+			s.limitMu.Unlock()
+			w.Header().Set("Retry-After", "1")
+			write(w, http.StatusTooManyRequests, map[string]string{"error":"request admission limit"})
+			return
+		}
+		s.requests++
+		s.limitMu.Unlock()
+		if r.ContentLength > maxRequestBody {
+			write(w, http.StatusRequestEntityTooLarge, map[string]string{"error":"request too large"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func decodeRequest(w http.ResponseWriter, r *http.Request, v any) bool {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			write(w, http.StatusRequestEntityTooLarge, map[string]string{"error":"request too large"})
+		} else {
+			write(w, http.StatusBadRequest, map[string]string{"error":"invalid request body"})
+		}
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if err := dec.Decode(v); err != nil {
+		write(w, http.StatusBadRequest, map[string]string{"error":"invalid JSON"})
+		return false
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		write(w, http.StatusBadRequest, map[string]string{"error":"unexpected trailing JSON"})
+		return false
+	}
+	return true
 }
 
 func cors(next http.Handler) http.Handler {
@@ -134,8 +192,7 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a model.App
-	if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
-		write(w, 400, map[string]string{"error": err.Error()})
+	if !decodeRequest(w, r, &a) {
 		return
 	}
 	if a.ID == "" {
@@ -171,11 +228,41 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		write(w, http.StatusConflict, map[string]string{"error": "application id already exists"})
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	write(w, 201, model.AppRegistrationResponse{App: publicApp(a), Token: token, Note: "Store this token securely. It is shown only once and is required as Bearer token for /v1/execute."})
 }
 func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
+	if ok, reason := s.authorizeAdmin(r); !ok {
+		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
+		return
+	}
+	s.appMutation.Lock()
+	defer s.appMutation.Unlock()
 	p := strings.TrimPrefix(r.URL.Path, "/v1/apps/")
 	parts := strings.Split(p, "/")
+	if len(parts) == 2 && (parts[1] == "rotate" || parts[1] == "revoke") {
+		app, ok := s.st.GetApp(parts[0])
+		if !ok {
+			write(w, 404, map[string]string{"error":"app not found"})
+			return
+		}
+		token := ""
+		if parts[1] == "rotate" {
+			token = model.GenerateToken()
+			app.TokenHash = model.HashToken(token)
+			app.Status = "active"
+		} else {
+			app.TokenHash = ""
+			app.Status = "revoked"
+		}
+		if err := s.st.UpsertApp(app); err != nil {
+			write(w, 500, map[string]string{"error":"credential update failed"})
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		write(w, 200, model.AppRegistrationResponse{App:publicApp(app), Token:token})
+		return
+	}
 	if len(parts) != 3 {
 		write(w, 400, map[string]string{"error": "expected /v1/apps/{id}/allow|deny|approval-required/{operation}"})
 		return
@@ -183,10 +270,6 @@ func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
 	app, ok := s.st.GetApp(parts[0])
 	if !ok {
 		write(w, 404, map[string]string{"error": "app not found"})
-		return
-	}
-	if ok, reason := s.authorizeAdmin(r); !ok {
-		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
 		return
 	}
 	op := parts[2]
@@ -277,19 +360,21 @@ func findOp(ops []model.Operation, name string) (model.Operation, bool) {
 func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	var req model.ExecutionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		write(w, 400, map[string]string{"error": err.Error()})
+	if !decodeRequest(w, r, &req) {
+		return
+	}
+	if claim := r.Header.Get("X-PUL-App"); claim != "" && claim != req.Caller.App {
+		write(w, http.StatusUnauthorized, model.ExecutionResult{Status:model.ExecFailed, Error:"inconsistent app binding"})
 		return
 	}
 	if req.Input == nil {
 		req.Input = map[string]any{}
 	}
 	if ok, reason := s.authorizeExecution(r, req.Caller.App); !ok {
-		receiptID := fmt.Sprintf("rec_%d", time.Now().UnixNano())
-		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: reason}, model.ExecFailed, "", reason, started, "none")
-		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason})
+		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, Error: reason})
 		return
 	}
+	req.Caller = model.Caller{App: req.Caller.App}
 	res, code := s.executeWithIdempotency(r.Context(), req, started)
 	write(w, code, res)
 }
@@ -319,12 +404,14 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 func (s *Server) authorizeExecution(r *http.Request, appID string) (bool, string) {
 
 	app, ok := s.st.GetApp(appID)
-	if !ok {
-		// Let policy path create the canonical unknown-app receipt/status.
-		return true, "app lookup deferred"
+	if !ok || app.Status != "active" {
+		return false, "invalid or inactive application"
+	}
+	if r.Header.Get("X-PUL-Admin-Token") != "" {
+		return false, "operator credentials not accepted for execution"
 	}
 	if app.TokenHash == "" {
-		if os.Getenv("PUL_ALLOW_LEGACY_TOKENLESS") == "true" {
+		if os.Getenv("PUL_ALLOW_LEGACY_TOKENLESS") == "true" && r.Header.Get("Authorization") == "" && r.Header.Get("X-PUL-App-Token") == "" {
 			return true, "legacy local mode"
 		}
 		return false, "application has no token"
@@ -406,14 +493,13 @@ func (s *Server) saveReceipt(id string, req model.ExecutionRequest, op model.Ope
 	_ = s.st.SaveReceipt(s.buildReceipt(id, req, op, dec, status, outSummary, errMsg, started, approvalStatus))
 }
 func (s *Server) listReceipts(w http.ResponseWriter, r *http.Request) {
-	receipts := s.st.ListReceipts()
 	appID := strings.TrimSpace(r.URL.Query().Get("app"))
 	if appID == "" {
 		if ok, reason := s.authorizeAdmin(r); !ok {
 			write(w, http.StatusUnauthorized, map[string]string{"error": reason})
 			return
 		}
-		write(w, 200, receipts)
+		write(w, 200, s.st.ListReceipts())
 		return
 	}
 	if ok, reason := s.authorizeExecution(r, appID); !ok {
@@ -421,7 +507,7 @@ func (s *Server) listReceipts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filtered := make([]model.Receipt, 0)
-	for _, receipt := range receipts {
+	for _, receipt := range s.st.ListReceipts() {
 		if receipt.App == appID {
 			filtered = append(filtered, receipt)
 		}
@@ -429,38 +515,35 @@ func (s *Server) listReceipts(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, filtered)
 }
 func (s *Server) getReceipt(w http.ResponseWriter, r *http.Request) {
+	appID := strings.TrimSpace(r.Header.Get("X-PUL-App"))
+	if appID == "" {
+		if ok, reason := s.authorizeAdmin(r); !ok {
+			write(w, http.StatusUnauthorized, map[string]string{"error": reason})
+			return
+		}
+	} else if ok, reason := s.authorizeExecution(r, appID); !ok {
+		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
+		return
+	}
 	id := strings.TrimPrefix(r.URL.Path, "/v1/receipts/")
 	if rec, ok := s.st.GetReceipt(id); ok {
-		appID := strings.TrimSpace(r.Header.Get("X-PUL-App"))
-		if appID == "" {
-			if allowed, reason := s.authorizeAdmin(r); !allowed {
-				write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-				return
-			}
-		} else {
-			if appID != rec.App {
-				write(w, http.StatusForbidden, map[string]string{"error": "receipt belongs to another app"})
-				return
-			}
-			if allowed, reason := s.authorizeExecution(r, appID); !allowed {
-				write(w, http.StatusUnauthorized, map[string]string{"error": reason})
-				return
-			}
+		if appID != "" && appID != rec.App {
+			write(w, http.StatusForbidden, map[string]string{"error":"receipt belongs to another app"})
+			return
 		}
 		write(w, 200, rec)
 		return
 	}
-	write(w, 404, map[string]string{"error": "not found"})
+	write(w, 404, map[string]string{"error":"not found"})
 }
 func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
-	approvals := s.st.ListApprovals()
 	appID := strings.TrimSpace(r.URL.Query().Get("app"))
 	if appID == "" {
 		if ok, reason := s.authorizeAdmin(r); !ok {
 			write(w, http.StatusUnauthorized, map[string]string{"error": reason})
 			return
 		}
-		write(w, 200, approvals)
+		write(w, 200, s.st.ListApprovals())
 		return
 	}
 	if ok, reason := s.authorizeExecution(r, appID); !ok {
@@ -468,7 +551,7 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filtered := make([]model.ApprovalRequest, 0)
-	for _, approval := range approvals {
+	for _, approval := range s.st.ListApprovals() {
 		if approval.App == appID {
 			filtered = append(filtered, approval)
 		}
@@ -482,13 +565,13 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
 		write(w, 400, map[string]string{"error": "expected /v1/approvals/{id}/approve|reject"})
 		return
 	}
+	if ok, reason := s.authorizeAdmin(r); !ok {
+		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
+		return
+	}
 	_, found := s.st.GetApproval(parts[0])
 	if !found {
 		write(w, 404, map[string]string{"error": "approval not found"})
-		return
-	}
-	if ok, reason := s.authorizeAdmin(r); !ok {
-		write(w, http.StatusUnauthorized, map[string]string{"error": reason})
 		return
 	}
 	status := "approved"
@@ -498,19 +581,19 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
 		write(w, 400, map[string]string{"error": "invalid decision"})
 		return
 	}
-	a, err := s.st.DecideApproval(parts[0], status, "cli-or-api-user")
+	a, err := s.st.DecideApproval(parts[0], status, "local-operator-token")
 	if err != nil {
 		write(w, 404, map[string]string{"error": err.Error()})
 		return
 	}
 	if status == "rejected" {
-		req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App, Agent: a.Agent, User: a.User}, IdempotencyKey: a.IdempotencyKey}
+		req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey}
 		rec := s.buildReceipt(a.ReceiptID, req, model.Operation{Name: a.Operation}, model.PolicyDecision{Decision: "allow", Reason: "approval rejected"}, model.ExecRejected, "", "approval rejected", time.Now(), "rejected")
 		_ = s.st.UpdateApprovalAndReceipt(a, rec)
 		write(w, 200, map[string]string{"status": status})
 		return
 	}
-	req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App, Agent: a.Agent, User: a.User}, IdempotencyKey: a.IdempotencyKey}
+	req := model.ExecutionRequest{Operation: a.Operation, Input: a.Input, Caller: model.Caller{App: a.App}, IdempotencyKey: a.IdempotencyKey}
 	res, code := s.executeInternal(r.Context(), req, "approved", time.Now(), a.ReceiptID)
 	if rec, ok := s.st.GetReceipt(a.ReceiptID); ok {
 		if res.Status == model.ExecCompleted {
@@ -545,8 +628,7 @@ func (s *Server) mcpTools(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) mcpCall(w http.ResponseWriter, r *http.Request) {
 	var in mcpCallRequest
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		write(w, 400, map[string]string{"error": err.Error()})
+	if !decodeRequest(w, r, &in) {
 		return
 	}
 	op := strings.ReplaceAll(in.Tool, "_", ".")
@@ -556,19 +638,22 @@ func (s *Server) mcpCall(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	if in.Caller.App == "" {
-		in.Caller.App = r.Header.Get("X-PUL-App")
+	if claim := r.Header.Get("X-PUL-App"); claim != "" {
+		if in.Caller.App != "" && claim != in.Caller.App {
+			write(w, http.StatusUnauthorized, model.ExecutionResult{Status:model.ExecFailed, Error:"inconsistent app binding"})
+			return
+		}
+		in.Caller.App = claim
 	}
 	req := model.ExecutionRequest{Operation: op, Input: in.Input, Caller: in.Caller, IdempotencyKey: in.IdempotencyKey}
 	if req.Input == nil {
 		req.Input = map[string]any{}
 	}
 	if ok, reason := s.authorizeExecution(r, req.Caller.App); !ok {
-		receiptID := fmt.Sprintf("rec_%d", time.Now().UnixNano())
-		s.saveReceipt(receiptID, req, model.Operation{Name: req.Operation}, model.PolicyDecision{Decision: "deny", Reason: reason}, model.ExecFailed, "", reason, time.Now(), "none")
-		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, ReceiptID: receiptID, Error: reason})
+		write(w, http.StatusUnauthorized, model.ExecutionResult{Status: model.ExecFailed, Error: reason})
 		return
 	}
+	req.Caller = model.Caller{App: req.Caller.App}
 	res, code := s.executeWithIdempotency(r.Context(), req, time.Now())
 	write(w, code, res)
 }
@@ -579,8 +664,8 @@ func (s *Server) authorizeAdmin(r *http.Request) (bool, string) {
 		return false, "admin API disabled; set PUL_ADMIN_TOKEN"
 	}
 	got := strings.TrimSpace(r.Header.Get("X-PUL-Admin-Token"))
-	if got == "" {
-		got = strings.TrimSpace(r.URL.Query().Get("token"))
+	if r.Header.Get("Authorization") != "" || r.Header.Get("X-PUL-App-Token") != "" {
+		return false, "application credentials not accepted for administration"
 	}
 	if len(got) != len(expected) || subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 		return false, "invalid admin token"
@@ -595,5 +680,5 @@ func (s *Server) adminIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("content-type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, `<!doctype html><html><head><title>PUL Admin</title><style>body{font-family:system-ui;margin:32px;max-width:1100px}button{margin:2px}.card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:14px 0}pre{background:#111;color:#eee;padding:12px;overflow:auto;border-radius:8px}table{border-collapse:collapse;width:100%%}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}</style></head><body><h1>PUL Admin</h1><p>Minimal operator console for apps, connectors, operations, approvals and receipts.</p><div class="card"><h2>Runtime</h2><button onclick="load('/health')">Health</button><button onclick="load('/v1/apps')">Apps</button><button onclick="load('/v1/connectors')">Connectors</button><button onclick="load('/v1/operations')">Operations</button><button onclick="load('/v1/approvals')">Approvals</button><button onclick="load('/v1/receipts')">Receipts</button><button onclick="load('/mcp/tools')">MCP Tools</button></div><div class="card"><h2>Approval action</h2><input id="apr" placeholder="approval id"><button onclick="decide('approve')">Approve</button><button onclick="decide('reject')">Reject</button></div><pre id="out">Click a button to load runtime state.</pre><script>async function load(p){let q=new URLSearchParams(location.search);let h={}; if(q.get('token')) h['X-PUL-Admin-Token']=q.get('token'); let r=await fetch(p,{headers:h}); out.textContent=JSON.stringify(await r.json(),null,2)} async function decide(a){let id=document.getElementById('apr').value; if(!id){alert('approval id required');return} let q=new URLSearchParams(location.search);let h={}; if(q.get('token')) h['X-PUL-Admin-Token']=q.get('token'); let r=await fetch('/v1/approvals/'+id+'/'+a,{method:'POST',headers:h}); out.textContent=JSON.stringify(await r.json(),null,2)}</script></body></html>`)
+	fmt.Fprintf(w, `<!doctype html><html><head><title>PUL Admin</title><style>body{font-family:system-ui;margin:32px;max-width:1100px}button{margin:2px}.card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:14px 0}pre{background:#111;color:#eee;padding:12px;overflow:auto;border-radius:8px}table{border-collapse:collapse;width:100%%}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}</style></head><body><h1>PUL Admin</h1><label>Operator token <input id="operator-token" type="password" autocomplete="off"></label><p>Minimal operator console for apps, connectors, operations, approvals and receipts.</p><div class="card"><h2>Runtime</h2><button onclick="load('/health')">Health</button><button onclick="load('/v1/apps')">Apps</button><button onclick="load('/v1/connectors')">Connectors</button><button onclick="load('/v1/operations')">Operations</button><button onclick="load('/v1/approvals')">Approvals</button><button onclick="load('/v1/receipts')">Receipts</button><button onclick="load('/mcp/tools')">MCP Tools</button></div><div class="card"><h2>Approval action</h2><input id="apr" placeholder="approval id"><button onclick="decide('approve')">Approve</button><button onclick="decide('reject')">Reject</button></div><pre id="out">Click a button to load runtime state.</pre><script>async function load(p){let h={'X-PUL-Admin-Token':document.getElementById('operator-token').value}; let r=await fetch(p,{headers:h}); out.textContent=JSON.stringify(await r.json(),null,2)} async function decide(a){let id=document.getElementById('apr').value; if(!id){alert('approval id required');return} let h={'X-PUL-Admin-Token':document.getElementById('operator-token').value}; let r=await fetch('/v1/approvals/'+id+'/'+a,{method:'POST',headers:h}); out.textContent=JSON.stringify(await r.json(),null,2)}</script></body></html>`)
 }

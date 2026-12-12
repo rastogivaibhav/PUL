@@ -30,17 +30,17 @@ func newTestServer(t *testing.T) *Server {
 	return New(st, connector.NewRegistry(jira.New(), gmail.New()))
 }
 
-func TestExecuteUnknownAppDeniedAndReceipted(t *testing.T) {
+func TestExecuteUnknownAppDeniedWithoutForgedReceipt(t *testing.T) {
 	s := newTestServer(t)
 	req := model.ExecutionRequest{Operation: "email.gmail.search", Input: map[string]any{"query": "x"}, Caller: model.Caller{App: "missing"}}
 	b, _ := json.Marshal(req)
 	rr := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/v1/execute", bytes.NewReader(b)))
-	if rr.Code != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d: %s", rr.Code, rr.Body.String())
 	}
-	if len(s.st.ListReceipts()) != 1 {
-		t.Fatalf("expected receipt for failure")
+	if len(s.st.ListReceipts()) != 0 {
+		t.Fatalf("unauthenticated caller must not create attributed evidence")
 	}
 }
 
