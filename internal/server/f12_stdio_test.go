@@ -11,6 +11,9 @@ import (
  "testing"
  "time"
  "net/http/httptest"
+ "net/http"
+ "sync/atomic"
+ "github.com/vaibhav/pul/internal/connector"
 
  "github.com/modelcontextprotocol/go-sdk/mcp"
  "github.com/vaibhav/pul/internal/mcpadapter"
@@ -107,4 +110,35 @@ func TestF12StdioFramePurityAndContaminatedEnvironment(t *testing.T){
  if err.Error()!="EOF"{t.Fatal("invalid trailing stdout")}
  if err=cmd.Wait();err!=nil{t.Fatal("stdio process shutdown failed")}
  if strings.Contains(stderr.String(),token){t.Fatal("secret in stderr")}
+}
+
+func TestF12StdioProjectedReadAndSecrets(t *testing.T){
+ bin:=nativeMCPBinary(t);token:=model.GenerateToken();var calls atomic.Int32
+ op:=connector.Describe(model.Operation{Name:"repo.github.search_code",Provider:"github",Risk:model.RiskRead,ApprovalDefault:model.ApprovalNone,Description:"Search code"})
+ // HTTP contract fixture containing hostile provider payload; the previous
+ // subprocess test independently exercises the actual PUL policy runtime.
+ srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  if r.Header.Get("Authorization")!="Bearer "+token||r.Header.Get("X-PUL-App")!="a"||r.Header.Get("X-PUL-Admin-Token")!=""{t.Error("wrong credential");w.WriteHeader(401);return}
+  w.Header().Set("Content-Type","application/json")
+  switch r.URL.Path{
+  case "/v1/operations":json.NewEncoder(w).Encode([]model.Operation{op})
+  case "/v1/execute":calls.Add(1)
+   var req model.ExecutionRequest;if json.NewDecoder(r.Body).Decode(&req)!=nil||req.Caller.App!="a"||req.Mode!="live"||req.Connection!="github:work"{t.Error("invalid request")}
+   json.NewEncoder(w).Encode(model.ExecutionResult{Status:model.ExecCompleted,Mode:"live",ProviderEffect:"confirmed_success",ReceiptID:"rec_123",Error:"fixture-private-operator",Output:map[string]any{"total_count":2,"items":[]any{map[string]any{"path":"src/main.go","repository":map[string]any{"full_name":"example/project","secret":"fixture-private-provider"},"text":token},map[string]any{"path":"ghp_fixture-private-provider","sha":"fixture-private-operator"}},"token":token,"body":"fixture-private-provider"}})
+  default:w.WriteHeader(404)
+  }
+ }));defer srv.Close()
+ path:=filepath.Join(t.TempDir(),"app.token");if err:=os.WriteFile(path,[]byte(token),0600);err!=nil{t.Fatal(err)}
+ ctx,cancel:=context.WithTimeout(context.Background(),25*time.Second);defer cancel()
+ cmd:=exec.CommandContext(ctx,bin,"mcp","serve","--app","a","--token-file",path,"--runtime",srv.URL);cmd.Env=f12CleanEnv();var stderr bytes.Buffer;cmd.Stderr=&stderr
+ client:=mcp.NewClient(&mcp.Implementation{Name:"pul-security-fixture",Version:"1"},nil)
+ session,err:=client.Connect(ctx,&mcp.CommandTransport{Command:cmd,MaxLineLength:1<<20},&mcp.ClientSessionOptions{ProtocolVersion:"2026-07-28"});if err!=nil{t.Fatal(err)};defer session.Close()
+ name,_:=mcpadapter.ToolName(op.Name)
+ res,err:=session.CallTool(ctx,&mcp.CallToolParams{Name:name,Arguments:map[string]any{"connection":"github:work","input":map[string]any{"query":"fixture"}}})
+ data:=f12Result(t,res,err);if res.IsError||data["status"]!="completed"||data["dataPolicy"]!="allowlisted_metadata_only"||calls.Load()!=1{t.Fatal("projected result unavailable")}
+ raw,err:=json.Marshal(res);if err!=nil{t.Fatal(err)}
+ for _,bad:=range []string{token,"fixture-private-operator","fixture-private-provider"}{if strings.Contains(string(raw),bad){t.Fatal("credential in SDK tool result")}}
+ if !strings.Contains(string(raw),"src/main.go")||!strings.Contains(string(raw),"example/project"){t.Fatal("read data projection missing")}
+ if err=session.Close();err!=nil{t.Fatal(err)}
+ if strings.Contains(stderr.String(),token)||strings.Contains(stderr.String(),"fixture-private"){t.Fatal("credential in stderr")}
 }

@@ -204,7 +204,9 @@ func(a *Adapter) Receipt(ctx context.Context,id string)(Result,error){
  if !receiptID.MatchString(id){return Result{},errArguments}
  status,body,err:=a.request(ctx,"GET","/v1/receipts/"+id,nil)
  if err!=nil{return Result{},errUnavailable};if status==401||status==403||status==404{return Result{},errForbidden};if status!=200{return Result{},errUnavailable}
- var rec struct{ID string;App string;ExecutionStatus model.ExecutionStatus;Mode string;ApprovalID string;ProviderEffect string}
+ var rec struct{ID string;App string;ExecutionStatus model.ExecutionStatus;Mode string;ApprovalID string;ProviderEffect string;PolicyDecision string}
  if json.Unmarshal(body,&rec)!=nil||rec.ID!=id||rec.App!=a.app{return Result{},errForbidden}
- return projectResult(rec.ExecutionStatus,rec.Mode,rec.ID,rec.ApprovalID,rec.ProviderEffect),nil
+ out:=projectResult(rec.ExecutionStatus,rec.Mode,rec.ID,rec.ApprovalID,rec.ProviderEffect)
+ if rec.PolicyDecision=="deny"&&rec.ProviderEffect=="not_attempted"&&rec.ExecutionStatus==model.ExecFailed{out.Status="denied";out.ErrorCode="not_authorized"}
+ return out,nil
 }
