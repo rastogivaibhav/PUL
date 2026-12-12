@@ -9,7 +9,7 @@ func TestF04ScopedSlackIdentityAndNoFallback(t *testing.T){
  }));defer srv.Close()
  c:=NewScoped("scoped-fixture");c.baseURL=srv.URL;c.client=srv.Client()
  id,_,err:=c.VerifyIdentity(context.Background());if err!=nil||id!="T1:U1:B1"{t.Fatalf("identity mismatch %v",err)}
- req:=model.ExecutionRequest{Operation:"chat.slack.post_message",Input:map[string]any{"channel":"C1","text":"fixture"}}
+ req:=model.ExecutionRequest{Operation:"chat.slack.post_message",Input:map[string]any{"channel":"C123","text":"fixture"}}
  if _,err=c.Execute(context.Background(),req);err!=nil{t.Fatal(err)}
  empty:=NewScoped("");empty.baseURL=srv.URL;empty.client=srv.Client()
  if _,err=empty.Execute(context.Background(),req);err==nil{t.Fatal("named credential fell back")}

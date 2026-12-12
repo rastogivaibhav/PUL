@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+ "strings"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -88,4 +89,15 @@ func TestF04ScopedGitHubAccountsAndNoFallback(t *testing.T){
  empty:=NewScoped("");empty.baseURL=srv.URL;empty.client=srv.Client()
  if _,err:=empty.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}});err==nil{t.Fatal("empty scoped token fell back")}
  if calls.Load()!=4{t.Fatalf("unexpected dispatches %d",calls.Load())}
+}
+
+func TestF06T03GitHubRejectsTruncatedAndInvalidSuccess(t *testing.T){
+ for _,body:=range []string{strings.Repeat("x",256*1024+1), "not-json"}{
+  var calls atomic.Int32
+  srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){calls.Add(1);w.Write([]byte(body))}))
+  gh:=NewScoped("fixture");gh.baseURL=srv.URL;gh.client=srv.Client()
+  _,err:=gh.Execute(context.Background(),model.ExecutionRequest{Operation:"repo.github.search_code",Input:map[string]any{"query":"fixture"}})
+  srv.Close()
+  if err==nil||calls.Load()!=1{t.Fatal("oversized or malformed success accepted or retried")}
+ }
 }
