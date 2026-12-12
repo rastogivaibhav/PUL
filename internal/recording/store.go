@@ -151,12 +151,12 @@ func(s *Store) Replay(app model.App,op model.Operation,req model.ExecutionReques
 func validObservation(o Observation)bool{
  switch o.Outcome{
  case "success":return o.Count!=nil&&*o.Count>=0&&*o.Count<=1000000
- case "timeout","rate_limited","provider_error":return o.Count==nil
+ case "timeout","rate_limited","provider_error","malformed_response":return o.Count==nil
  }
  return false
 }
 func(r Record) ErrorCode()string{
- switch r.Observation.Outcome{case "timeout":return "fixture_timeout";case "rate_limited":return "fixture_rate_limited";case "provider_error":return "fixture_provider_error"};return ""
+ switch r.Observation.Outcome{case "timeout":return "fixture_timeout";case "rate_limited":return "fixture_rate_limited";case "provider_error":return "fixture_provider_error";case "malformed_response":return "fixture_malformed_response"};return ""
 }
 func(r Record) Output()map[string]any{
  result:=map[string]any{};if r.Observation.Count!=nil{result["count"]=*r.Observation.Count}

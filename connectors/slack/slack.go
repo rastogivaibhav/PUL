@@ -117,7 +117,7 @@ func (s *Slack) api(ctx context.Context, method string, payload map[string]any) 
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
 		var out map[string]any
 		decodeErr := json.Unmarshal(raw, &out)
- if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
+ if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,connector.MalformedResponse("slack",resp.StatusCode)}
 		if out == nil {
 			out = map[string]any{}
 		}

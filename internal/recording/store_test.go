@@ -30,8 +30,11 @@ func TestF17ScopedPersistenceReplay(t *testing.T){
  next:=filepath.Join(root,"next");if err=os.WriteFile(next,[]byte(strings.Repeat("b",64)),0600);err!=nil{t.Fatal(err)}
  s,err=Open(dir,next,Scope{"app_a","example.read","example:local"},key);if err!=nil{t.Fatal(err)}
  if _,err=s.Replay(app,op,req,binding);err!=nil{t.Fatal("previous key replay failed")}
+ tampered:=append([]byte(nil),raw...);tampered[len(tampered)/2]^=1
+ if err=os.WriteFile(path,tampered,0600);err!=nil{t.Fatal(err)}
+ if _,err=s.Replay(app,op,req,binding);err==nil{t.Fatal("tamper accepted")}
+ if err=os.WriteFile(path,raw,0600);err!=nil{t.Fatal(err)}
  if n,err:=s.Prune(time.Now().Add(8*24*time.Hour));err!=nil||n!=1{t.Fatal("expiry purge failed",n,err)}
  if _,err=s.Replay(app,op,req,binding);err==nil{t.Fatal("expired record remained")}
- raw[0]=0;if err=os.WriteFile(path,raw,0600);err!=nil{t.Fatal(err)}
- if _,err=s.Replay(app,op,req,binding);err==nil{t.Fatal("tamper accepted")}
+ if _,err=os.Stat(path);!os.IsNotExist(err){t.Fatal("expired file still exists")}
 }

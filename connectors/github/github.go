@@ -120,7 +120,7 @@ func (g *GitHub) api(ctx context.Context, method, path string, payload any) (map
  _=resp.Body.Close();if readErr!=nil{return nil,readErr}
 		var out map[string]any
 		decodeErr := json.Unmarshal(b, &out)
- if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,fmt.Errorf("invalid provider JSON response")}
+ if resp.StatusCode>=200&&resp.StatusCode<300&&(decodeErr!=nil||out==nil){return nil,connector.MalformedResponse("github",resp.StatusCode)}
 		if resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0" {
 			return nil,connector.HTTPError("github",429)
 		}

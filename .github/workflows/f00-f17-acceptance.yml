@@ -390,3 +390,7 @@ jobs:
           rc=$?
           set -e
           test "$rc" = 5
+      - name: Recorded replay under network isolation (no SDK listener)
+        run: |
+          go test -c -o /tmp/pul-f17-offline ./internal/server
+          sudo -n unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups -- env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" bash -ec 'test -z "$(ip route show)"; test "$(ip -o link show | wc -l)" -eq 1; test -z "$(ip -o link show up)"; exec /tmp/pul-f17-offline -test.v -test.run "^TestF17RuntimeCaptureReplay$"'

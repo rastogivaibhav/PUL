@@ -44,7 +44,7 @@ func Key(op model.Operation,namespace string,input map[string]any)string{
  return model.Digest([]any{"pul-fixture-v1",op.Name,op.Version,model.Digest(op),namespace,input})
 }
 func validResponse(f Fixture)bool{
- if f.Status=="failure"{return f.Response.Count==nil&&len(f.Response.IDs)==0&&(f.ErrorCode=="fixture_timeout"||f.ErrorCode=="fixture_rate_limited"||f.ErrorCode=="fixture_provider_error")}
+ if f.Status=="failure"{return f.Response.Count==nil&&len(f.Response.IDs)==0&&(f.ErrorCode=="fixture_timeout"||f.ErrorCode=="fixture_rate_limited"||f.ErrorCode=="fixture_provider_error"||f.ErrorCode=="fixture_malformed_response")}
  if f.Status!="success"||f.ErrorCode!=""||len(f.Response.IDs)>100{return false}
  if f.Response.Count!=nil&&(*f.Response.Count<0||*f.Response.Count>1000000){return false}
  for _,id:=range f.Response.IDs{if !syntheticID.MatchString(id){return false}}
