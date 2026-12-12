@@ -160,5 +160,4 @@ func (g *GitHub) commentIssue(ctx context.Context, req model.ExecutionRequest) (
 	payload := map[string]any{"body": connector.String(req.Input, "body")}
 	return g.api(ctx, "POST", fmt.Sprintf("/repos/%s/%s/issues/%s/comments", connector.String(req.Input, "owner"), connector.String(req.Input, "repo"), n), payload)
 }
-func (g *GitHub) Health(ctx context.Context) error {
- local:=*g;g=&local return nil }
+func (g *GitHub) Health(ctx context.Context) error { return nil }
