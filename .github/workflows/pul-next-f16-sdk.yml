@@ -20,10 +20,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: |
-          npm install --prefix sdk/typescript --ignore-scripts --no-audit --no-fund
-          echo LOCK_BEGIN
-          cat sdk/typescript/package-lock.json
-          echo LOCK_END
+          npm ci --prefix sdk/typescript --ignore-scripts --no-audit --no-fund
           npm run --prefix sdk/typescript build
           python3 -m py_compile sdk/python/pul_client.py sdk/python/example_fixture.py
           python3 -m json.tool api/openapi.v1.json >/dev/null
