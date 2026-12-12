@@ -76,7 +76,7 @@ func TestF00LegacyExecutionContract(t *testing.T) {
 
 	// Legacy MCP-style HTTP endpoints, not protocol conformance.
 	list := httptest.NewRecorder()
-	h.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/mcp/tools", nil))
+	discovery:=httptest.NewRequest(http.MethodGet,"/mcp/tools",nil);discovery.Header.Set("X-PUL-App","baseline-app");discovery.Header.Set("Authorization","Bearer "+token);h.ServeHTTP(list,discovery)
 	if list.Code != 200 || !strings.Contains(list.Body.String(), "test_baseline_read") { t.Fatal("legacy discovery contract changed") }
 	w, legacy := call("/mcp/call", map[string]any{"tool":"test_baseline_read", "caller":map[string]any{"app":"baseline-app"}, "input":map[string]any{"value":"fixture"}, "idempotencyKey":"read-1"}, false)
 	if w.Code != 200 || legacy.ReceiptID != first.ReceiptID || c.calls != 2 { t.Fatal("legacy bridge did not share idempotency") }

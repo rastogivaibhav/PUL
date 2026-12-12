@@ -78,6 +78,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/connectors", s.listConnectors)
 	mux.HandleFunc("GET /v1/connectors/", s.connectorHealth)
 	mux.HandleFunc("GET /v1/operations", s.listOps)
+ mux.HandleFunc("GET /v1/search",s.searchOperations)
+ mux.HandleFunc("GET /v1/catalog",s.browseCatalog)
+ mux.HandleFunc("GET /v1/describe/",s.describeOperation)
+ mux.HandleFunc("GET /v1/snippet/",s.snippetOperation)
  mux.HandleFunc("GET /v1/connector-collisions",s.connectorCollisions)
 	mux.HandleFunc("GET /v1/operations/", s.getOp)
 	mux.HandleFunc("POST /v1/execute", s.execute)
@@ -354,15 +358,14 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, apps)
 }
 func (s *Server) listConnectors(w http.ResponseWriter, r *http.Request) {
-	out := []map[string]any{}
-	for _, p := range s.reg.Providers() {
-		c, _ := s.reg.Connector(p)
-		out = append(out, map[string]any{"provider": p, "operations": len(c.Operations())})
-	}
+ ops,_,ok:=s.discoveryScope(w,r);if !ok{return}
+ counts:=map[string]int{};for _,op:=range ops{counts[op.Provider]++}
+ out:=[]map[string]any{};for _,p:=range s.reg.Providers(){if counts[p]>0{out=append(out,map[string]any{"provider":p,"operations":counts[p]})}}
 	write(w, 200, out)
 }
 func (s *Server) connectorHealth(w http.ResponseWriter, r *http.Request) {
-	p := strings.TrimPrefix(r.URL.Path, "/v1/connectors/")
+	if ok,_:=s.authorizeAdmin(r);!ok{write(w,401,map[string]string{"error":"operator authorization required"});return}
+ p := strings.TrimPrefix(r.URL.Path, "/v1/connectors/")
 	c, ok := s.reg.Connector(p)
 	if !ok {
 		write(w, 404, map[string]string{"error": "connector not found"})
@@ -374,10 +377,11 @@ func (s *Server) connectorHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	write(w, 200, map[string]string{"provider": p, "status": "ok"})
 }
-func (s *Server) listOps(w http.ResponseWriter, r *http.Request) { write(w, 200, s.reg.Operations()) }
+func(s *Server) listOps(w http.ResponseWriter,r *http.Request){ops,_,ok:=s.discoveryScope(w,r);if ok{write(w,200,ops)}}
 func (s *Server) getOp(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/v1/operations/")
-	if op, ok := findOp(s.reg.Operations(), name); ok {
+	ops,_,authorized:=s.discoveryScope(w,r);if !authorized{return}
+ if op, ok := findOp(ops, name); ok {
 		write(w, 200, op)
 		return
 	}
@@ -571,8 +575,9 @@ type mcpCallRequest struct {
 }
 
 func (s *Server) mcpTools(w http.ResponseWriter, r *http.Request) {
+ ops,_,authorized:=s.discoveryScope(w,r);if !authorized{return}
 	tools := []map[string]any{}
-	for _, op := range s.reg.Operations() {
+	for _, op := range ops {
  if op.ExecutionMode=="catalog_only"{continue}
 		tools = append(tools, map[string]any{
 			"name":          strings.ReplaceAll(op.Name, ".", "_"),
