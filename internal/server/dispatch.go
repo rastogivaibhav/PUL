@@ -21,7 +21,7 @@ func uncertain(id,mode string)model.ExecutionResult{
 func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,status model.ExecutionStatus,effect,summary,message string,out map[string]any,started time.Time,approval string,code int)(model.ExecutionResult,int){
  rec:=s.buildReceipt(id,req,op,dec,status,summary,message,started,approval)
  rec.ProviderEffect=effect
- if prior,ok:=s.st.GetReceipt(id);ok{rec.ApprovalID=prior.ApprovalID;rec.PolicyVersion=prior.PolicyVersion}
+ if prior,ok:=s.st.GetReceipt(id);ok{rec.ApprovalID=prior.ApprovalID;if prior.PolicyVersion!=""{rec.PolicyVersion=prior.PolicyVersion};if prior.ConnectorVersion!=""{rec.ConnectorVersion=prior.ConnectorVersion}}
  if rec.Mode==""{rec.Mode="live"}
  if status==model.ExecSimulated{rec.Mode="mock";if out["mode"]=="replay"{rec.Mode="replay"}}
  if err:=s.st.SaveReceipt(rec);err!=nil{
