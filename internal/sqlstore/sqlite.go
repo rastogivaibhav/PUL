@@ -53,3 +53,18 @@ func appendStorageEvent(tx *sql.Tx,kind,id,status string)error{
  _,err:=tx.Exec("INSERT INTO storage_events(kind,entity_id,status,created_at) VALUES(?,?,?,?)",kind,id,status,time.Now().UTC().Format(time.RFC3339Nano))
  return err
 }
+
+// CheckLocalReadOnly is a doctor probe, not startup/migration. No file is
+// created; no schema is modified; no interrupted execution is recovered.
+func CheckLocalReadOnly(ctx context.Context,path string)error{
+ if path==""||path==":memory:"||strings.HasPrefix(path,"file:"){return fmt.Errorf("local database path required")}
+ abs,err:=filepath.Abs(path);if err!=nil{return err}
+ info,err:=os.Lstat(abs);if err!=nil{return err}
+ if !info.Mode().IsRegular()||runtime.GOOS!="windows"&&info.Mode().Perm()&0077!=0{return fmt.Errorf("private regular database required")}
+ abs=filepath.ToSlash(abs);if runtime.GOOS=="windows"&&!strings.HasPrefix(abs,"/"){abs="/"+abs}
+ u:=url.URL{Scheme:"file",Path:abs};q:=u.Query();q.Set("mode","ro");q.Add("_pragma","busy_timeout(1000)");q.Add("_pragma","query_only(1)");u.RawQuery=q.Encode()
+ db,err:=sql.Open("sqlite",u.String());if err!=nil{return err};defer db.Close()
+ db.SetMaxOpenConns(1)
+ if err=db.PingContext(ctx);err!=nil{return err}
+ st:=&Store{db:db};return st.checkSQLite(ctx)
+}

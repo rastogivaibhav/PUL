@@ -67,6 +67,7 @@ func httpExit(status int)int{
 func cliRequest(method,path string,body any){
  code,raw,err:=requestLocal(context.Background(),base(),method,path,body,setAuth,90*time.Second)
  if err!=nil{cliFailure("local runtime request failed",7)}
+ if path=="/ready"&&code!=200{cliFailure("local runtime not ready",7)}
  if exit:=httpExit(code);exit!=0{cliFailure(fmt.Sprintf("runtime request failed (HTTP %d)",code),exit)}
  copyPretty(bytes.NewReader(raw))
 }
@@ -106,10 +107,11 @@ func executionExit(status int,result model.ExecutionResult,mode string)int{
 func runLocalExecution(ctx context.Context,endpoint,token string,req model.ExecutionRequest)(model.ExecutionResult,int){
  failed:=func(msg string,code int)(model.ExecutionResult,int){return model.ExecutionResult{Status:model.ExecFailed,Error:msg},code}
  if token==""{return failed("application credential required",3)}
+ if _,err:=localProbeURL(endpoint);err!=nil{return failed("invalid local runtime configuration",2)}
  status,raw,err:=requestLocal(ctx,endpoint,"POST","/v1/execute",req,func(r *http.Request){r.Header.Set("Authorization","Bearer "+token);r.Header.Set("X-PUL-App",req.Caller.App)},90*time.Second)
  if err!=nil{return model.ExecutionResult{Status:model.ExecUncertain,ProviderEffect:"attempted_unknown",Error:"runtime outcome unavailable; reconcile before retrying"},6}
  var result model.ExecutionResult
- if json.Unmarshal(raw,&result)!=nil||result.Status==""{return failed("invalid execution response",7)}
+ if json.Unmarshal(raw,&result)!=nil||result.Status==""{code:=httpExit(status);if code==0{code=7};return failed("runtime rejected request or returned invalid response",code)}
  code:=executionExit(status,result,req.Mode);if code==0&&result.Status!=model.ExecCompleted&&result.Status!=model.ExecSimulated{code=7}
  return result,code
 }

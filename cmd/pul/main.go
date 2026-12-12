@@ -214,6 +214,7 @@ func startCmd() {
  if len(os.Args)>3{cliFailure("invalid start arguments",2)}
  if len(os.Args)==3{addr=os.Args[2]}
  if os.Getenv("PUL_ADMIN_TOKEN")==""{cliFailure("operator credential required for local startup",3)}
+ if configCheck().Status!="pass"{cliFailure("invalid runtime configuration",2)}
  host,port,err:=net.SplitHostPort(addr);if err!=nil||port==""{cliFailure("invalid listen address",2)}
  if host=="localhost"{host="127.0.0.1";addr=net.JoinHostPort(host,port)}
  ip:=net.ParseIP(host);if ip==nil||!ip.IsLoopback(){if os.Getenv("PUL_ALLOW_NETWORK_LISTEN")!="true"{cliFailure("non-loopback listener requires explicit container/network opt-in",2)}}
@@ -329,7 +330,7 @@ func appCmd(args []string) {
 	switch args[0] {
  case "register","rotate":
   if len(args)!=4||args[2]!="--token-file"{cliFailure("registration or rotation requires --token-file <newfile>",2)}
-  if args[0]=="register"{name:=args[1];id:="app_"+strings.ToLower(strings.ReplaceAll(name," ","_"));issueAppToken("/v1/apps",model.App{ID:id,Name:name,Environment:"local",Status:"active",AllowedOperations:[]string{},DeniedOperations:[]string{},ApprovalRequired:[]string{}},args[3])
+  if args[0]=="register"{name:=args[1];id:="app_"+strings.ToLower(strings.ReplaceAll(name," ","_"));if !safeAppID(id){cliFailure("invalid application name",2)};issueAppToken("/v1/apps",model.App{ID:id,Name:name,Environment:"local",Status:"active",AllowedOperations:[]string{},DeniedOperations:[]string{},ApprovalRequired:[]string{}},args[3])
   }else{if !safeAppID(args[1]){cliFailure("invalid app ID",2)};issueAppToken("/v1/apps/"+args[1]+"/rotate",map[string]any{},args[3])}
  case "list":get("/v1/apps")
  case "revoke":if len(args)!=2||!safeAppID(args[1]){cliFailure("app ID required",2)};post("/v1/apps/"+args[1]+"/revoke",map[string]any{})

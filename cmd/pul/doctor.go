@@ -7,6 +7,9 @@ import(
  "io"
  "net/http"
  "net/url"
+ "runtime"
+ "github.com/vaibhav/pul/internal/sqlstore"
+ "github.com/vaibhav/pul/internal/store"
  "os"
  "strings"
  "time"
@@ -30,7 +33,7 @@ func inspectDoctor(ctx context.Context,endpoint,app,connection,appToken,adminTok
  add:=func(id,status,detail,fix string){report.Checks=append(report.Checks,doctorCheck{id,status,detail,fix})}
  if report.Checks[0].Status=="fail"{add("runtime","not_run","invalid configuration","correct configuration first");return report}
  status,raw,err:=requestLocal(ctx,endpoint,"GET","/ready",nil,nil,5*time.Second)
- if err!=nil{add("runtime","fail","local runtime unavailable","run pul init and pul start; inspect startup error");add("store","not_run","runtime store cannot be inspected","check local DB path and startup error");return report}
+ if err!=nil{add("runtime","fail","local runtime unavailable","run pul init and pul start; inspect startup error");report.Checks=append(report.Checks,offlineStoreCheck(ctx));return report}
  add("runtime","pass","local runtime reachable","")
  var ready map[string]string
  if status!=200||json.Unmarshal(raw,&ready)!=nil||ready["status"]!="ready"{add("store","fail","runtime not ready; store or evidence configuration unavailable","inspect local DB and receipt quota");return report}
@@ -54,4 +57,24 @@ func doctorCmd(args []string){
  report:=inspectDoctor(context.Background(),base(),*app,*conn,os.Getenv("PUL_APP_TOKEN"),os.Getenv("PUL_ADMIN_TOKEN"))
  json.NewEncoder(os.Stdout).Encode(report)
  for _,c:=range report.Checks{if c.Status=="fail"{os.Exit(7)}}
+}
+
+// Read-only offline inspection: never create a store, migrate a DB or recover
+// an in-progress execution simply because doctor was invoked.
+func offlineStoreCheck(ctx context.Context)doctorCheck{
+ fail:=doctorCheck{"store","fail","local store unreadable or invalid","inspect configured database; restore verified backup if needed"}
+ missing:=doctorCheck{"store","warn","local store not initialized","run pul init"}
+ if strings.EqualFold(os.Getenv("PUL_STORE"),"file"){
+  path:=dataPath();info,err:=os.Lstat(path);if os.IsNotExist(err){return missing}
+  if err!=nil||!info.Mode().IsRegular()||runtime.GOOS!="windows"&&info.Mode().Perm()&0077!=0||info.Size()>64<<20{return fail}
+  file,err:=os.Open(path);if err!=nil{return fail};defer file.Close()
+  raw,err:=io.ReadAll(io.LimitReader(file,(64<<20)+1));var st store.State
+  if err!=nil||len(raw)>64<<20||json.Unmarshal(raw,&st)!=nil||st.Apps==nil||st.Receipts==nil||st.Approvals==nil||st.Idempotency==nil{return fail}
+ }else{
+  path,err:=sqlitePath();if err!=nil{return fail}
+  if _,err=os.Lstat(path);os.IsNotExist(err){return missing}else if err!=nil{return fail}
+  check,cancel:=context.WithTimeout(ctx,3*time.Second);defer cancel()
+  if err:=sqlstore.CheckLocalReadOnly(check,path);err!=nil{return fail}
+ }
+ return doctorCheck{"store","pass","local store passes read-only offline inspection",""}
 }
