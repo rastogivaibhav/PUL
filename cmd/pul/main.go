@@ -118,6 +118,9 @@ Commands:
   pul pack validate --dir <packs-dir>
   pul pack docs --dir <packs-dir> --out <docs-dir>
 
+  pul search <words> [--app <id>] [--provider <name>] [--limit <n>] [--page-token <token>]
+  pul describe <operation> [--app <id>] [--version <version>] --json
+  pul snippet <operation> --language curl|python|typescript|go|mcp [--app <id>]
   pul operation list
   pul operation describe <operation>
 
@@ -177,7 +180,8 @@ func main() {
 		catalogCmd(os.Args[2:])
 	case "pack", "packs":
 		packCmd(os.Args[2:])
-	case "operation", "operations":
+	case "search","describe","snippet":discoveryCmd(os.Args[1],os.Args[2:])
+ case "operation", "operations":
 		opsCmd(os.Args[2:])
 	case "run":
 		runCmd(os.Args[2:])
@@ -373,12 +377,13 @@ func connectorCmd(args []string) {
 	usage()
 }
 func opsCmd(args []string) {
-	if len(args) == 0 || args[0] == "list" {
-		get("/v1/operations")
+	if len(args) == 0 {discoveryCmd("list",nil);return}
+ if args[0] == "list" {
+		discoveryCmd("list",args[1:])
 		return
 	}
 	if args[0] == "describe" && len(args) >= 2 {
-		get("/v1/operations/" + args[1])
+		discoveryCmd("describe",args[1:])
 		return
 	}
 	usage()
