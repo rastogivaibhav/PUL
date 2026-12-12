@@ -65,6 +65,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  stop:=func(status string,exec model.ExecutionStatus,reason string,code int){
   next.Status=status
   rec:=s.buildReceipt(a.ReceiptID,req,op,dec,exec,"",reason,now,status);rec.ApprovalID=a.ID;rec.PolicyVersion=a.PolicyVersion;rec.ProviderEffect="not_attempted"
+  if original,ok:=s.st.GetReceipt(a.ReceiptID);ok{rec.InputHash=original.InputHash;rec.IdempotencyKey=original.IdempotencyKey}
   err:=s.st.ClaimApproval(a,next,rec);s.appMutation.Unlock()
   if err!=nil{write(w,409,map[string]string{"error":"approval claim failed; no dispatch"});return}
   write(w,code,model.ExecutionResult{Status:exec,ReceiptID:a.ReceiptID,ApprovalID:a.ID,ProviderEffect:"not_attempted",Error:reason})

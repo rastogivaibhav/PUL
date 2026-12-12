@@ -3,6 +3,7 @@ package model
 import (
 	"crypto/rand"
  "bytes"
+ "reflect"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -226,6 +227,9 @@ func ValidApprovalClaim(current,expected,next ApprovalRequest,r Receipt,now time
 }
 
 func(r *PolicyRule)UnmarshalJSON(raw []byte)error{
+ var fields map[string]json.RawMessage
+ if err:=json.Unmarshal(raw,&fields);err!=nil{return err}
+ for k:=range fields{switch k{case "effect","operation","connection","environment","resources":default:return &json.UnmarshalTypeError{Value:"unknown policy field",Type:reflect.TypeOf(PolicyRule{})}}}
  type wire PolicyRule
  d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
  var v wire;if err:=d.Decode(&v);err!=nil{return err};*r=PolicyRule(v);return nil
