@@ -18,6 +18,7 @@ import (
 	"github.com/vaibhav/pul/internal/connector"
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/signedevidence"
  "github.com/vaibhav/pul/internal/fixtures"
  "github.com/vaibhav/pul/internal/recording"
 	"github.com/vaibhav/pul/internal/policy"
@@ -47,6 +48,7 @@ type StoreAPI interface {
 type Server struct {
  fixtures *fixtures.Catalog
  recordings *recording.Store
+ evidenceSigner *signedevidence.Signer
 	st  StoreAPI
 	reg *connector.Registry
 	connections *connections.Manager
@@ -100,6 +102,7 @@ func (s *Server) Handler() http.Handler {
  mux.HandleFunc("GET /v1/receipts/export",s.exportReceipts)
  mux.HandleFunc("POST /v1/receipts/prune",s.pruneReceipts)
  mux.HandleFunc("GET /v1/diagnostics",s.diagnostics)
+ mux.HandleFunc("GET /v1/evidence/signed",s.signedEvidence)
 	mux.HandleFunc("GET /v1/receipts/", s.getReceipt)
 	mux.HandleFunc("GET /v1/approvals", s.listApprovals)
 	mux.HandleFunc("POST /v1/approvals/", s.decideApproval)

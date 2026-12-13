@@ -1,0 +1,117 @@
+// Package signedevidence signs bounded, redacted receipt snapshots.
+// Signatures attest to the export, not the time of execution or external effects.
+package signedevidence
+
+import(
+ "bytes"
+ "crypto/ed25519"
+ "crypto/sha256"
+ "encoding/base64"
+ "encoding/hex"
+ "encoding/json"
+ "errors"
+ "io"
+ "regexp"
+ "sort"
+ "strings"
+ "time"
+)
+const MaxBundleBytes=4<<20
+const MaxReceipts=1000
+const purpose="redacted receipt snapshot; not proof of external effect"
+var digestPattern=regexp.MustCompile("^sha256:[a-f0-9]{64}$")
+var receiptPattern=regexp.MustCompile("^rec_[0-9]{1,20}$")
+var operationPattern=regexp.MustCompile("^[a-z][a-z0-9_.-]{0,100}$")
+var approvalPattern=regexp.MustCompile("^apr_pul_[a-f0-9]{64}$")
+type Receipt struct{
+ ID string `json:"id"`
+ Principal string `json:"principal"`
+ Operation string `json:"operation"`
+ Mode string `json:"mode"`
+ Status string `json:"status"`
+ ProviderEffect string `json:"providerEffect"`
+ RequestDigest string `json:"requestDigest"`
+ PolicyVersion string `json:"policyVersion"`
+ ConnectorVersion string `json:"connectorVersion"`
+ PolicyDecision string `json:"policyDecision"`
+ ApprovalStatus string `json:"approvalStatus"`
+ ApprovalDigest string `json:"approvalDigest,omitempty"`
+ CreatedAt time.Time `json:"createdAt"`
+ UpdatedAt time.Time `json:"updatedAt"`
+}
+type SignedReceipt struct{Receipt Receipt `json:"receipt"`;Signature string `json:"signature"`}
+type Manifest struct{
+ Version int `json:"version"`
+ Purpose string `json:"purpose"`
+ KeyID string `json:"keyId"`
+ Scope string `json:"scope"`
+ Count int `json:"count"`
+ Truncated bool `json:"truncated"`
+ ExportedAt time.Time `json:"exportedAt"`
+ ReceiptDigests []string `json:"receiptDigests"`
+}
+type Bundle struct{Manifest Manifest `json:"manifest"`;Receipts []SignedReceipt `json:"receipts"`;Signature string `json:"signature"`}
+type Signer struct{key ed25519.PrivateKey;id string}
+func Digest(b []byte)string{h:=sha256.Sum256(b);return "sha256:"+hex.EncodeToString(h[:])}
+func KeyID(pub ed25519.PublicKey)string{return Digest(pub)}
+func NewSigner(key ed25519.PrivateKey)(*Signer,error){
+ if len(key)!=ed25519.PrivateKeySize{return nil,errors.New("invalid signing key")}
+ reconstructed:=ed25519.NewKeyFromSeed(key.Seed());if !bytes.Equal(reconstructed,key){return nil,errors.New("invalid signing key")}
+ return &Signer{key:append(ed25519.PrivateKey(nil),key...),id:KeyID(key.Public().(ed25519.PublicKey))},nil
+}
+func oneOf(s string,choices ...string)bool{for _,v:=range choices{if s==v{return true}};return false}
+func valid(r Receipt)bool{
+ return receiptPattern.MatchString(r.ID)&&digestPattern.MatchString(r.Principal)&&operationPattern.MatchString(r.Operation)&&
+ oneOf(r.Mode,"live","mock","replay","record")&&oneOf(r.Status,"completed","failed","approval_required","rejected","expired","cancelled","in_progress","uncertain","simulated")&&
+ oneOf(r.ProviderEffect,"not_attempted","attempted_unknown","confirmed_success","confirmed_failure","none_simulated")&&
+ digestPattern.MatchString(r.RequestDigest)&&digestPattern.MatchString(r.PolicyVersion)&&digestPattern.MatchString(r.ConnectorVersion)&&
+ oneOf(r.PolicyDecision,"allow","deny","")&&oneOf(r.ApprovalStatus,"none","pending","approved","rejected","expired","cancelled","")&&
+ (r.ApprovalDigest==""||digestPattern.MatchString(r.ApprovalDigest))&&!r.CreatedAt.IsZero()&&!r.UpdatedAt.IsZero()&&!r.UpdatedAt.Before(r.CreatedAt)
+}
+func canonical(v any,domain string)([]byte,error){
+ b,e:=json.Marshal(v);if e!=nil{return nil,e}
+ return append([]byte(domain+"\x00"),b...),nil
+}
+func(s *Signer) sign(v any,domain string)(string,error){
+ b,e:=canonical(v,domain);if e!=nil{return "",e};return base64.RawStdEncoding.EncodeToString(ed25519.Sign(s.key,b)),nil
+}
+func(s *Signer) Sign(rows []Receipt)(Bundle,error){return s.SignScoped(rows,"operator",false)}
+func(s *Signer) SignScoped(rows []Receipt,scope string,truncated bool)(Bundle,error){
+ var b Bundle
+ if s==nil||len(rows)>MaxReceipts||!(scope=="operator"||digestPattern.MatchString(scope)){return b,errors.New("invalid evidence selection")}
+ copyRows:=append([]Receipt(nil),rows...);sort.Slice(copyRows,func(i,j int)bool{return copyRows[i].ID<copyRows[j].ID})
+ b.Manifest=Manifest{Version:1,Purpose:purpose,KeyID:s.id,Scope:scope,Count:len(rows),Truncated:truncated,ExportedAt:time.Now().UTC(),ReceiptDigests:[]string{}}
+ b.Receipts=[]SignedReceipt{}
+ for i,r:=range copyRows{
+  r.CreatedAt=r.CreatedAt.UTC();r.UpdatedAt=r.UpdatedAt.UTC()
+  if !valid(r)||i>0&&r.ID==copyRows[i-1].ID||scope!="operator"&&r.Principal!=scope{return Bundle{},errors.New("invalid or duplicate receipt")}
+  sig,e:=s.sign(r,"pul-receipt-v1");if e!=nil{return Bundle{},e}
+  row:=SignedReceipt{r,sig};raw,e:=canonical(row,"pul-signed-receipt-v1");if e!=nil{return Bundle{},e}
+  b.Receipts=append(b.Receipts,row);b.Manifest.ReceiptDigests=append(b.Manifest.ReceiptDigests,Digest(raw))
+ }
+ sig,e:=s.sign(b.Manifest,"pul-manifest-v1");b.Signature=sig;return b,e
+}
+func verifySig(pub ed25519.PublicKey,v any,domain,sig string)bool{
+ b,e:=canonical(v,domain);if e!=nil{return false};raw,e:=base64.RawStdEncoding.Strict().DecodeString(sig)
+ return e==nil&&len(pub)==ed25519.PublicKeySize&&len(raw)==ed25519.SignatureSize&&ed25519.Verify(pub,b,raw)
+}
+// Reject unknown fields, case aliases, duplicate keys, trailing JSON and
+// noncanonical time representations by comparing the compact encoding to the
+// exact fixed-schema encoding. Whitespace outside strings is immaterial.
+func Verify(raw []byte,trust map[string]ed25519.PublicKey)error{
+ bad:=errors.New("invalid or untrusted signed evidence")
+ if len(raw)==0||len(raw)>MaxBundleBytes{return bad}
+ var b Bundle;d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
+ if d.Decode(&b)!=nil||d.Decode(new(any))!=io.EOF{return bad}
+ var compact bytes.Buffer;if json.Compact(&compact,raw)!=nil{return bad}
+ canonicalJSON,e:=json.Marshal(b);if e!=nil||!bytes.Equal(compact.Bytes(),canonicalJSON){return bad}
+ m:=b.Manifest;pub:=trust[m.KeyID]
+ if m.Version!=1||m.Purpose!=purpose||len(pub)!=ed25519.PublicKeySize||KeyID(pub)!=m.KeyID||m.ExportedAt.IsZero()||m.ExportedAt.Location()!=time.UTC||m.Count!=len(b.Receipts)||m.Count>MaxReceipts||len(m.ReceiptDigests)!=m.Count||b.Receipts==nil||m.ReceiptDigests==nil||!(m.Scope=="operator"||digestPattern.MatchString(m.Scope)){return bad}
+ if !verifySig(pub,m,"pul-manifest-v1",b.Signature){return bad}
+ for i,row:=range b.Receipts{
+  r:=row.Receipt;if !valid(r)||r.CreatedAt.Location()!=time.UTC||r.UpdatedAt.Location()!=time.UTC||i>0&&strings.Compare(b.Receipts[i-1].Receipt.ID,r.ID)>=0||m.Scope!="operator"&&r.Principal!=m.Scope{return bad}
+  if !verifySig(pub,r,"pul-receipt-v1",row.Signature){return bad}
+  data,e:=canonical(row,"pul-signed-receipt-v1");if e!=nil||Digest(data)!=m.ReceiptDigests[i]{return bad}
+ }
+ return nil
+}
