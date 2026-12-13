@@ -36,3 +36,13 @@ func TestF19MCPReceiptCorrelation(t *testing.T){
  if len(a)!=5||len(other)!=1||a[0].TraceID!=a[1].TraceID||a[0].TraceID!=a[2].TraceID||a[0].TraceID==other[0].TraceID||a[0].MCPLink==""||a[0].MCPLink!=a[3].MCPLink||a[0].MCPLink==other[0].MCPLink||a[4].MCPLink!=""{t.Fatal("correlation not isolated")}
  output,_:=json.Marshal(Export(a));if strings.Contains(string(output),raw)||strings.Contains(string(output),"fixture@example.invalid"){t.Fatal("raw correlation exported")}
 }
+
+func TestF19NoisyNeighbourRetention(t *testing.T){
+ b:=New(32,time.Minute);now:=time.Now()
+ b.Record("quiet","rec_1","execution","completed",now,now)
+ for i:=0;i<100;i++{b.Record("noisy","rec_2","execution","completed",now,now)}
+ if len(b.Snapshot("quiet",now))!=1{t.Fatal("noisy app evicted quiet app")}
+ if len(b.Snapshot("noisy",now))>24{t.Fatal("per-app retention exceeded")}
+ for i:=0;i<100;i++{b.Record("noisy","rec_2","execution","completed",now,now)}
+ if len(b.Snapshot("",now))>32{t.Fatal("global retention exceeded")}
+}

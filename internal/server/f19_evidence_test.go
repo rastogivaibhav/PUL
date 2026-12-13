@@ -56,3 +56,26 @@ func TestF19PersistedExecutionAttestation(t *testing.T){
   if json.Unmarshal(w.Body.Bytes(),&b)!=nil||b.Receipts[0].Receipt.Status!="completed"||b.Receipts[0].Receipt.ApprovalStatus!="approved"{t.Fatal("terminal proof not bound")}
  })}
 }
+
+func TestF19HistoricalProofChain(t *testing.T){
+ h:=f07Setup(t,"sqlite")
+ pub,key,_:=ed25519.GenerateKey(rand.Reader);signer,_:=signedevidence.NewSigner(key);h.s.EnableEvidenceSigner(signer);h.handler=h.s.Handler()
+ pending:=h.run(t,"write","fixture-chain",202)
+ path:="/v1/evidence/history/"+pending.ReceiptID
+ w:=h.call("GET",path,"","a");if w.Code!=200{t.Fatal("pending history unavailable",w.Code)}
+ var old signedevidence.History;if json.Unmarshal(w.Body.Bytes(),&old)!=nil||len(old.Proofs)!=1{t.Fatal("missing genesis")}
+ newPub,newKey,_:=ed25519.GenerateKey(rand.Reader);next,_:=signedevidence.NewSigner(newKey);h.s.EnableEvidenceSigner(next)
+ if w=h.call("POST","/v1/approvals/"+pending.ApprovalID+"/approve","{}","admin");w.Code!=200{t.Fatal("approval failed")}
+ w=h.call("GET",path,"","a");if w.Code!=200{t.Fatal("history unavailable",w.Code)}
+ var chain signedevidence.History;if json.Unmarshal(w.Body.Bytes(),&chain)!=nil||len(chain.Proofs)!=3{t.Fatal("missing transitions")}
+ trust:=map[string]ed25519.PublicKey{signedevidence.KeyID(pub):pub,signedevidence.KeyID(newPub):newPub}
+ if err:=signedevidence.VerifyHistory(chain,trust,chain.Head);err!=nil{t.Fatal("history invalid",err)}
+ if err:=signedevidence.VerifyHistory(old,trust,chain.Head);err==nil{t.Fatal("rollback accepted against pinned head")}
+ if err:=signedevidence.VerifyHistory(chain,trust,"");err==nil{t.Fatal("missing external head accepted")}
+ for _,proofs:=range [][]json.RawMessage{{chain.Proofs[1],chain.Proofs[2]},{chain.Proofs[0],chain.Proofs[2]},{chain.Proofs[0],chain.Proofs[0],chain.Proofs[2]}}{
+  altered:=chain;altered.Proofs=proofs;if signedevidence.VerifyHistory(altered,trust,chain.Head)==nil{t.Fatal("deletion or replay accepted")}
+ }
+ delete(trust,signedevidence.KeyID(pub));if signedevidence.VerifyHistory(chain,trust,chain.Head)==nil{t.Fatal("revoked key accepted")}
+ if w=h.call("GET",path,"","b");w.Code!=404{t.Fatal("foreign history disclosed")}
+ noFixtureLeak(t,w.Body.String())
+}
