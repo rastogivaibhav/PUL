@@ -89,6 +89,14 @@ with tempfile.TemporaryDirectory(prefix="pul-f09-") as work:
                 client = Client(env["PUL_URL"], "app_smoke", (root/"app.token").read_text().strip())
                 result = client.execute("economics.ons.datasets", "", {}, "f22-first-operation")
                 assert not result.confirmed and result.provider_effect == "not_attempted"
+                assert client.execution(result.receipt_id).provider_effect == "not_attempted"
+                operation = "repo.github.create_issue"
+                run("app", "grant", "app_smoke", operation, "--approval-required", role="operator")
+                issue = {"owner":"rastogivaibhav","repo":"AgenticCommerceOS","title":"Offline checkout review"}
+                blocked = client.execute(operation, "", issue, "f22-missing-connection")
+                assert blocked.http_status == 403 and blocked.error_code == "approval_connection_required"
+                assert not blocked.approval_id and blocked.provider_effect == "not_attempted"
+                assert client.execute(operation, "", issue, "f22-missing-connection").receipt_id == blocked.receipt_id
             run("run", "economics.ons.datasets", "--app", "app_smoke", "--unknown", role="app", expected=2)
             run("stop", role="app", expected=3)
             run("stop", role="operator")

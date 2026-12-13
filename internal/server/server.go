@@ -340,6 +340,19 @@ func (s *Server) mutateApp(w http.ResponseWriter, r *http.Request) {
 	op := parts[2]
  if _,ok:=findOp(s.reg.Operations(),op);!ok{write(w,400,map[string]string{"error":"unknown operation"});return}
 	switch parts[1] {
+	case "grant-approval":
+		if app.Status != "active" || app.PolicyRules != nil || app.ConnectorLocks != nil || federationApp(app.ID) {
+			write(w, 409, map[string]string{"error":"requires an active local app with unmanaged operation grants"})
+			return
+		}
+		for _, denied := range app.DeniedOperations {
+			if denied == op {
+				write(w, 409, map[string]string{"error":"explicit denial remains in effect"})
+				return
+			}
+		}
+		app.AllowedOperations = appendUnique(app.AllowedOperations, op)
+		app.ApprovalRequired = appendUnique(app.ApprovalRequired, op)
 	case "allow":
 		app.AllowedOperations = appendUnique(app.AllowedOperations, op)
 		// Explicit denial wins; an allow mutation does not remove it.

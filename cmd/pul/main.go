@@ -120,6 +120,7 @@ Commands:
   pul app rotate <app-id> --token-file <newfile>
   pul app revoke <app-id>
   pul app allow <app-id> <operation>
+  pul app grant <app-id> <operation> --approval-required
   pul app deny <app-id> <operation>
   pul app undeny <app-id> <operation>
   pul app policy <app-id> <rules.json>
@@ -402,6 +403,12 @@ func appCmd(args []string) {
  case "revoke":if len(args)!=2||!safeAppID(args[1]){cliFailure("app ID required",2)};post("/v1/apps/"+args[1]+"/revoke",map[string]any{})
  	case "policy":
  if len(args)!=3{log.Fatal("usage: pul app policy <app-id> <rules.json>")};raw,err:=os.ReadFile(args[2]);if err!=nil{log.Fatal(err)};if !json.Valid(raw){log.Fatal("invalid policy JSON")};post("/v1/apps/"+args[1]+"/policy",json.RawMessage(raw))
+ case "grant":
+        if len(args)!=4 || args[3]!="--approval-required" || !safeAppID(args[1]) || args[2]=="" || strings.ContainsAny(args[2],"/?#%") || args[2]=="." || args[2]==".." {
+            cliFailure("usage: pul app grant <app-id> <operation> --approval-required",2)
+            return
+        }
+        post("/v1/apps/"+args[1]+"/grant-approval/"+args[2],map[string]any{})
  case "allow", "deny", "undeny", "approval-required":
 		if len(args) < 3 {
 			log.Fatalf("usage: pul app %s <app-id> <operation>", args[0])

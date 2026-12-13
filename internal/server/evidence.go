@@ -15,6 +15,7 @@ var safeDigest=regexp.MustCompile("^(sha256:|pul-request-v1:)[0-9a-f]{64}$")
 var safeConnection=regexp.MustCompile("^[a-z][a-z0-9_]*:[a-z][a-z0-9_-]{0,63}$")
 func safePolicy(dec string)string{switch dec{case "allow":return "policy allowed";case "deny":return "policy denied";default:return "policy unavailable"}}
 func errorCode(status model.ExecutionStatus,decision,message string)string{
+ if message=="versioned named connection required for approval"{return "approval_connection_required"}
  if status==model.ExecUncertain{return "outcome_uncertain"}
  if message=="reauth_required"{return "reauth_required"}
  if message=="credential_missing"{return "credential_missing"}
@@ -23,6 +24,7 @@ func errorCode(status model.ExecutionStatus,decision,message string)string{
  switch status{case model.ExecRejected:return "approval_rejected";case model.ExecExpired:return "approval_expired";case model.ExecCancelled:return "approval_cancelled";default:return "execution_failed"}
 }
 func safeError(r model.Receipt)string{
+ if r.ErrorCode=="approval_connection_required"{return "versioned named connection required for approval"}
  if r.Error==""&&r.ErrorCode==""{return ""}
  switch r.ErrorCode{case "fixture_missing","fixture_invalid","fixture_disabled","fixture_timeout","fixture_rate_limited","fixture_provider_error","fixture_malformed_response":return r.ErrorCode;case "outcome_uncertain":return "external outcome uncertain; reconcile before retrying";case "reauth_required":return "reauth_required";case "credential_missing":return "credential_missing";case "policy_denied":return "policy denied";case "approval_rejected":return "approval rejected";case "approval_expired":return "approval expired";case "approval_cancelled":return "approval cancelled";case "execution_failed":return "execution failed"}
  if r.ExecutionStatus==model.ExecUncertain{return "external outcome uncertain; reconcile before retrying"}
