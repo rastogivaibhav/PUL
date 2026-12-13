@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, feature/pul-next-F22-distribution]
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -490,3 +491,15 @@ jobs:
           python3 -B tests/cli/f22_trust.py
       - name: Rebuild, verify and exercise packages and images
         run: python3 scripts/release/f22-build.py --out "$RUNNER_TEMP/pul-f22-dist" --commit "$GITHUB_SHA" --version 0.0.0-f22-ci
+      - name: Validate release evidence and inventory unreviewed rights
+        run: |
+          python3 -B tests/cli/f22_preflight.py "$RUNNER_TEMP/pul-f22-dist"
+          python3 -B scripts/release/licensing.py --modules > "$RUNNER_TEMP/pul-f22-dist/licensing.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f22-review-evidence-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/pul-f22-dist/manifest.json
+            ${{ runner.temp }}/pul-f22-dist/licensing.json
+            ${{ runner.temp }}/pul-f22-dist/SHA256SUMS

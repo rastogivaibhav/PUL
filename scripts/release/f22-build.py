@@ -36,6 +36,11 @@ def main():
         raise SystemExit("source commit mismatch")
     if run("git", "status", "--porcelain", "--untracked-files=all", cwd=root):
         raise SystemExit("source checkout is not clean")
+    if args.version != "0.0.0-f22-ci":
+        if not re.fullmatch(r"0\.(0|[1-9]\d*)\.(0|[1-9]\d*)-preview\.[1-9]\d*", args.version):
+            raise SystemExit("invalid preview version")
+        subprocess.run([sys.executable, "-B", root/"scripts/release/licensing.py",
+                        "--modules", "--strict"], cwd=root, check=True)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GO", "PUL_"))}
     env.update(GOTOOLCHAIN="local", GOENV="off", GOWORK="off", GOFLAGS="", CGO_ENABLED="0", GOAMD64="v1", GOARM64="v8.0")
     version = re.search(r"(?m)^go ([0-9.]+)$", (root / "go.mod").read_text()).group(1)
