@@ -43,7 +43,7 @@ func extract(op model.Operation,input map[string]any)(map[string]string,bool){
   for key:=range props{v,ok:=connector.ReviewedPathValue(path[key]);if !ok{return nil,false};values["path."+key]=v};return values,true
  }
  kind:=resourceKind(op.Name)
- get:func(k string)string{v,_:=input[k].(string);return v}
+ get:=func(k string)string{v,_:=input[k].(string);return v}
  switch kind{
  case "repository":
   if op.Provider!="github"{return nil,false}
