@@ -1,0 +1,7 @@
+# F21 — federated PUL runtimes
+
+Verified F20 main: 3c0dd88fc9e2524e845a83fde4a3b692d2922868; post-merge acceptance 49128846014 (15/15), regression 49128845770. Inherited F17–F19 workflows passed. Gitleaks zero matches, 205 reachable commits and 1,005 unique blobs; heuristic findings remain reviewed candidates, not certification.
+
+Initial scope: signed, challenge-bound peer capability discovery only. Independent Ed25519 identity, operator-pinned peer keys and HTTPS origins, per-peer explicit export allowlists, expiry and revocation. No advertised capability constitutes permission to execute. No external effects, provider credentials, app tokens, approval IDs or input data cross the federation discovery boundary. Reuse guarded outbound HTTPS and the existing operation descriptor digest. No changes to F00–F20 execution or policy. Subsequent slices must integrate delegated execution with both local policy boundaries and durable intent, idempotency and signed evidence. No remote dispatch until those gates exist. Separate TLS listener must not expose existing runtime/admin APIs.
+
+Repository source documents reviewed: docs/ARCHITECTURE.md, docs/GA_PLAN.md, docs/SECURITY_BASELINE.md, docs/PUL_NEXT_F05_POLICY.md, docs/PUL_NEXT_F18_REMOTE_MCP.md and current connector, dispatch, outbound and signing code. SPEC.md and MASTER-PROMPT.md are not present in the verified main tree; current roadmap and user-supplied requirements govern this slice.
