@@ -24,11 +24,10 @@ func releaseCmd(args []string){
  case "bundle","bundle-evidence":
   binary,e:=readRemoteRegularFile(args[4],release.MaxBundleBytes,false);if e!=nil{fail()}
   docs:=map[string][]byte{}
-  names:=[]string{"README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE"}
+  names:=[]string{"README.md","LICENSE","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE"}
   if args[0]=="bundle-evidence"{names=append(names,"sbom.cdx.json","provenance.json")}
   if args[0]=="bundle-evidence"{
    names=append(names,"f09_smoke.py","INSTALL.md")
-   if _,err:=os.Stat(filepath.Join(args[5],"LICENSE"));err==nil{names=append(names,"LICENSE")}else if !os.IsNotExist(err){fail()}
   }
   paths,e:=filepath.Glob(filepath.Join(args[5],"pul-integrations","*","pul.manifest.json"));if e!=nil{fail()}
   for _,p:=range paths{rel,e:=filepath.Rel(args[5],p);if e!=nil{fail()};names=append(names,filepath.ToSlash(rel))}

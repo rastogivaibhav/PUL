@@ -2,7 +2,7 @@
 
 Start with the [native exercise](F22_START.md) and [offline signing, image and cohort procedures](F22_OPERATIONS.md). The earlier seven-field schema below is retained for historical test context only. Use the current cohort schema for all pilot work.
 
-F22 is a draft. There is no public package, production signing key or published pilot result. The verified F21 base is `aacafcf47111db6a3d99296ebe5f362ce37c17f3` ([acceptance](https://github.com/rastogivaibhav/PUL/actions/runs/49147767034), [regression](https://github.com/rastogivaibhav/PUL/actions/runs/49147767074)).
+F22 is a source preview. There is no public package, production signing key or published pilot result. The verified F21 base is `aacafcf47111db6a3d99296ebe5f362ce37c17f3` ([acceptance](https://github.com/rastogivaibhav/PUL/actions/runs/49147767034), [regression](https://github.com/rastogivaibhav/PUL/actions/runs/49147767074)).
 
 ## Five-minute offline exercise
 
@@ -56,7 +56,7 @@ Verify an archive offline with an independently trusted verifier and pinned publ
 
 The Linux amd64 packaging test verifies a private snapshot before repackaging. It installs Debian revision 1, upgrades to 2, rolls back to 1 and purges under a temporary root. Both revisions carry the same binary. The test checks file preservation and runs the offline exercise after each installation. It does not qualify database migrations between product versions. Never install these user-owned test packages system-wide.
 
-The scratch image contains the verified files, runs as UID 65532 and tests init without network access on a read-only root with ephemeral writable state. It has no CA store for live providers. Production distribution still requires project licensing, trusted key provisioning and rotation, native package testing, registry signatures and publication review. Retain the ACI licence and third-party notices.
+The scratch image contains the verified files, runs as UID 65532 and tests init without network access on a read-only root with ephemeral writable state. It has no CA store for live providers. Production distribution still requires rights and dependency notice review, trusted key provisioning and rotation, native package testing, registry signatures and publication review. Retain the ACI licence and third-party notices.
 
 ## Run a private pilot
 

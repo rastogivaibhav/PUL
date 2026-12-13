@@ -25,10 +25,13 @@ def inventory(scan_modules):
                          action=action, evidence=evidence))
 
     first = [p for p in tracked if not p.startswith(("third_party/", "pul-integrations/"))]
+    if hashlib.sha256((ROOT/"LICENSE").read_text(encoding="utf-8").encode()).hexdigest() != (
+            "be2f61fe3a2a36bc0ecbf8c8c7f477052d55b567451ccd62590be5482dab4ed1"):
+        raise ValueError("review changes to the PUL MIT licence")
     add("PUL including docs, examples, fixtures, schemas, tools and SDKs",
-        "aa68894, 1a08341 and subsequent history", "unconfirmed", "NOASSERTION",
-        "source and binary", "pending", "pending", "blocked",
-        "Confirm archive, contributor and employment rights before MIT grant",
+        "aa68894, 1a08341 and subsequent history", "Vaibhav Rastogi", "MIT",
+        "source and binary", "include LICENSE", "none", "blocked",
+        "Confirm recovered archive, contributor and employment rights before binary release",
         ["docs/PUL_NEXT_F00_BASELINE.md", "docs/RECOVERY-2026-12-09.md", *first])
     aci = [p for p in tracked if p.startswith("pul-integrations/")]
     if not aci or hashlib.sha256((ROOT/"third_party/aci/LICENSE").read_bytes()).hexdigest() != (

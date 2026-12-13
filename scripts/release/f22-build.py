@@ -90,8 +90,7 @@ def main():
         for source, dest in ((root, stage), (fresh, fresh)):
             shutil.copyfile(source/"tests/cli/f09_smoke.py", dest/"f09_smoke.py")
             shutil.copyfile(source/"docs/F22_PREVIEW.md", dest/"INSTALL.md")
-        if (root/"LICENSE").exists():
-            shutil.copyfile(root/"LICENSE", stage/"LICENSE")
+        shutil.copyfile(root/"LICENSE", stage/"LICENSE")
         shutil.copyfile(root/"scripts/release/install.py", out/"install.py")
         for target in TARGETS:
             binary = host if target == "linux-amd64" else work / ("pul-" + target)

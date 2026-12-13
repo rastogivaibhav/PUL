@@ -1,6 +1,6 @@
 # F22 operator guide
 
-Use the [first operation exercise](F22_START.md) for onboarding. No public registry, release or production key is configured. Confirm the root licence and third-party terms before external distribution. The workflows do not publish.
+Use the [first operation exercise](F22_START.md) for onboarding. No public registry, release or production key is configured. Confirm redistribution rights and third-party terms before external distribution. The workflows do not publish.
 
 ## Release ceremony
 

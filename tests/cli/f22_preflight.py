@@ -40,8 +40,7 @@ for row in manifest["artifacts"]:
         assert json.loads(z.read("provenance.json")) == row["provenance"]
         for name in ("THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE"):
             assert z.read(name) == (root/name).read_bytes()
-        if (root/"LICENSE").exists():
-            assert z.read("LICENSE") == (root/"LICENSE").read_bytes()
+        assert z.read("LICENSE") == (root/"LICENSE").read_bytes()
         assert z.read("INSTALL.md") == (root/"docs/F22_PREVIEW.md").read_bytes()
         assert z.read("f09_smoke.py") == (root/"tests/cli/f09_smoke.py").read_bytes()
     print(target, row["sha256"])

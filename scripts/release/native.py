@@ -90,7 +90,7 @@ def brew_test(prefix, work):
   sha256 "{sha}"
   def install
     bin.install "pul"
-    pkgshare.install "pul-integrations", "third_party", "THIRD_PARTY_NOTICES.md"
+    pkgshare.install "pul-integrations", "third_party", "THIRD_PARTY_NOTICES.md", "LICENSE"
   end
 end
 ''')
