@@ -28,6 +28,7 @@ class Result:
     mode: Optional[str]
     http_status: int
     output: Optional[dict] = None
+    error_code: Optional[str] = None
     @property
     def confirmed(self):
         return self.status == "completed" and self.provider_effect == "confirmed_success" and self.mode == "live"
@@ -41,7 +42,10 @@ def result_from(value, http_status):
     return Result(status if status in KNOWN else "unknown", status,
                   value.get("receiptId", value.get("id")), value.get("approvalId"),
                   value.get("providerEffect"), value.get("mode"), http_status,
-                  value.get("output") if isinstance(value.get("output"), dict) else None)
+                  value.get("output") if isinstance(value.get("output"), dict) else None,
+                  value.get("errorCode") if value.get("errorCode") in (
+                      "approval_connection_required","policy_denied","credential_missing",
+                      "reauth_required","outcome_uncertain","execution_failed") else None)
 
 class Client:
     def __init__(self, endpoint, app, token):

@@ -93,6 +93,8 @@ Commands:
   pul federation keygen <new-private-file> <new-public-file>
   pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id> | envelope <receipt-id>
   pul federation verify <envelope> <source-history> <destination-history> <source-runtime-pub> <destination-runtime-pub> <source-evidence-pub> <destination-evidence-pub> <source-head> <destination-head>
+  pul release keygen <new-private-file> <new-public-file>
+  pul release bundle|sign|verify <version> <commit> <target> ...
   pul evidence keygen <new-private-file> <new-public-file>
   pul evidence verify <bundle> <trusted-public-file> [additional-public-files]
   pul evidence verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]
@@ -118,6 +120,7 @@ Commands:
   pul app rotate <app-id> --token-file <newfile>
   pul app revoke <app-id>
   pul app allow <app-id> <operation>
+  pul app grant <app-id> <operation> --approval-required
   pul app deny <app-id> <operation>
   pul app undeny <app-id> <operation>
   pul app policy <app-id> <rules.json>
@@ -179,6 +182,10 @@ Live connector env examples:
   PUL_REST_ALLOWLIST comma-separated host allowlist for api.rest.*`)
 }
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "version" || os.Args[1] == "--version") {
+		printVersion()
+		return
+	}
 	if len(os.Args) < 2 {
 		usage()
 		return
@@ -188,6 +195,7 @@ func main() {
  if len(os.Args)>=3&&os.Args[1]=="federation"&&os.Args[2]=="keygen"{federationKeygen(os.Args[3:]);return}
  if len(os.Args)>=3&&os.Args[1]=="federation"&&os.Args[2]=="verify"{federationVerify(os.Args[3:]);return}
  if os.Args[1]=="openapi"{openapiCmd(os.Args[2:]);return}
+ if os.Args[1]=="release"{releaseCmd(os.Args[2:]);return}
  if os.Args[1]=="evidence"{evidenceCmd(os.Args[2:]);return}
  if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
  if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}
@@ -399,6 +407,12 @@ func appCmd(args []string) {
  case "revoke":if len(args)!=2||!safeAppID(args[1]){cliFailure("app ID required",2)};post("/v1/apps/"+args[1]+"/revoke",map[string]any{})
  	case "policy":
  if len(args)!=3{log.Fatal("usage: pul app policy <app-id> <rules.json>")};raw,err:=os.ReadFile(args[2]);if err!=nil{log.Fatal(err)};if !json.Valid(raw){log.Fatal("invalid policy JSON")};post("/v1/apps/"+args[1]+"/policy",json.RawMessage(raw))
+ case "grant":
+        if len(args)!=4 || args[3]!="--approval-required" || !safeAppID(args[1]) || args[2]=="" || strings.ContainsAny(args[2],"/?#%") || args[2]=="." || args[2]==".." {
+            cliFailure("usage: pul app grant <app-id> <operation> --approval-required",2)
+            return
+        }
+        post("/v1/apps/"+args[1]+"/grant-approval/"+args[2],map[string]any{})
  case "allow", "deny", "undeny", "approval-required":
 		if len(args) < 3 {
 			log.Fatalf("usage: pul app %s <app-id> <operation>", args[0])

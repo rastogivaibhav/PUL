@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pul-sdk"
+license = "MIT"
+version = "0.22.0.dev0"
+description = "Local PUL /v1 app client for the F22 preview"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+py-modules = ["pul_client"]

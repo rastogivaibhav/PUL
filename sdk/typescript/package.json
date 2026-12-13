@@ -1,6 +1,7 @@
 {
   "name": "pul-local-sdk",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "main": "dist/client.js",
   "types": "dist/client.d.ts",

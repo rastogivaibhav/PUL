@@ -4,6 +4,7 @@
   "description": "Scoped developer integration utility for an explicitly selected local PUL runtime.",
   "publisher": "rasvai",
   "version": "0.1.0",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.103.0"
   },
