@@ -27,7 +27,7 @@ func(s *Server) signedEvidence(w http.ResponseWriter,r *http.Request){
 func evidenceProjection(rec model.Receipt)signedevidence.Receipt{
  requestDigest:="sha256:"+strings.TrimPrefix(strings.TrimPrefix(rec.InputHash,"pul-request-v1:"),"sha256:")
  approval:="";if rec.ApprovalID!=""{approval=signedevidence.Digest([]byte("pul-approval-v1\x00"+rec.ApprovalID))}
- return signedevidence.Receipt{ID:rec.ID,Principal:signedevidence.Digest([]byte("pul-principal-v1\x00"+rec.App)),Operation:rec.Operation,Mode:rec.Mode,Status:string(rec.ExecutionStatus),ProviderEffect:rec.ProviderEffect,RequestDigest:requestDigest,PolicyVersion:rec.PolicyVersion,ConnectorVersion:rec.ConnectorVersion,PolicyDecision:rec.PolicyDecision,ApprovalStatus:rec.ApprovalStatus,ApprovalDigest:approval,CreatedAt:rec.CreatedAt.UTC(),UpdatedAt:rec.Timestamp.UTC()}
+ return signedevidence.Receipt{FederationDigest:rec.FederationDigest,ID:rec.ID,Principal:signedevidence.Digest([]byte("pul-principal-v1\x00"+rec.App)),Operation:rec.Operation,Mode:rec.Mode,Status:string(rec.ExecutionStatus),ProviderEffect:rec.ProviderEffect,RequestDigest:requestDigest,PolicyVersion:rec.PolicyVersion,ConnectorVersion:rec.ConnectorVersion,PolicyDecision:rec.PolicyDecision,ApprovalStatus:rec.ApprovalStatus,ApprovalDigest:approval,CreatedAt:rec.CreatedAt.UTC(),UpdatedAt:rec.Timestamp.UTC()}
 }
 // Attach to the same receipt JSON written by the existing atomic persistence
 // path. No separate best-effort append, and no changes to execution outcome.

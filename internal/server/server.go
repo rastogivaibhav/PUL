@@ -49,6 +49,7 @@ type StoreAPI interface {
 
 type Server struct {
  federation *federation.Node
+ federationDeliver func(context.Context,string,federation.SignedDelegation,json.RawMessage)error // internal controlled transport; production unset
  fixtures *fixtures.Catalog
  recordings *recording.Store
  evidenceSigner *signedevidence.Signer
@@ -516,7 +517,7 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 		return s.finish(req,op,model.PolicyDecision{Decision:"deny",Reason:"unknown app"},receiptID,model.ExecFailed,"not_attempted","","unknown app",nil,started,"none",403)
 	}
 	policyStarted:=time.Now()
- dec := policy.EvaluateRequest(app,op,req,s.reg.Operations())
+ dec := s.executionPolicy(app,op,req)
  s.telemetry.RecordContext(ctx,req.Caller.App,receiptID,"policy",dec.Decision,policyStarted,time.Now())
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
@@ -526,6 +527,7 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
  if (req.Mode != "" && req.Mode != "live" && req.Mode!="mock" && req.Mode!="replay") || (req.OperationVersion!="" && req.OperationVersion!="legacy-v1") || (req.Environment!="" && req.Environment!=app.Environment) {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
+ if federation.IsOutboundConnection(req.Connection)&&(req.Mode!="live"||req.IdempotencyKey==""||req.Environment==""||len(req.FederationProof)!=0){return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","federation requires explicit live mode, environment and idempotency",nil,started,"none",400)}
  if req.Mode=="mock"||req.Mode=="replay"{return s.simulate(req,op,receiptID,started)}
  if op.ReviewDigest!=""&&op.Risk!=model.RiskRead&&req.IdempotencyKey==""{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","reviewed writes require idempotency key",nil,started,"none",400)}
  if req.FixtureNamespace!=""{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","fixture namespace requires simulation mode",nil,started,"none",400)}
@@ -543,7 +545,8 @@ func (s *Server) buildReceipt(id string, req model.ExecutionRequest, op model.Op
 		approvalStatus = "none"
 	}
 	rec:=model.Receipt{SchemaVersion:1,ID:id,Timestamp:time.Now().UTC(),CreatedAt:started.UTC(),App:req.Caller.App,Operation:req.Operation,Risk:op.Risk,PolicyDecision:dec.Decision,PolicyReason:safePolicy(dec.Decision),ApprovalStatus:approvalStatus,ExecutionStatus:status,IdempotencyKey:req.IdempotencyKey,InputHash:model.RequestFingerprint(req),Connection:req.Connection,Mode:req.Mode,ConnectorVersion:s.connectorVersion(op),DurationMs:time.Since(started).Milliseconds()}
- if prior,ok:=s.st.GetReceipt(id);ok&&!prior.CreatedAt.IsZero(){rec.CreatedAt=prior.CreatedAt}
+ if len(req.FederationProof)!=0{rec.FederationDigest=model.Digest(req.FederationProof)}
+ if prior,ok:=s.st.GetReceipt(id);ok{if !prior.CreatedAt.IsZero(){rec.CreatedAt=prior.CreatedAt};if prior.FederationDigest!=""{rec.FederationDigest=prior.FederationDigest;rec.FederationEnvelope=prior.FederationEnvelope}}
  if app,ok:=s.st.GetApp(req.Caller.App);ok{rec.PolicyVersion=policy.Version(app)}
  if rec.Mode==""{rec.Mode="live"}
  if outSummary!=""{rec.OutputSummary="provider response received"}

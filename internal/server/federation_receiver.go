@@ -19,7 +19,7 @@ func federationKey(key string)bool{return strings.HasPrefix(key,"f21-")}
 
 func(s *Server)validFederationRequest(req model.ExecutionRequest,delayed bool)bool{
  if len(req.FederationProof)==0{return !federationApp(req.Caller.App)&&!federationKey(req.IdempotencyKey)}
- if s.federation==nil||!federationApp(req.Caller.App)||!federationKey(req.IdempotencyKey)||req.Connection==""||req.Mode!="live"||req.FixtureNamespace!=""||req.Caller.Agent!=""||req.Caller.User!=""{return false}
+ if s.federation==nil||!federationApp(req.Caller.App)||!federationKey(req.IdempotencyKey)||req.Connection==""||federation.IsOutboundConnection(req.Connection)||req.Mode!="live"||req.FixtureNamespace!=""||req.Caller.Agent!=""||req.Caller.User!=""{return false}
  signed,e:=federation.ParseSignedDelegation(req.FederationProof);if e!=nil{return false}
  raw,e:=json.Marshal(req.Input);if e!=nil{return false}
  op,ok:=findOp(s.reg.Operations(),req.Operation);if !ok{return false}

@@ -150,6 +150,8 @@ type ApprovalRequest struct {
 }
 
 type Receipt struct {
+ FederationDigest string `json:"federationDigest,omitempty"`
+ FederationEnvelope json.RawMessage `json:"federationEnvelope,omitempty"`
  ExecutionAttestation json.RawMessage `json:"executionAttestation,omitempty"`
  ExecutionHistory []json.RawMessage `json:"executionHistory,omitempty"`
  SchemaVersion int `json:"schemaVersion,omitempty"`

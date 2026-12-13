@@ -40,7 +40,7 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  s.appMutation.Lock()
  app,ok:=s.st.GetApp(req.Caller.App)
  if !ok{s.appMutation.Unlock();return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","application unavailable",nil,started,approval,403)}
- dec=policy.EvaluateRequest(app,op,req,s.reg.Operations())
+ dec=s.executionPolicy(app,op,req)
  if dec.Decision!="allow"||dec.ApprovalRequired{s.appMutation.Unlock();return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","policy changed; resubmit request",nil,started,approval,403)}
  c,binding,err:=s.resolveConnector(ctx,req,op,app)
  if err!=nil{s.appMutation.Unlock();if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","reauth_required",nil,started,approval,409)};return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,approval,403)}
@@ -53,6 +53,7 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  return s.invokeConnector(ctx,c,req,op,dec,id,started,approval,binding)
 }
 func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval,binding string)(model.ExecutionResult,int){
+ if routed,ok:=c.(*federationOutbound);ok{return s.invokeFederated(ctx,routed,req,op,dec,id,started,approval,binding)}
  connectorStarted:=time.Now()
  out,err:=c.Execute(ctx,req)
  outcome:="completed";if err!=nil{outcome="uncertain"}

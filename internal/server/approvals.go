@@ -39,7 +39,7 @@ func(s *Server) queueApproval(ctx context.Context,req model.ExecutionRequest,op 
  s.appMutation.Lock();defer s.appMutation.Unlock()
  app,ok:=s.st.GetApp(req.Caller.App)
  if !ok{return s.finish(req,op,model.PolicyDecision{Decision:"deny"},id,model.ExecFailed,"not_attempted","","app unavailable",nil,started,"none",403)}
- dec:=policy.EvaluateRequest(app,op,req,s.reg.Operations())
+ dec:=s.executionPolicy(app,op,req)
  if dec.Decision!="allow"||!dec.ApprovalRequired{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","policy changed; resubmit request",nil,started,"none",403)}
  if s.requireNamed&&req.Connection==""{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","versioned named connection required for approval",nil,started,"none",403)}
  _,version,err:=s.resolveConnector(ctx,req,op,app)
@@ -70,7 +70,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  op,opOK:=findOp(s.reg.Operations(),req.Operation)
  app,appOK:=s.st.GetApp(a.App)
  dec:=model.PolicyDecision{Decision:"deny",Reason:"approval invalid"}
- if opOK&&appOK{dec=policy.EvaluateRequest(app,op,req,s.reg.Operations())}
+ if opOK&&appOK{dec=s.executionPolicy(app,op,req)}
  now:=time.Now().UTC()
  next:=a;next.DecidedAt=&now;next.DecisionBy="local-operator-token"
  // All terminal non-dispatch decisions consume the pending approval atomically.

@@ -94,6 +94,7 @@ type Node struct{
  revocations secret.Store
  pendingRevocations map[string]bool
  routes map[DelegationRoute]struct{}
+ outboundRoutes map[string]OutboundRoute
  client func(string)*http.Client // package-private controlled-test transport
 }
 func Identity(pub ed25519.PublicKey)string{return signedevidence.KeyID(pub)}
