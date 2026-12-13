@@ -35,7 +35,7 @@ def lifecycle(archive, commit, version, verifier, key, signature, work):
     state = root / "home/user/data"
     state.parent.mkdir(parents=True)
     state.write_text("keep")
-    dpkg = ["dpkg", "--force-not-root", "--root=" + str(root)]
+    dpkg = ["dpkg", "--force-not-root", "--log=" + str(work / "dpkg.log"), "--root=" + str(root)]
     bad = work / "bad.sig"
     bad.write_bytes(b"{}")
     try:

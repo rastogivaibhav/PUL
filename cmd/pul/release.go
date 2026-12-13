@@ -21,10 +21,11 @@ func releaseCmd(args []string){
  if len(args)!=7{cliFailure("usage: pul release keygen <new-private-file> <new-public-file> | bundle <version> <commit> <target> <binary> <source-root> <new-zip> | sign <version> <commit> <target> <archive> <private-file> <new-proof> | verify <version> <commit> <target> <archive> <proof> <trusted-public-file>",2)}
  meta:=release.Metadata{Version:args[1],Commit:args[2],Target:args[3]}
  switch args[0]{
- case "bundle":
+ case "bundle","bundle-evidence":
   binary,e:=readRemoteRegularFile(args[4],release.MaxBundleBytes,false);if e!=nil{fail()}
   docs:=map[string][]byte{}
   names:=[]string{"README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE"}
+  if args[0]=="bundle-evidence"{names=append(names,"sbom.cdx.json","provenance.json")}
   paths,e:=filepath.Glob(filepath.Join(args[5],"pul-integrations","*","pul.manifest.json"));if e!=nil{fail()}
   for _,p:=range paths{rel,e:=filepath.Rel(args[5],p);if e!=nil{fail()};names=append(names,filepath.ToSlash(rel))}
   size:=len(binary)

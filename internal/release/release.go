@@ -48,7 +48,7 @@ func valid(m Metadata)bool{
 }
 func binaryName(m Metadata)string{if m.Target=="windows-amd64"{return "pul.exe"};return "pul"}
 func AllowedDocument(name string)bool{
- switch name{case "README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE":return true}
+ switch name{case "sbom.cdx.json","provenance.json","README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE":return true}
  return cataloguePath.MatchString(name)
 }
 func required(seen map[string]bool,m Metadata)bool{
