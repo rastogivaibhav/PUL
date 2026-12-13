@@ -100,12 +100,26 @@ func safeProviderBody(raw []byte,token string)bool{
  variants:=[]string{token,url.QueryEscape(token),base64.StdEncoding.EncodeToString([]byte(token)),base64.RawStdEncoding.EncodeToString([]byte(token)),base64.RawURLEncoding.EncodeToString([]byte(token))}
  safe:=func(s string)bool{for _,v:=range variants{if strings.Contains(s,v){return false}};return true}
  if !safe(string(raw)){return false}
- var value any;d:=json.NewDecoder(bytes.NewReader(raw));d.UseNumber();if d.Decode(&value)!=nil{return false}
- count:=0
- var walk func(any,int)bool
- walk=func(v any,depth int)bool{
+ d:=json.NewDecoder(bytes.NewReader(raw));d.UseNumber();count:=0
+ var walk func(int)bool
+ walk=func(depth int)bool{
   count++;if depth>32||count>20000{return false}
-  switch x:=v.(type){case string:return safe(x);case map[string]any:for k,v:=range x{if !safe(k)||!walk(v,depth+1){return false}};case []any:for _,v:=range x{if !walk(v,depth+1){return false}}}
-  return true
- };return walk(value,0)
+  tok,e:=d.Token();if e!=nil{return false}
+  switch x:=tok.(type){
+  case string:return safe(x)
+  case json.Number:return safe(string(x))
+  case json.Delim:
+   switch x{
+   case '{':
+    keys:=map[string]bool{}
+    for d.More(){key,e:=d.Token();k,ok:=key.(string);if e!=nil||!ok||keys[k]||!safe(k){return false};keys[k]=true;if !walk(depth+1){return false}}
+    last,e:=d.Token();return e==nil&&last==json.Delim('}')
+   case '[':
+    for d.More(){if !walk(depth+1){return false}};last,e:=d.Token();return e==nil&&last==json.Delim(']')
+   default:return false
+   }
+  default:return true
+  }
+ }
+ if !walk(0){return false};_,e:=d.Token();return e==io.EOF
 }
