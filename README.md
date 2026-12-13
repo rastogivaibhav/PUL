@@ -2,6 +2,8 @@
 
 PUL is a CLI-first, cloud-agnostic integration runtime for AI apps and agents. Apps call PUL operations instead of embedding connector code for GitHub, Jira, Gmail, REST, Slack, or ServiceNow.
 
+[Developer pilot and offline verification guide](docs/PUL_NEXT_F22_DISTRIBUTION.md) (draft)
+
 North star: **no app talks directly to external tools; every app goes through PUL for auth, policy, approval, execution, and receipts.**
 
 ## Current build status
