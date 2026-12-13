@@ -130,6 +130,11 @@ Commands:
   pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]
   pul catalog import-dir --source <apps-dir> --out <packs-dir>
 
+  pul openapi scaffold --out <new-spec.json>
+  pul openapi validate <spec> --provider <name>
+  pul openapi diff <old-spec> <new-spec> --provider <name>
+  pul openapi docs <spec> --provider <name> --digest <review-digest> --out <new-doc.md>
+  pul openapi fixtures <spec> --provider <name> --digest <review-digest> --out <new-fixtures.json> --app <id> --namespace <name>
   pul openapi generate <local-spec.json> --provider <name> --out <new-manifest.json>
   pul openapi review <local-spec.json> --provider <name>
   pul openapi install <local-spec.json> --provider <name> --digest <review-digest> --out <new-review.json>

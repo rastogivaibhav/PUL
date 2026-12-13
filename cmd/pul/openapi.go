@@ -16,6 +16,7 @@ import (
 
 // The offline command never reads runtime credentials or makes network calls.
 func openapiCmd(args []string){
+ if len(args)>0&&contributorCommand(args){return}
  if len(args)==4&&args[0]=="review"&&args[2]=="--provider"{
   raw,e:=readRemoteRegularFile(args[1],openapigen.MaxInput,false);if e!=nil{cliFailure("specification unavailable",3)};m,e:=openapigen.Generate(raw,args[3]);if e!=nil{cliFailure("invalid specification",3)}
   digest:=openapigen.ReviewDigest(m);if _,e=openapigen.Review(raw,args[3],digest);e!=nil{cliFailure("unsupported executable profile",3)}
@@ -74,4 +75,31 @@ func loadReviewedPacks(config string,reg *connector.Registry,broker *connections
  // error; no partial executable set is published to requests.
  for _,p:=range packs{if e:=broker.RegisterReviewedProvider(p.Provider(),p.Digest(),func(token string)connections.ScopedConnector{return p.Scoped(token)});e!=nil{return bad};reg.Register(p)}
  return nil
+}
+
+func contributorCommand(args []string)bool{
+ fail:=func(){cliFailure("invalid contributor command or specification",3)}
+ switch args[0]{
+ case "scaffold":
+  if len(args)!=3||args[1]!="--out"{fail()};if writeNewOpenAPIFile(args[2],[]byte(openapigen.Scaffold))!=nil{fail()};return true
+ case "validate":
+  if len(args)!=4||args[2]!="--provider"{fail()}
+  raw,e:=readRemoteRegularFile(args[1],openapigen.MaxInput,false);if e!=nil{fail()};m,e:=openapigen.Generate(raw,args[3]);if e!=nil{fail()}
+  digest:=openapigen.ReviewDigest(m);if _,e=openapigen.Review(raw,args[3],digest);e!=nil{fail()};_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"operations":len(m.Operations),"reviewDigest":digest,"status":"valid_review_candidate"});return true
+ case "diff":
+  if len(args)!=5||args[3]!="--provider"{fail()}
+  a,e:=readRemoteRegularFile(args[1],openapigen.MaxInput,false);if e!=nil{fail()};b,e:=readRemoteRegularFile(args[2],openapigen.MaxInput,false);if e!=nil{fail()}
+  old,e:=openapigen.Generate(a,args[4]);if e!=nil{fail()};next,e:=openapigen.Generate(b,args[4]);if e!=nil{fail()}
+  _=json.NewEncoder(os.Stdout).Encode(openapigen.Compare(old,next));return true
+ case "docs","fixtures":
+  if len(args)<8||args[2]!="--provider"||args[4]!="--digest"||args[6]!="--out"{fail()}
+  raw,e:=readRemoteRegularFile(args[1],openapigen.MaxInput,false);if e!=nil{fail()}
+  p,e:=openapigen.Review(raw,args[3],args[5]);if e!=nil{fail()}
+  var data []byte
+  if args[0]=="docs"{if len(args)!=8{fail()};doc,e:=openapigen.ContributorDocs(p);if e!=nil{fail()};data=[]byte(doc)}else{
+   if len(args)!=12||args[8]!="--app"||args[10]!="--namespace"{fail()};rows,e:=openapigen.SyntheticFixtures(p,args[9],args[11]);if e!=nil{fail()};data,e=json.MarshalIndent(rows,"","  ");if e!=nil{fail()}
+  }
+  if len(data)>openapigen.MaxInput||writeNewOpenAPIFile(args[7],data)!=nil{fail()};return true
+ }
+ return false
 }
