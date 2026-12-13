@@ -148,6 +148,7 @@ type ApprovalRequest struct {
 
 type Receipt struct {
  ExecutionAttestation json.RawMessage `json:"executionAttestation,omitempty"`
+ ExecutionHistory []json.RawMessage `json:"executionHistory,omitempty"`
  SchemaVersion int `json:"schemaVersion,omitempty"`
  ConnectorVersion string `json:"connectorVersion,omitempty"`
  CreatedAt time.Time `json:"createdAt,omitempty"`

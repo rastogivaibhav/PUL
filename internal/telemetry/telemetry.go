@@ -46,7 +46,9 @@ func(b *Buffer) RecordContext(ctx context.Context,app,id,stage,outcome string,st
  span:=sha256.Sum256([]byte(fmt.Sprintf("%x:%d",b.nonce,b.seq)))
  e:=Event{TraceID:hex.EncodeToString(trace[:16]),SpanID:hex.EncodeToString(span[:8]),Stage:stage,Outcome:outcome,Start:start.UTC(),End:end.UTC(),principal:p}
  if raw,ok:=ctx.Value(mcpCorrelationKey{}).(string);ok&&mcpID.MatchString(raw){link:=b.pseudonym("mcp",p,raw);e.MCPLink=hex.EncodeToString(link[:16])}
- if len(b.events)==b.capacity{copy(b.events,b.events[1:]);b.events[len(b.events)-1]=e}else{b.events=append(b.events,e)}
+ count,oldest:=0,-1;for i,event:=range b.events{if event.principal==p{count++;if oldest<0{oldest=i}}}
+ perApp:=max(1,b.capacity*3/4)
+ if count>=perApp||len(b.events)==b.capacity{if oldest<0{return};copy(b.events[oldest:],b.events[oldest+1:]);b.events[len(b.events)-1]=e}else{b.events=append(b.events,e)}
 }
 func(b *Buffer) prune(now time.Time){
  keep:=b.events[:0];for _,e:=range b.events{if e.End.After(now.Add(-b.ttl)){keep=append(keep,e)}}

@@ -3,6 +3,7 @@ import(
  "crypto/ed25519"
  "crypto/rand"
  "encoding/base64"
+ "encoding/json"
  "fmt"
  "os"
  "github.com/vaibhav/pul/internal/signedevidence"
@@ -14,10 +15,15 @@ func evidenceCmd(args []string){
   if e=writeEvidenceFile(args[2],pub,0644);e!=nil{cliFailure("public key creation failed; private key retained",7)}
   fmt.Println(signedevidence.KeyID(pub));return
  }
+ if len(args)>=4&&args[0]=="verify-history"{
+  raw,e:=readRemoteRegularFile(args[1],signedevidence.MaxHistory*signedevidence.MaxProofBytes+1024,false);if e!=nil{cliFailure("history unavailable",3)}
+  var h signedevidence.History;if json.Unmarshal(raw,&h)!=nil{cliFailure("invalid history",3)}
+  trust:=loadEvidenceTrust(args[3:]);if signedevidence.VerifyHistory(h,trust,args[2])!=nil{cliFailure("history or external checkpoint verification failed",5)}
+  fmt.Println("verified retained proof history against independently supplied checkpoint");return
+ }
  if len(args)>=3&&args[0]=="verify"{
   raw,e:=readRemoteRegularFile(args[1],signedevidence.MaxBundleBytes,false);if e!=nil{cliFailure("evidence file unavailable",3)}
-  trust:=map[string]ed25519.PublicKey{}
-  for _,path:=range args[2:]{b,e:=readRemoteRegularFile(path,128,false);if e!=nil{cliFailure("public key unavailable",3)};p,e:=base64.RawStdEncoding.Strict().DecodeString(string(b));if e!=nil||len(p)!=ed25519.PublicKeySize{cliFailure("invalid trusted public key",3)};trust[signedevidence.KeyID(p)]=p}
+  trust:=loadEvidenceTrust(args[2:])
   if signedevidence.Verify(raw,trust)!=nil{cliFailure("evidence integrity or trust verification failed",5)}
   fmt.Println("verified signed evidence; not proof of external provider effect");return
  }
@@ -32,4 +38,9 @@ func loadEvidenceSigner(path string)(*signedevidence.Signer,error){
  defer clear(b)
  raw,e:=base64.RawStdEncoding.Strict().DecodeString(string(b));if e!=nil{return nil,e};defer clear(raw)
  return signedevidence.NewSigner(ed25519.PrivateKey(raw))
+}
+
+func loadEvidenceTrust(paths []string)map[string]ed25519.PublicKey{
+ trust:=map[string]ed25519.PublicKey{}
+ for _,path:=range paths{b,e:=readRemoteRegularFile(path,128,false);if e!=nil{cliFailure("public key unavailable",3)};p,e:=base64.RawStdEncoding.Strict().DecodeString(string(b));if e!=nil||len(p)!=ed25519.PublicKeySize{cliFailure("invalid trusted public key",3)};trust[signedevidence.KeyID(p)]=p};return trust
 }

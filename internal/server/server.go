@@ -106,6 +106,7 @@ func (s *Server) Handler() http.Handler {
  mux.HandleFunc("GET /v1/diagnostics",s.diagnostics)
  mux.HandleFunc("GET /v1/evidence/signed",s.signedEvidence)
  mux.HandleFunc("GET /v1/evidence/attestation/{id}",s.executionAttestation)
+ mux.HandleFunc("GET /v1/evidence/history/{id}",s.executionHistory)
  mux.HandleFunc("GET /v1/telemetry",s.exportTelemetry)
 	mux.HandleFunc("GET /v1/receipts/", s.getReceipt)
 	mux.HandleFunc("GET /v1/approvals", s.listApprovals)

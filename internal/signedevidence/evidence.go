@@ -4,6 +4,8 @@ package signedevidence
 
 import(
  "bytes"
+ "crypto"
+ "crypto/rand"
  "crypto/ed25519"
  "crypto/sha256"
  "encoding/base64"
@@ -50,15 +52,17 @@ type Manifest struct{
  Truncated bool `json:"truncated"`
  ExportedAt time.Time `json:"exportedAt"`
  ReceiptDigests []string `json:"receiptDigests"`
+ Sequence int `json:"sequence,omitempty"`
+ Previous string `json:"previous,omitempty"`
 }
 type Bundle struct{Manifest Manifest `json:"manifest"`;Receipts []SignedReceipt `json:"receipts"`;Signature string `json:"signature"`}
-type Signer struct{key ed25519.PrivateKey;id string}
+type Signer struct{key crypto.Signer;pub ed25519.PublicKey;id string}
 func Digest(b []byte)string{h:=sha256.Sum256(b);return "sha256:"+hex.EncodeToString(h[:])}
 func KeyID(pub ed25519.PublicKey)string{return Digest(pub)}
 func NewSigner(key ed25519.PrivateKey)(*Signer,error){
  if len(key)!=ed25519.PrivateKeySize{return nil,errors.New("invalid signing key")}
  reconstructed:=ed25519.NewKeyFromSeed(key.Seed());if !bytes.Equal(reconstructed,key){return nil,errors.New("invalid signing key")}
- return &Signer{key:append(ed25519.PrivateKey(nil),key...),id:KeyID(key.Public().(ed25519.PublicKey))},nil
+ return NewProviderSigner(append(ed25519.PrivateKey(nil),key...))
 }
 func oneOf(s string,choices ...string)bool{for _,v:=range choices{if s==v{return true}};return false}
 func valid(r Receipt)bool{
@@ -74,16 +78,20 @@ func canonical(v any,domain string)([]byte,error){
  return append([]byte(domain+"\x00"),b...),nil
 }
 func(s *Signer) sign(v any,domain string)(string,error){
- b,e:=canonical(v,domain);if e!=nil{return "",e};return base64.RawStdEncoding.EncodeToString(ed25519.Sign(s.key,b)),nil
+ b,e:=canonical(v,domain);if e!=nil{return "",e};raw,e:=s.key.Sign(rand.Reader,b,crypto.Hash(0));if e!=nil||!ed25519.Verify(s.pub,b,raw){return "",errors.New("evidence signing failed")};return base64.RawStdEncoding.EncodeToString(raw),nil
 }
 func(s *Signer) Sign(rows []Receipt)(Bundle,error){return s.SignScoped(rows,"operator",false)}
-func(s *Signer) SignScoped(rows []Receipt,scope string,truncated bool)(Bundle,error){return s.signScoped(rows,scope,truncated,purpose)}
-func(s *Signer) Attest(row Receipt)(Bundle,error){return s.signScoped([]Receipt{row},row.Principal,false,ExecutionPurpose)}
-func(s *Signer) signScoped(rows []Receipt,scope string,truncated bool,kind string)(Bundle,error){
+func(s *Signer) SignScoped(rows []Receipt,scope string,truncated bool)(Bundle,error){return s.signScoped(rows,scope,truncated,purpose,0,"")}
+func(s *Signer) Attest(row Receipt)(Bundle,error){return s.AttestNext(row,1,"")}
+func(s *Signer) AttestNext(row Receipt,sequence int,previous string)(Bundle,error){
+ if sequence<1||sequence>MaxHistory||sequence==1&&previous!=""||sequence>1&&!digestPattern.MatchString(previous){return Bundle{},errors.New("invalid transition link")}
+ return s.signScoped([]Receipt{row},row.Principal,false,ExecutionPurpose,sequence,previous)
+}
+func(s *Signer) signScoped(rows []Receipt,scope string,truncated bool,kind string,sequence int,previous string)(Bundle,error){
  var b Bundle
  if s==nil||len(rows)>MaxReceipts||!(scope=="operator"||digestPattern.MatchString(scope)){return b,errors.New("invalid evidence selection")}
  copyRows:=append([]Receipt(nil),rows...);sort.Slice(copyRows,func(i,j int)bool{return copyRows[i].ID<copyRows[j].ID})
- b.Manifest=Manifest{Version:1,Purpose:kind,KeyID:s.id,Scope:scope,Count:len(rows),Truncated:truncated,ExportedAt:time.Now().UTC(),ReceiptDigests:[]string{}}
+ b.Manifest=Manifest{Version:1,Purpose:kind,KeyID:s.id,Scope:scope,Count:len(rows),Truncated:truncated,ExportedAt:time.Now().UTC(),ReceiptDigests:[]string{},Sequence:sequence,Previous:previous}
  b.Receipts=[]SignedReceipt{}
  for i,r:=range copyRows{
   r.CreatedAt=r.CreatedAt.UTC();r.UpdatedAt=r.UpdatedAt.UTC()
@@ -113,6 +121,7 @@ func Parse(raw []byte)(Bundle,error){
  m:=b.Manifest
  if m.Version!=1||!oneOf(m.Purpose,purpose,ExecutionPurpose)||!digestPattern.MatchString(m.KeyID)||m.ExportedAt.IsZero()||m.ExportedAt.Location()!=time.UTC||m.Count!=len(b.Receipts)||m.Count>MaxReceipts||len(m.ReceiptDigests)!=m.Count||b.Receipts==nil||m.ReceiptDigests==nil||!(m.Scope=="operator"||digestPattern.MatchString(m.Scope)){return Bundle{},bad}
  if m.Purpose==ExecutionPurpose&&(m.Count!=1||m.Truncated||m.Scope=="operator"){return Bundle{},bad}
+ if m.Purpose!=ExecutionPurpose&&(m.Sequence!=0||m.Previous!="")||m.Sequence<0||m.Sequence>MaxHistory||m.Sequence<=1&&m.Previous!=""||m.Sequence>1&&!digestPattern.MatchString(m.Previous){return Bundle{},bad}
  if !validSignature(b.Signature){return Bundle{},bad}
  for i,row:=range b.Receipts{
   r:=row.Receipt;if !valid(r)||r.CreatedAt.Location()!=time.UTC||r.UpdatedAt.Location()!=time.UTC||i>0&&strings.Compare(b.Receipts[i-1].Receipt.ID,r.ID)>=0||m.Scope!="operator"&&r.Principal!=m.Scope||!validSignature(row.Signature){return Bundle{},bad}
@@ -130,4 +139,11 @@ func Verify(raw []byte,trust map[string]ed25519.PublicKey)error{
  if len(pub)!=ed25519.PublicKeySize||KeyID(pub)!=b.Manifest.KeyID||!verifySig(pub,b.Manifest,"pul-manifest-v1",b.Signature){return bad}
  for _,row:=range b.Receipts{if !verifySig(pub,row.Receipt,"pul-receipt-v1",row.Signature){return bad}}
  return nil
+}
+
+// NewProviderSigner supports an injected Ed25519 crypto.Signer, including a
+// compatible HSM/KMS adapter. It must be concurrency-safe and bounded by the
+// caller; no cloud dependency or remote provider is bundled.
+func NewProviderSigner(key crypto.Signer)(*Signer,error){
+ if key==nil{return nil,errors.New("missing signing provider")};pub,ok:=key.Public().(ed25519.PublicKey);if !ok||len(pub)!=ed25519.PublicKeySize{return nil,errors.New("Ed25519 signing provider required")};p:=append(ed25519.PublicKey(nil),pub...);return &Signer{key:key,pub:p,id:KeyID(p)},nil
 }
