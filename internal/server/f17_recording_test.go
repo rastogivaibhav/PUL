@@ -60,11 +60,19 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
   app.TokenHash=model.HashToken("fixture-app");if err=h.st.UpsertApp(app);err!=nil{t.Fatal(err)}
  }
  if calls.Load()!=3{t.Fatal("SDK dispatched")}
+ f13Call(t,h,"replay","recorded","fixture","replay",200)
+ app,_:=h.st.GetApp("a");app.ApprovalRequired=[]string{"repo.github.search_code"};if err=h.st.UpsertApp(app);err!=nil{t.Fatal(err)}
+ f13Call(t,h,"replay","recorded","fixture","requires-approval",403)
+ f13Call(t,h,"replay","recorded","fixture","replay",409)
+ app.ApprovalRequired=nil;if err=h.st.UpsertApp(app);err!=nil{t.Fatal(err)}
  if _,err=broker.Rotate(context.Background(),"github:work","replacement",nil);err!=nil{t.Fatal(err)}
  f13Call(t,h,"replay","recorded","fixture","rotated",404)
+ f13Call(t,h,"replay","recorded","fixture","replay",409)
+ f13Call(t,h,"live","","fixture","live-new-generation",200)
+ f13Call(t,h,"replay","recorded","fixture","replay-new-generation",200)
  f13Call(t,h,"replay","recorded","fixture","replay",409)
  if _,err=broker.Revoke("github:work");err!=nil{t.Fatal(err)}
  f13Call(t,h,"replay","recorded","fixture","revoked",400)
  f13Call(t,h,"replay","recorded","fixture","replay",409)
- if calls.Load()!=3{t.Fatal("revoked replay dispatched")}
+ if calls.Load()!=4{t.Fatal("revoked replay dispatched")}
 }

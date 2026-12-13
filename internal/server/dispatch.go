@@ -75,7 +75,8 @@ func(s *Server) captureObservation(req model.ExecutionRequest,op model.Operation
  if s.recordings==nil{return}
  s.appMutation.Lock();defer s.appMutation.Unlock()
  app,ok:=s.st.GetApp(req.Caller.App)
- if !ok||policy.EvaluateRequest(app,op,req,s.reg.Operations()).Decision!="allow"||!s.recordings.Allows(app,op,req){return}
+ if !ok||!s.recordings.Allows(app,op,req){return}
+ dec:=policy.EvaluateRequest(app,op,req,s.reg.Operations());if dec.Decision!="allow"||dec.ApprovalRequired{return}
  if s.connections==nil{return};current,err:=s.connections.RecordingBinding(req.Connection,app,op);if err!=nil||current!=binding{return}
  if kind=="success"{_ = s.recordings.Capture(app,op,req,id,binding,out)}else{_ = s.recordings.CaptureFailure(app,op,req,id,binding,kind)}
 }
