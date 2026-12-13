@@ -1,5 +1,9 @@
 # First governed operation
 
+**Public preview status.** There is no public F22 binary, SDK index entry or production signing key. For a source build follow the [README](../README.md). For an operator-supplied ZIP use the procedure below. The private CI exercise builds a pul-sdk wheel, installs it into a new virtual environment without index access and runs the same native installer with Go absent from PATH. The wheel exposes pul_client.Client for the local /v1 API.
+
+The SDK exercise also checks receipt retrieval, grants an approval-required GitHub operation and confirms approval_connection_required when no connection is supplied. See the [manual ACOS instructions](../examples/acos/README.md).
+
 Use Python 3.10+ and a trusted checkout. On Linux, macOS or Windows obtain the ZIP and detached signature through the approved pilot channel. No public download exists. Use a disposable account and a dedicated empty installation path outside the repository. Close PUL before upgrades.
 
 Set ARCHIVE and PROOF to those file paths. Independently provision VERIFIER (trusted PUL executable), PUBLIC (release public key file), PIN (SHA-256 hex of that encoded file), VERSION and COMMIT from the current approved release record. Set PREFIX to a private application directory with an existing parent. Use absolute paths. Never install a withdrawn release. The installer requires a separately refreshed pin and approved version for rollback.

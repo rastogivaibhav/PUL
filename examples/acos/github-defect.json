@@ -1,6 +1,6 @@
 {
   "owner": "rastogivaibhav",
-  "repo": "acos",
+  "repo": "AgenticCommerceOS",
   "title": "ACOS defect raised through PUL",
-  "body": "This issue was created via PUL as the shared execution layer."
+  "body": "Review the synthetic checkout calculation before taking action."
 }
