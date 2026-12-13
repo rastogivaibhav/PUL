@@ -450,4 +450,6 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
         with:
           go-version-file: go.mod
-      - run: go test -race -count=1 -v ./internal/openapigen ./internal/pack ./internal/server ./internal/connections ./internal/policy ./internal/discovery ./cmd/pul -run '^TestF20'
+      - run: go test -race -count=1 -v ./internal/openapigen ./internal/pack ./internal/connector ./internal/server ./internal/connections ./internal/policy ./internal/discovery ./cmd/pul -run '^TestF20'
+      - name: Contributor CLI conformance
+        run: bash scripts/ci/f20-contributor.sh

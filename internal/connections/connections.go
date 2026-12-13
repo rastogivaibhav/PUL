@@ -91,7 +91,7 @@ func(m *Manager) Create(ctx context.Context,spec Connection,token string)(Connec
 func(m *Manager) List()([]Connection,error){
  keys,err:=m.store.List("connection/");if err!=nil{return nil,errors.New("credential store unavailable")}
  sort.Strings(keys);out:=make([]Connection,0,len(keys))
- for _,k:=range keys{id:=strings.TrimPrefix(k,"connection/");unlock:=m.lock(id);rec,err:=m.load(id);unlock();if err!=nil{return nil,err};out=append(out,rec.Connection)}
+ for _,k:=range keys{id:=strings.TrimPrefix(k,"connection/");unlock:=m.lock(id);rec,err:=m.load(id);unlock();if err!=nil{return nil,err};if rec.ReviewDigest!=""{if p,ok:=m.providers[rec.Provider];!ok||p.reviewDigest!=rec.ReviewDigest{if rec.Status=="active"{rec.Status="review_unavailable"}}};out=append(out,rec.Connection)}
  return out,nil
 }
 func(m *Manager) Resolve(id string,app model.App,op model.Operation)(connector.Connector,error){return m.ResolveContext(context.Background(),id,app,op)}
@@ -163,6 +163,7 @@ func(m *Manager) RecordingBinding(id string,app model.App,op model.Operation)(st
 func(m *Manager) RegisterReviewedProvider(name,digest string,factory func(string)ScopedConnector)error{
  if !namedID.MatchString(name+":review")||!connector.ValidReviewDigest(digest)||factory==nil{return errors.New("invalid reviewed provider")}
  if _,ok:=m.providers[name];ok{return errors.New("provider already registered")}
+ switch name{case "github","gmail","slack","jira","servicenow","rest","ons","environment_agency","companies_house":return errors.New("reserved native provider")}
  c:=factory("");if c==nil||c.Provider()!=name{return errors.New("invalid reviewed factory")}
  ops:=c.Operations();if len(ops)==0||len(ops)>256{return errors.New("invalid reviewed operations")}
  for _,op:=range ops{if op.Provider!=name||op.ReviewDigest!=digest||op.ExecutionMode!="native"||op.ApprovalDefault!=model.ApprovalRequired{return errors.New("invalid reviewed operation contract")}}
