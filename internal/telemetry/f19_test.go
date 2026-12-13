@@ -1,5 +1,6 @@
 package telemetry
 import(
+ "context"
  "encoding/json"
  "strings"
  "sync"
@@ -19,4 +20,19 @@ func TestF19BoundedTelemetry(t *testing.T){
  var wg sync.WaitGroup
  for i:=0;i<32;i++{wg.Add(1);go func(){defer wg.Done();b.Record("a","rec_123","execution","completed",now,now.Add(time.Millisecond));_ = b.Snapshot("a",now)}()}
  wg.Wait();if len(b.Snapshot("a",now))>4{t.Fatal("concurrent retention exceeded")}
+}
+
+func TestF19MCPReceiptCorrelation(t *testing.T){
+ b:=New(32,time.Minute);now:=time.Now()
+ raw:="0123456789abcdef0123456789abcdef"
+ ctx:=WithMCPCorrelation(context.Background(),raw)
+ b.RecordContext(ctx,"a","rec_123","policy","allow",now,now)
+ b.RecordContext(ctx,"a","rec_123","connector","completed",now,now)
+ b.Record("a","rec_123","approval","approved",now,now)
+ b.RecordContext(ctx,"a","rec_456","execution","completed",now,now)
+ b.RecordContext(ctx,"b","rec_123","execution","completed",now,now)
+ b.RecordContext(WithMCPCorrelation(context.Background(),"fixture@example.invalid"),"a","rec_789","execution","completed",now,now)
+ a:=b.Snapshot("a",now);other:=b.Snapshot("b",now)
+ if len(a)!=5||len(other)!=1||a[0].TraceID!=a[1].TraceID||a[0].TraceID!=a[2].TraceID||a[0].TraceID==other[0].TraceID||a[0].MCPLink==""||a[0].MCPLink!=a[3].MCPLink||a[0].MCPLink==other[0].MCPLink||a[4].MCPLink!=""{t.Fatal("correlation not isolated")}
+ output,_:=json.Marshal(Export(a));if strings.Contains(string(output),raw)||strings.Contains(string(output),"fixture@example.invalid"){t.Fatal("raw correlation exported")}
 }
