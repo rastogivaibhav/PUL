@@ -90,6 +90,9 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul federation keygen <new-private-file> <new-public-file>
+  pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id> | envelope <receipt-id>
+  pul federation verify <envelope> <source-history> <destination-history> <source-runtime-pub> <destination-runtime-pub> <source-evidence-pub> <destination-evidence-pub> <source-head> <destination-head>
   pul evidence keygen <new-private-file> <new-public-file>
   pul evidence verify <bundle> <trusted-public-file> [additional-public-files]
   pul evidence verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]
@@ -182,6 +185,8 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if len(os.Args)>=3&&os.Args[1]=="federation"&&os.Args[2]=="keygen"{federationKeygen(os.Args[3:]);return}
+ if len(os.Args)>=3&&os.Args[1]=="federation"&&os.Args[2]=="verify"{federationVerify(os.Args[3:]);return}
  if os.Args[1]=="openapi"{openapiCmd(os.Args[2:]);return}
  if os.Args[1]=="evidence"{evidenceCmd(os.Args[2:]);return}
  if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
@@ -189,6 +194,7 @@ func main() {
  if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
  switch os.Args[1] {
 	case "config":configCmd(os.Args[2:])
+ case "federation":federationCmd(os.Args[2:])
 	case "init":
 		initCmd()
 	case "start":
@@ -278,6 +284,13 @@ func startCmd() {
   if ip==nil||!ip.IsLoopback(){cliFailure("recording requires local listener",2)}
   rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")},os.Getenv("PUL_RECORDING_PREVIOUS_KEY_FILE"));if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs);recordingStore=rs;defer rs.Close()
  }
+ var fed *federationService
+ if path:=os.Getenv("PUL_FEDERATION_CONFIG_FILE");path!=""{
+  if ip==nil||!ip.IsLoopback(){cliFailure("federation requires a loopback runtime administration listener",2)}
+  fed,err=prepareFederation(path,reg.Operations(),secrets);if err!=nil{cliFailure("federation configuration unavailable or invalid",3)}
+  defer fed.close();srv.EnableFederation(fed.node)
+  if fed.execution{handler,e:=srv.EnableFederationExecution(fed.authority);if e!=nil{cliFailure("federation execution configuration unavailable or invalid",3)};fed.server.Handler=handler}
+ }
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})
  listener,err:=net.Listen("tcp",addr);if err!=nil{cliFailure("local listener unavailable",7)}
@@ -285,10 +298,15 @@ func startCmd() {
  httpServer:=&http.Server{Handler:srv.Handler(),ReadHeaderTimeout:5*time.Second,ReadTimeout:15*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:32<<10}
  serveErr:=make(chan error,1);go func(){serveErr<-httpServer.Serve(listener)}()
  ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer cancel()
+ var fedErr <-chan error
+ if fed!=nil{fedErr=fed.start(ctx)}
  if recordingStore!=nil{go func(){ticker:=time.NewTicker(time.Hour);defer ticker.Stop();for{select{case <-ctx.Done():return;case <-stop:return;case now:=<-ticker.C:if _,err:=recordingStore.Prune(now);err!=nil{log.Print("recording retention sweep failed")}}}}()}
- select{case err:=<-serveErr:if !errors.Is(err,http.ErrServerClosed){cliFailure("runtime listener failed",7)};return;case <-ctx.Done():case <-stop:}
+ federationFailed:=false
+ select{case err:=<-serveErr:if !errors.Is(err,http.ErrServerClosed){cliFailure("runtime listener failed",7)};return;case <-fedErr:federationFailed=true;case <-ctx.Done():case <-stop:}
+ if fed!=nil{fed.close()}
  shutdown,cancelShutdown:=context.WithTimeout(context.Background(),90*time.Second);defer cancelShutdown()
  if err:=httpServer.Shutdown(shutdown);err!=nil{_ = httpServer.Close();cliFailure("shutdown incomplete; reconcile interrupted executions before retry",7)}
+ if federationFailed{cliFailure("federation listener failed; runtime stopped",7)}
  fmt.Println("PUL stopped")
 }
 

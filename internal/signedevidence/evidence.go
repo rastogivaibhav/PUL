@@ -27,6 +27,7 @@ var receiptPattern=regexp.MustCompile("^rec_[0-9]{1,20}$")
 var operationPattern=regexp.MustCompile("^[a-z][a-z0-9_.-]{0,100}$")
 var approvalPattern=regexp.MustCompile("^apr_pul_[a-f0-9]{64}$")
 type Receipt struct{
+ FederationDigest string `json:"federationDigest,omitempty"`
  ID string `json:"id"`
  Principal string `json:"principal"`
  Operation string `json:"operation"`
@@ -66,7 +67,7 @@ func NewSigner(key ed25519.PrivateKey)(*Signer,error){
 }
 func oneOf(s string,choices ...string)bool{for _,v:=range choices{if s==v{return true}};return false}
 func valid(r Receipt)bool{
- return receiptPattern.MatchString(r.ID)&&digestPattern.MatchString(r.Principal)&&operationPattern.MatchString(r.Operation)&&
+ return (r.FederationDigest==""||digestPattern.MatchString(r.FederationDigest))&&receiptPattern.MatchString(r.ID)&&digestPattern.MatchString(r.Principal)&&operationPattern.MatchString(r.Operation)&&
  oneOf(r.Mode,"live","mock","replay","record")&&oneOf(r.Status,"completed","failed","approval_required","rejected","expired","cancelled","in_progress","uncertain","simulated")&&
  oneOf(r.ProviderEffect,"not_attempted","attempted_unknown","confirmed_success","confirmed_failure","none_simulated")&&
  digestPattern.MatchString(r.RequestDigest)&&digestPattern.MatchString(r.PolicyVersion)&&digestPattern.MatchString(r.ConnectorVersion)&&

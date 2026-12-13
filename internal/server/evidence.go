@@ -36,6 +36,7 @@ func(s *Server) safeReceipt(r model.Receipt)model.Receipt{
  switch r.ProviderEffect{case "not_attempted","attempted_unknown","confirmed_success","confirmed_failure","none_simulated":out.ProviderEffect=r.ProviderEffect}
  if op,ok:=findOp(s.reg.Operations(),r.Operation);ok{out.Operation=op.Name;out.Risk=op.Risk}
  if safeConnection.MatchString(r.Connection){out.Connection=r.Connection}
+ if safeDigest.MatchString(r.FederationDigest)&&strings.HasPrefix(r.FederationDigest,"sha256:"){out.FederationDigest=r.FederationDigest}
  if safeDigest.MatchString(r.InputHash){out.InputHash=r.InputHash}
  if safeDigest.MatchString(r.PolicyVersion){out.PolicyVersion=r.PolicyVersion}
  if safeDigest.MatchString(r.ConnectorVersion){out.ConnectorVersion=r.ConnectorVersion}

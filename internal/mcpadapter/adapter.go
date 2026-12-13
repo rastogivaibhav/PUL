@@ -21,6 +21,7 @@ import (
  "github.com/vaibhav/pul/internal/connector"
  "github.com/vaibhav/pul/internal/discovery"
  "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/federation"
 )
 
 const maxRequest=1<<20
@@ -176,7 +177,7 @@ func(a *Adapter) Call(ctx context.Context,name string,raw json.RawMessage)Result
  conn:="";if v,exists:=data["connection"];exists{conn,ok=v.(string);if !ok||!connectionID.MatchString(conn)||!strings.HasPrefix(conn,selected.op.Provider+":"){return fail("invalid_arguments")}}
  if discovery.ConnectionRequirement(selected.op)=="named_connection"{if conn==""{return fail("connection_required")}}else if conn!=""{return fail("invalid_arguments")}
  key:="";if v,exists:=data["idempotencyKey"];exists{key,ok=v.(string);if !ok||!idemKey.MatchString(key){return fail("invalid_arguments")}}
- if selected.op.Risk!=model.RiskRead&&key==""{return fail("idempotency_key_required")}
+ if (selected.op.Risk!=model.RiskRead||federation.IsOutboundConnection(conn))&&key==""{return fail("idempotency_key_required")}
  req:=model.ExecutionRequest{Operation:selected.Operation,OperationVersion:selected.op.Version,Mode:"live",Connection:conn,Caller:model.Caller{App:a.app},Input:input,IdempotencyKey:key}
  if ctx.Err()!=nil{return fail("cancelled_before_dispatch")}
  status,body,err:=a.request(ctx,"POST","/v1/execute",req)
