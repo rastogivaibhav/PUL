@@ -11,6 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from distribution import evidence_files, verified_tree
+from images import qualify
 
 TARGETS = ("linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64", "windows-amd64")
 
@@ -44,13 +45,19 @@ def main():
     out.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(prefix="pul-release-") as work:
         work = pathlib.Path(work)
+        fresh = work / "source"
+        run("git","clone","--no-local","--no-checkout",str(root),str(fresh),cwd=work)
+        run("git","checkout","--detach",args.commit,cwd=fresh)
+        workflow = os.environ.get("GITHUB_WORKFLOW_REF","local") + "@" + args.commit
         def build(target, path, rebuild=False):
             goos, goarch = target.split("-")
             actual = dict(env, GOOS=goos, GOARCH=goarch)
             cmd = ["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "-ldflags=-buildid=", "-o", str(path)]
             if rebuild:
                 cmd.append("-a")
-            run(*cmd, "./cmd/pul", cwd=root, env=actual)
+            if rebuild:
+                actual["GOCACHE"] = str(work/"independent-cache")
+            run(*cmd, "./cmd/pul", cwd=fresh if rebuild else root, env=actual)
             info = run("go", "version", "-m", str(path), cwd=root, env=env)
             if "GOOS=" + goos not in info or "GOARCH=" + goarch not in info:
                 raise RuntimeError("compiled binary target mismatch")
@@ -79,7 +86,7 @@ def main():
             if binary.read_bytes() != second.read_bytes():
                 raise RuntimeError("target binary rebuild mismatch: " + target)
             info = run("go", "version", "-m", str(binary), cwd=root, env=env)
-            evidence_files(stage, binary, info, args.commit, target, args.version)
+            evidence_files(stage, binary, info, args.commit, target, args.version, root, workflow)
             archive = out / ("pul-" + args.version + "-" + target + ".zip")
             proof = archive.with_suffix(".zip.sig.json")
             meta = [args.version, args.commit, target]
@@ -87,16 +94,16 @@ def main():
             run(str(host), "release", "sign", *meta, str(archive), str(private), str(proof), cwd=root, env=env)
             run(str(rebuilt), "release", "verify", *meta, str(archive), str(proof), str(public), cwd=root, env=env)
             repeated = work / (target + "-repeated.zip")
-            evidence_files(stage, second, run("go", "version", "-m", str(second), cwd=root, env=env),
-                           args.commit, target, args.version)
-            run(str(rebuilt), "release", "bundle-evidence", *meta, str(second), str(stage), str(repeated), cwd=root, env=env)
+            evidence_files(fresh, second, run("go", "version", "-m", str(second), cwd=fresh, env=env),
+                           args.commit, target, args.version, fresh, workflow)
+            run(str(rebuilt), "release", "bundle-evidence", *meta, str(second), str(fresh), str(repeated), cwd=fresh, env=env)
             if repeated.read_bytes() != archive.read_bytes():
                 raise RuntimeError("target release archive rebuild mismatch: " + target)
+            if target.startswith("linux-"):
+                context = work / ("context-"+target)
+                verified_tree(archive, args.commit, args.version, rebuilt, public, proof, context, target)
+                qualify(root,work,context,target.split("-")[1],args.commit,args.version,workflow)
             if binary == host:
-                context = work / "context"
-                verified_tree(archive, args.commit, args.version, rebuilt, public, proof, context)
-                subprocess.run(["docker", "build", "--network=none", "-t", "pul:f22-ci",
-                                "-f", root / "scripts/release/Dockerfile", context], check=True)
                 # Extract only the already verified fixed executable member.
                 installed = work / "installed-pul"
                 with zipfile.ZipFile(archive) as zf, installed.open("xb") as dst:
@@ -107,6 +114,7 @@ def main():
             print("F22 verified target=" + target, flush=True)
         subprocess.run(["python3", "-B", root / "tests/cli/f22_distribution.py", out,
                         args.commit, args.version, rebuilt], cwd=root, env=env, check=True)
+        subprocess.run(["docker","image","rm","pul:f22-ci"],check=True)
     if run("git", "status", "--porcelain", "--untracked-files=all", cwd=root):
         raise RuntimeError("build changed source checkout")
     print("F22 controlled build qualification complete; signatures are CI fixtures only")

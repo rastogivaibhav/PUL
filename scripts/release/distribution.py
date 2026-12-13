@@ -40,7 +40,7 @@ def summarize(rows):
                 within_5m=fast, returned=returned, paid=paid, feedback=dict(feedback))
 
 
-def evidence_files(stage, binary, info, commit, target, version):
+def evidence_files(stage, binary, info, commit, target, version, source, workflow):
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     components = []
     for line in info.splitlines():
@@ -61,12 +61,13 @@ def evidence_files(stage, binary, info, commit, target, version):
                                    metadata=dict(component=app), components=components),
                               sort_keys=True))
     provenance = dict(commit=commit, target=target, go=go, sha256=digest,
+                      workflow=workflow, goSumSHA256=sha(source/"go.sum"), rebuild="fresh-clone",
                       sbomSHA256=sha(bom), version=version, cgo=False,
                       flags=["-trimpath", "-buildvcs=false", "-mod=readonly", "-ldflags=-buildid="])
     (stage / "provenance.json").write_text(json.dumps(provenance, sort_keys=True))
 
 
-def verified_tree(archive, commit, version, verifier, key, signature, root):
+def verified_tree(archive, commit, version, verifier, key, signature, root, target="linux-amd64"):
     # Snapshot first so replacement of the input cannot race verification.
     with tempfile.TemporaryDirectory() as scratch:
         snapshot = Path(scratch) / "input.zip"
@@ -75,7 +76,7 @@ def verified_tree(archive, commit, version, verifier, key, signature, root):
                 if dst.tell() + len(chunk) > 128 << 20:
                     raise ValueError("archive too large")
                 dst.write(chunk)
-        subprocess.run([verifier, "release", "verify", version, commit, "linux-amd64",
+        subprocess.run([verifier, "release", "verify", version, commit, target,
                         snapshot, signature, key], check=True)
         with zipfile.ZipFile(snapshot) as z:
             for name in z.namelist():

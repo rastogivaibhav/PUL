@@ -170,6 +170,7 @@ jobs:
           cache: false
       - run: go build -o ${{ matrix.binary }} ./cmd/pul
       - run: python tests/cli/f09_smoke.py ${{ matrix.binary }}
+      - run: python -B tests/cli/f22_native.py ${{ matrix.binary }}
       - run: go test -count=1 -v ./internal/server -run '^TestF12Stdio'
         env:
           PUL_REQUIRE_F12_BINARY: 'true'
@@ -481,4 +482,9 @@ jobs:
           go-version-file: go.mod
       - run: go test -race -count=1 -v ./internal/release ./cmd/pul -run '^TestF22'
       - name: Controlled release builds and signature verification
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user-static python3-cryptography
+          python3 -B tests/cli/f22_trust.py
+      - name: Rebuild, verify and exercise packages and images
         run: python3 scripts/release/f22-build.py --out "$RUNNER_TEMP/pul-f22-dist" --commit "$GITHUB_SHA" --version 0.0.0-f22-ci
