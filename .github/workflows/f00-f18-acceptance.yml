@@ -1,0 +1,408 @@
+name: F00-F18 consolidated acceptance
+on:
+  push:
+    branches: [feature/pul-next-F18-remote-mcp]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate_0_validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+      - run: go version
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -race -count=1 -v ./internal/server -run '^TestF01'
+      - run: go test -race -count=1 -v ./internal/server -run '^TestF03'
+      - run: go test -race -count=1 -v ./internal/server ./internal/connections ./internal/secret ./connectors/github ./connectors/gmail ./connectors/slack ./cmd/pul -run '^TestF04'
+      - run: go test -race -count=1 -v ./internal/server ./internal/policy ./internal/sqlstore -run '^TestF05'
+      - run: go test -race -count=1 -v ./internal/outbound ./internal/connector ./internal/pack ./connectors/rest ./connectors/github ./connectors/gmail -run '^TestF06'
+      - run: go test -race -count=1 -v ./internal/server ./internal/sqlstore ./internal/store -run '^TestF07'
+      - run: go test -race -count=1 -v ./connectors/... ./cmd/pul ./internal/server -run '^TestF08'
+      - run: go test -race -count=1 -v ./cmd/pul ./internal/server -run '^TestF09'
+      - run: go test -race -count=1 -v ./internal/server ./internal/discovery -run '^TestF10'
+        env:
+          PUL_REQUIRE_SNIPPET_TOOLS: 'true'
+      - run: go test -race -count=1 -v ./internal/project ./internal/server ./internal/store ./internal/sqlstore -run '^TestF11'
+      - run: go test -race -count=1 -v ./internal/mcpadapter ./internal/server ./cmd/pul -run '^TestF12'
+      - run: go test -race -count=1 -v ./internal/fixtures ./internal/server ./cmd/pul -run '^TestF13'
+      - run: go test -race -count=1 -v ./cmd/pul -run '^TestF15'
+      - run: go test -race -count=1 ./...
+      - run: go build -o /tmp/pul ./cmd/pul
+  gate_1_baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Exact original baseline (F00-T01)
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=1a08341ae6d2333af202b27a995bd64376f9349f
+          git worktree add --detach "$RUNNER_TEMP/pul-f00-base" "$base"
+          cd "$RUNNER_TEMP/pul-f00-base"
+          test "$(git rev-parse HEAD)" = "$base"
+          git rev-parse HEAD
+          go version
+          go vet ./...
+          go test -race -count=1 ./...
+          go build -o "$RUNNER_TEMP/pul-baseline" ./cmd/pul
+      - name: Characterization on checkout (F00-T02)
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          go test -race -count=1 -v ./internal/server -run '^TestF00LegacyExecutionContract$'
+          go vet ./...
+          go test -race -count=1 ./...
+          go build -o "$RUNNER_TEMP/pul-f00" ./cmd/pul
+      - name: Secret scan of fetched Git history (F00-T03)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git rev-list --all --count
+          scan_dir="$(mktemp -d)"
+          trap 'rm -rf "$scan_dir"' EXIT
+          curl --fail --silent --show-error --location --max-time 120 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$scan_dir/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $scan_dir/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$scan_dir/gitleaks.tar.gz" -C "$scan_dir" gitleaks
+          "$scan_dir/gitleaks" version
+          # Use scanner defaults, not repository-provided exclusions. Never emit match contents.
+          git config --local --get remote.origin.url >/dev/null
+          set +e
+          (cd "$scan_dir"; ./gitleaks git "$GITHUB_WORKSPACE" --log-opts="--all" --redact=100 --no-banner --exit-code 42) >/dev/null 2>&1
+          result=$?
+          set -e
+          if [ "$result" -eq 42 ]; then
+            echo "History scan found candidate secrets; private owner triage required. No values emitted."
+            exit 1
+          elif [ "$result" -ne 0 ]; then
+            echo "History scanner failed (exit $result); no clean result claimed."
+            exit "$result"
+          fi
+          echo "No matches found in fetched history using pinned scanner. No values emitted."
+  gate_2_sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go test -race -count=1 -v ./internal/sqlstore ./cmd/pul -run '^TestF02'
+      - name: Native clean installation without external DB
+        shell: bash
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+          umask 077
+          export HOME="$(mktemp -d)"
+          pid=""
+          trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf -- "$HOME"' EXIT
+          unset PUL_ADMIN_TOKEN PUL_ADMIN_TOKEN_FILE PUL_APP_TOKEN PUL_APP_TOKEN_FILE
+          export PUL_DB_DSN="$HOME/pul.sqlite"
+          export PUL_SECRET_MODE=env
+          "$RUNNER_TEMP/pul" init --operator-token-file "$HOME/operator.token" >"$HOME/init.log" 2>&1
+          test -f "$PUL_DB_DSN"
+          test "$(stat -c %a "$HOME/operator.token")" = 600
+          set +e
+          timeout 10 "$RUNNER_TEMP/pul" start 127.0.0.1:18080 >"$HOME/denied.log" 2>&1
+          rc=$?
+          set -e
+          test "$rc" = 3
+          grep -q 'operator credential required for local startup' "$HOME/denied.log"
+          echo "Unauthenticated startup denied as required"
+          PUL_ADMIN_TOKEN_FILE="$HOME/operator.token" "$RUNNER_TEMP/pul" start 127.0.0.1:18080 >"$HOME/runtime.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do
+            kill -0 "$pid" 2>/dev/null || { echo 'Runtime exited before readiness'; exit 1; }
+            if curl -fsS --max-time 1 http://127.0.0.1:18080/health >"$HOME/health.json" 2>/dev/null; then
+              python3 -c 'import pathlib,sys; root=pathlib.Path(sys.argv[1]); token=(root/"operator.token").read_text().strip(); assert token and all(token not in (root/n).read_text() for n in ("init.log","denied.log","runtime.log","health.json"))' "$HOME"
+              echo "Authenticated SQLite native startup and credential non-disclosure PASS"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo 'Runtime readiness timeout'
+          exit 1
+  gate_3_native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            binary: pul
+          - os: macos-latest
+            binary: pul
+          - os: windows-latest
+            binary: pul.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o ${{ matrix.binary }} ./cmd/pul
+      - run: python tests/cli/f09_smoke.py ${{ matrix.binary }}
+      - run: go test -count=1 -v ./internal/server -run '^TestF12Stdio'
+        env:
+          PUL_REQUIRE_F12_BINARY: 'true'
+          PUL_F12_BINARY: ${{ github.workspace }}/${{ matrix.binary }}
+  gate_4_audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go mod verify
+      - run: go list -m all
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -show verbose ./...
+  gate_5_offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          go test -c -o /tmp/pul-replay-server.test ./internal/server
+          go test -c -o /tmp/pul-replay-cli.test ./cmd/pul
+          sudo unshare --net setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups sh -eux -c 'ip -o link show; test "$(ip -o link show | wc -l)" = 1; ip -o link show lo; test -z "$(ip route show)"; /tmp/pul-replay-server.test -test.v -test.run "^TestF13"; /tmp/pul-replay-cli.test -test.v -test.run "^TestF13"'
+  gate_6_extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      - run: npm exec --yes --package=@vscode/vsce@3.9.2 -- vsce package --no-dependencies --out pul-local.vsix
+      - run: unzip -l pul-local.vsix
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race -count=1 -v ./internal/server -run '^TestF14'
+        working-directory: .
+        env:
+          PUL_F14_CLIENT_TEST: 'true'
+  gate_7_gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PUL_CI_CANARY: synthetic-ci-canary-not-a-secret
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Generate synthetic test catalogue
+        run: |
+          go test -count=1 -v ./cmd/pul -run '^TestF15RuntimeAssertionMismatch$'
+          go build -o /tmp/pul ./cmd/pul
+          /tmp/pul fixture key repo.github.search_code --namespace suite --input '{"query":"fixture"}' > /tmp/key.json
+          python3 - <<'PY'
+          import json
+          with open('/tmp/key.json') as f:
+              key = json.load(f)
+          row = dict(key, version=1, app='fixture_app', namespace='suite', input={'query':'fixture'}, response={'count':1}, status='success', source='synthetic', sanitized=True)
+          with open('f15-catalog.json','w') as f:
+              json.dump([row], f)
+          with open('f15-denied.json','w') as f:
+              json.dump([dict(row, app='fixture_app', status='failure', response={}, errorCode='fixture_timeout')], f)
+          with open('f15-invalid.json','w') as f:
+              json.dump([dict(row, source='recorded')], f)
+          PY
+      - uses: ./
+        id: replay
+        with:
+          fixtures: f15-catalog.json
+          mode: replay
+      - uses: ./
+        id: mock
+        with:
+          fixtures: f15-catalog.json
+          mode: mock
+      - uses: ./
+        id: invalid
+        continue-on-error: true
+        with:
+          fixtures: f15-invalid.json
+          mode: replay
+      - uses: ./
+        id: live
+        continue-on-error: true
+        with:
+          fixtures: f15-catalog.json
+          mode: live
+      - uses: ./
+        id: expected_failure
+        with:
+          fixtures: f15-denied.json
+          mode: replay
+      - uses: ./
+        id: traversal
+        continue-on-error: true
+        with:
+          fixtures: ../outside.json
+          mode: replay
+      - uses: ./
+        id: mismatch
+        continue-on-error: true
+        with:
+          fixtures: f15-catalog.json
+          mode: replay
+          expected_passed: '2'
+      - name: Verify bounded audit evidence
+        env:
+          AUDIT: ${{ steps.replay.outputs.audit_path }}
+        run: |
+          python3 - <<'PY'
+          import os, json
+          with open(os.environ['AUDIT']) as f:
+              raw = f.read()
+          assert os.environ['PUL_CI_CANARY'] not in raw
+          assert json.loads(raw) == dict(mode='replay', passed=1, failed=0, simulated=True, schemaVersion=1, providerEffect='none_simulated')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pul-synthetic-audit
+          path: ${{ steps.replay.outputs.audit_path }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify fail-closed outcomes
+        env:
+          REPLAY_PASSED: ${{ steps.replay.outputs.passed }}
+          REPLAY_FAILED: ${{ steps.replay.outputs.failed }}
+          MOCK_PASSED: ${{ steps.mock.outputs.passed }}
+          MOCK_FAILED: ${{ steps.mock.outputs.failed }}
+          INVALID: ${{ steps.invalid.outcome }}
+          LIVE: ${{ steps.live.outcome }}
+          TRAVERSAL: ${{ steps.traversal.outcome }}
+          EXPECTED: ${{ steps.expected_failure.outputs.passed }}
+          MISMATCH: ${{ steps.mismatch.outcome }}
+          MISMATCH_ACTUAL: ${{ steps.mismatch.outputs.passed }}
+        run: |
+          test "$REPLAY_PASSED:$REPLAY_FAILED" = 1:0
+          test "$MOCK_PASSED:$MOCK_FAILED" = 1:0
+          test "$INVALID:$LIVE:$TRAVERSAL" = failure:failure:failure
+          test "$EXPECTED" = 1
+          test "$MISMATCH" = failure
+          test "$MISMATCH_ACTUAL" = 1
+  gate_8_sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          npm ci --prefix sdk/typescript --ignore-scripts --no-audit --no-fund
+          npm run --prefix sdk/typescript build
+          python3 -m py_compile sdk/python/pul_client.py sdk/python/example_fixture.py
+          python3 -m json.tool api/openapi.v1.json >/dev/null
+      - run: go test -race -count=1 -v ./internal/server ./sdk/go -run '^TestF16'
+        env:
+          PUL_F16_SDK_TEST: 'true'
+      - run: |
+          cd sdk/typescript
+          npm pack --ignore-scripts
+          tar -tzf pul-local-sdk-0.1.0.tgz
+          python3 - <<'PY'
+          import pathlib,re,tarfile
+          p=pathlib.Path("pul-local-sdk-0.1.0.tgz")
+          patterns=[rb"pul_[a-f0-9]{64}",rb"gh[pousr]_[A-Za-z0-9]{20,}",rb"xox[baprs]-[A-Za-z0-9-]{16,}"]
+          with tarfile.open(p) as t:
+              for m in t.getmembers():
+                  if m.isfile():
+                      assert not any(re.search(q,t.extractfile(m).read()) for q in patterns)
+          for p in [pathlib.Path("../python/pul_client.py"),pathlib.Path("../go/client.go")]:
+              assert not any(re.search(q,p.read_bytes()) for q in patterns)
+          print("SDK package and source secret-pattern check PASS")
+          PY
+  gate_9_recording:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: npm ci --prefix sdk/typescript --ignore-scripts --no-audit --no-fund
+      - run: npm run --prefix sdk/typescript build
+      - run: go test -race -count=1 -v ./internal/recording ./internal/server -run '^TestF17'
+        env:
+          PUL_F17_SDK_TEST: 'true'
+      - name: Drift CLI rejects incompatible schema
+        run: |
+          go build -o /tmp/pul-f17 ./cmd/pul
+          printf '%s' '{"type":"object","properties":{"count":{"type":"integer"}}}' > /tmp/f17-before.json
+          printf '%s' '{"type":"object","properties":{"count":{"type":"string"}}}' > /tmp/f17-after.json
+          /tmp/pul-f17 recording drift /tmp/f17-before.json /tmp/f17-before.json
+          set +e
+          /tmp/pul-f17 recording drift /tmp/f17-before.json /tmp/f17-after.json
+          rc=$?
+          set -e
+          test "$rc" = 5
+      - name: Recorded replay under network isolation (no SDK listener)
+        run: |
+          go test -c -o /tmp/pul-f17-offline ./internal/server
+          sudo -n unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups -- env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" bash -ec 'test -z "$(ip route show)"; test "$(ip -o link show | wc -l)" -eq 1; test -z "$(ip -o link show up)"; exec /tmp/pul-f17-offline -test.v -test.run "^TestF17RuntimeCaptureReplay$"'
+  gate_10_remote_mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race -count=1 -v ./internal/mcpadapter ./internal/server ./cmd/pul -run '^TestF18'
