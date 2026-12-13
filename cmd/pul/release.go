@@ -30,7 +30,7 @@ func releaseCmd(args []string){
   size:=len(binary)
   for _,name:=range names{
    if !release.AllowedDocument(name)||len(docs)>=510||size>=release.MaxBundleBytes{fail()}
-   raw,e:=readRemoteRegularFile(filepath.Join(args[5],filepath.FromSlash(name)),release.MaxBundleBytes-size,false);if e!=nil{fail()}
+   raw,e:=readRemoteRegularFile(filepath.Join(args[5],filepath.FromSlash(name)),int64(release.MaxBundleBytes-size),false);if e!=nil{fail()}
    docs[name]=raw;size+=len(raw)
   }
   archive,e:=release.Bundle(meta,binary,docs);if e!=nil||writeReleaseFile(args[6],archive)!=nil{fail()}
