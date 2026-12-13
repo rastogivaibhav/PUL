@@ -19,6 +19,7 @@ import(
 const MaxBundleBytes=4<<20
 const MaxReceipts=1000
 const purpose="redacted receipt snapshot; not proof of external effect"
+const ExecutionPurpose="receipt transition attestation; not proof of external effect"
 var digestPattern=regexp.MustCompile("^sha256:[a-f0-9]{64}$")
 var receiptPattern=regexp.MustCompile("^rec_[0-9]{1,20}$")
 var operationPattern=regexp.MustCompile("^[a-z][a-z0-9_.-]{0,100}$")
@@ -76,11 +77,13 @@ func(s *Signer) sign(v any,domain string)(string,error){
  b,e:=canonical(v,domain);if e!=nil{return "",e};return base64.RawStdEncoding.EncodeToString(ed25519.Sign(s.key,b)),nil
 }
 func(s *Signer) Sign(rows []Receipt)(Bundle,error){return s.SignScoped(rows,"operator",false)}
-func(s *Signer) SignScoped(rows []Receipt,scope string,truncated bool)(Bundle,error){
+func(s *Signer) SignScoped(rows []Receipt,scope string,truncated bool)(Bundle,error){return s.signScoped(rows,scope,truncated,purpose)}
+func(s *Signer) Attest(row Receipt)(Bundle,error){return s.signScoped([]Receipt{row},row.Principal,false,ExecutionPurpose)}
+func(s *Signer) signScoped(rows []Receipt,scope string,truncated bool,kind string)(Bundle,error){
  var b Bundle
  if s==nil||len(rows)>MaxReceipts||!(scope=="operator"||digestPattern.MatchString(scope)){return b,errors.New("invalid evidence selection")}
  copyRows:=append([]Receipt(nil),rows...);sort.Slice(copyRows,func(i,j int)bool{return copyRows[i].ID<copyRows[j].ID})
- b.Manifest=Manifest{Version:1,Purpose:purpose,KeyID:s.id,Scope:scope,Count:len(rows),Truncated:truncated,ExportedAt:time.Now().UTC(),ReceiptDigests:[]string{}}
+ b.Manifest=Manifest{Version:1,Purpose:kind,KeyID:s.id,Scope:scope,Count:len(rows),Truncated:truncated,ExportedAt:time.Now().UTC(),ReceiptDigests:[]string{}}
  b.Receipts=[]SignedReceipt{}
  for i,r:=range copyRows{
   r.CreatedAt=r.CreatedAt.UTC();r.UpdatedAt=r.UpdatedAt.UTC()
@@ -106,7 +109,8 @@ func Verify(raw []byte,trust map[string]ed25519.PublicKey)error{
  var compact bytes.Buffer;if json.Compact(&compact,raw)!=nil{return bad}
  canonicalJSON,e:=json.Marshal(b);if e!=nil||!bytes.Equal(compact.Bytes(),canonicalJSON){return bad}
  m:=b.Manifest;pub:=trust[m.KeyID]
- if m.Version!=1||m.Purpose!=purpose||len(pub)!=ed25519.PublicKeySize||KeyID(pub)!=m.KeyID||m.ExportedAt.IsZero()||m.ExportedAt.Location()!=time.UTC||m.Count!=len(b.Receipts)||m.Count>MaxReceipts||len(m.ReceiptDigests)!=m.Count||b.Receipts==nil||m.ReceiptDigests==nil||!(m.Scope=="operator"||digestPattern.MatchString(m.Scope)){return bad}
+ if m.Version!=1||!oneOf(m.Purpose,purpose,ExecutionPurpose)||len(pub)!=ed25519.PublicKeySize||KeyID(pub)!=m.KeyID||m.ExportedAt.IsZero()||m.ExportedAt.Location()!=time.UTC||m.Count!=len(b.Receipts)||m.Count>MaxReceipts||len(m.ReceiptDigests)!=m.Count||b.Receipts==nil||m.ReceiptDigests==nil||!(m.Scope=="operator"||digestPattern.MatchString(m.Scope)){return bad}
+ if m.Purpose==ExecutionPurpose&&(m.Count!=1||m.Truncated||m.Scope=="operator"){return bad}
  if !verifySig(pub,m,"pul-manifest-v1",b.Signature){return bad}
  for i,row:=range b.Receipts{
   r:=row.Receipt;if !valid(r)||r.CreatedAt.Location()!=time.UTC||r.UpdatedAt.Location()!=time.UTC||i>0&&strings.Compare(b.Receipts[i-1].Receipt.ID,r.ID)>=0||m.Scope!="operator"&&r.Principal!=m.Scope{return bad}

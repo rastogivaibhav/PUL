@@ -19,7 +19,7 @@ func evidenceCmd(args []string){
   trust:=map[string]ed25519.PublicKey{}
   for _,path:=range args[2:]{b,e:=readRemoteRegularFile(path,128,false);if e!=nil{cliFailure("public key unavailable",3)};p,e:=base64.RawStdEncoding.Strict().DecodeString(string(b));if e!=nil||len(p)!=ed25519.PublicKeySize{cliFailure("invalid trusted public key",3)};trust[signedevidence.KeyID(p)]=p}
   if signedevidence.Verify(raw,trust)!=nil{cliFailure("evidence integrity or trust verification failed",5)}
-  fmt.Println("verified signed export snapshot; not proof of external provider effect");return
+  fmt.Println("verified signed evidence; not proof of external provider effect");return
  }
  cliFailure("usage: pul evidence keygen <new-private-file> <new-public-file> | verify <bundle> <trusted-public-file> [additional-public-files]",2)
 }

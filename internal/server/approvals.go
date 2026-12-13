@@ -49,6 +49,7 @@ func(s *Server) queueApproval(ctx context.Context,req model.ExecutionRequest,op 
  a.RequestDigest=a.Binding()
  rec:=s.buildReceipt(id,req,op,dec,model.ExecApprovalRequired,"approval pending","",started,"pending")
  rec.ApprovalID=a.ID;rec.ProviderEffect="not_attempted";rec.PolicyVersion=a.PolicyVersion
+ s.attestReceipt(&rec)
  if err:=s.st.SaveApprovalAndReceipt(a,rec);err!=nil{if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507};return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ProviderEffect:"not_attempted",Error:"approval persistence failed"},500}
  s.telemetry.Record(req.Caller.App,id,"approval","pending",started,time.Now())
  return model.ExecutionResult{Status:model.ExecApprovalRequired,ReceiptID:id,ExecutionID:id,ApprovalID:a.ID,ProviderEffect:"not_attempted",Mode:req.Mode},202
@@ -77,6 +78,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
   next.Status=status
   rec:=s.buildReceipt(a.ReceiptID,req,op,dec,exec,"",reason,now,status);rec.ApprovalID=a.ID;rec.PolicyVersion=a.PolicyVersion;rec.ProviderEffect="not_attempted"
   if original,ok:=s.st.GetReceipt(a.ReceiptID);ok{rec.InputHash=original.InputHash;rec.IdempotencyKey=original.IdempotencyKey}
+  s.attestReceipt(&rec)
   err:=s.st.ClaimApproval(a,next,rec);s.appMutation.Unlock()
   if err!=nil{write(w,409,map[string]string{"error":"approval claim failed; no dispatch"});return}
   s.telemetry.Record(a.App,a.ReceiptID,"approval",status,now,time.Now())
@@ -97,6 +99,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  rec.ApprovalID=a.ID;rec.PolicyVersion=a.PolicyVersion;rec.ProviderEffect="attempted_unknown"
  // Linearization point: claim + dispatch intent committed together before any
  // provider action. Later revocation cannot undo already admitted dispatch.
+ s.attestReceipt(&rec)
  err=s.st.ClaimApproval(a,next,rec)
  s.appMutation.Unlock()
  if err!=nil{write(w,409,map[string]string{"error":"approval claim failed; no dispatch"});return}

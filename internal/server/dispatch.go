@@ -25,6 +25,7 @@ func(s *Server) finish(req model.ExecutionRequest,op model.Operation,dec model.P
  if prior,ok:=s.st.GetReceipt(id);ok{rec.ApprovalID=prior.ApprovalID;if prior.PolicyVersion!=""{rec.PolicyVersion=prior.PolicyVersion};if prior.ConnectorVersion!=""{rec.ConnectorVersion=prior.ConnectorVersion}}
  if rec.Mode==""{rec.Mode="live"}
  if status==model.ExecSimulated{rec.OutputSummary="simulation";rec.Mode="mock";if out["mode"]=="replay"{rec.Mode="replay"}}
+ s.attestReceipt(&rec)
  if err:=s.st.SaveReceipt(rec);err!=nil{
   if effect!="not_attempted"&&effect!="none_simulated"{return uncertain(id,req.Mode),http.StatusServiceUnavailable}
   if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507}
@@ -45,6 +46,7 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  if err!=nil{s.appMutation.Unlock();if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","reauth_required",nil,started,approval,409)};return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,approval,403)}
  rec:=s.buildReceipt(id,req,op,dec,model.ExecInProgress,"","",started,approval)
  rec.PolicyVersion=policy.Version(app);rec.ProviderEffect="attempted_unknown"
+ s.attestReceipt(&rec)
  err=s.st.SaveReceipt(rec)
  s.appMutation.Unlock()
  if err!=nil{if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507};return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"dispatch intent persistence failed"},500}
