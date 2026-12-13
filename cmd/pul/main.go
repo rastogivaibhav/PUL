@@ -96,7 +96,7 @@ Commands:
   pul fixture key <operation> --namespace <name> --input <json>
   pul test --mode mock|replay --fixtures <catalog.json>
   pul mcp serve --app <id> --token-file <private-file> [--runtime http://127.0.0.1:8080]
-  pul mcp remote --listen <addr> --host <authority> --tls-cert <file> --tls-key <private-file> [--runtime http://127.0.0.1:8080]
+  pul mcp remote --listen <addr> --host <authority> --tls-cert <file> --tls-key <private-file> [--runtime http://127.0.0.1:8080] [--oauth-config <private-file>]
   pul config validate <pul.yaml>
   pul config plan <pul.yaml> --app <id> --profile <name> --bind alias=provider:name
   pul config apply <pul.yaml> --app <id> --profile <name> --bind alias=provider:name --expected-revision <n> --plan-digest <digest> --confirm

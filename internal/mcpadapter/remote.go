@@ -51,6 +51,7 @@ type remoteGateway struct {
  sdk *mcp.StreamableHTTPHandler
  stateless *mcp.StreamableHTTPHandler
  handler http.Handler
+ oauth *oauthVerifier
 }
 type remoteServerKey struct{}
 func validRemoteHost(host string)bool{
@@ -61,11 +62,13 @@ func validRemoteHost(host string)bool{
 }
 // NewRemoteHandler exposes only MCP, never the PUL operator REST listener.
 // TLS is mandatory at this boundary; no forwarded header can assert TLS.
-func NewRemoteHandler(endpoint,host string,limits RemoteLimits)(http.Handler,error){
+func NewRemoteHandler(endpoint,host string,limits RemoteLimits)(http.Handler,error){return NewRemoteHandlerWithOAuth(endpoint,host,limits,nil)}
+func NewRemoteHandlerWithOAuth(endpoint,host string,limits RemoteLimits,config *RemoteOAuthConfig)(http.Handler,error){
  if !validRemoteHost(host){return nil,errors.New("explicit MCP host required")}
  if _,err:=New(endpoint,"validation","pul_"+strings.Repeat("0",64));err!=nil{return nil,err}
  l,err:=limits.validated();if err!=nil{return nil,err}
  g:=&remoteGateway{endpoint:endpoint,host:host,limits:l,sessions:map[string]*remoteLease{},slots:make(chan struct{},l.MaxConcurrent)}
+ if config!=nil{g.oauth,err=newOAuthVerifier(*config,host);if err!=nil{return nil,err}}
  g.sdk=mcp.NewStreamableHTTPHandler(func(r *http.Request)*mcp.Server{
   server,_:=r.Context().Value(remoteServerKey{}).(*mcp.Server);return server
  },&mcp.StreamableHTTPOptions{JSONResponse:true,SessionTimeout:l.IdleTTL,MaxRequestBodyBytes:maxRequest,Logger:slog.New(slog.NewTextHandler(io.Discard,nil))})
@@ -81,20 +84,29 @@ func remoteApp(r *http.Request)string{
  app:=strings.TrimPrefix(r.URL.Path,"/mcp/");if !appID.MatchString(app){return ""};return app
 }
 func(g *remoteGateway) verify(ctx context.Context,token string,r *http.Request)(*auth.TokenInfo,error){
- app:=remoteApp(r);a,err:=New(g.endpoint,app,token);if err!=nil{return nil,auth.ErrInvalidToken}
- // Fresh authenticated runtime listing checks the current app token and state.
- // The runtime independently checks authorization at each tool dispatch.
+ app:=remoteApp(r);backendToken:=token;principal:="app";var expires time.Time
  ctx,cancel:=context.WithTimeout(ctx,5*time.Second);defer cancel()
+ // The direct PUL credential path is never retried as OAuth on failure.
+ if !appToken.MatchString(token){
+  if g.oauth==nil{return nil,auth.ErrInvalidToken}
+  binding,expiry,err:=g.oauth.verify(ctx,app,token);if err!=nil{return nil,auth.ErrInvalidToken}
+  backendToken=binding.AppToken;expires=expiry;principal="oauth:"+binding.Subject+":"+binding.ClientID
+ }
+ a,err:=New(g.endpoint,app,backendToken);if err!=nil{return nil,auth.ErrInvalidToken}
  if _,err=a.List(ctx);err!=nil{return nil,auth.ErrInvalidToken}
- return &auth.TokenInfo{UserID:model.Digest([]any{app,model.HashToken(token)}),Extra:map[string]any{"adapter":a}},nil
+ return &auth.TokenInfo{UserID:model.Digest([]any{app,principal,model.HashToken(token),model.HashToken(backendToken)}),Expiration:expires,Extra:map[string]any{"adapter":a}},nil
 }
 func(g *remoteGateway) ServeHTTP(w http.ResponseWriter,r *http.Request){
  w.Header().Set("Cache-Control","no-store");w.Header().Set("X-Content-Type-Options","nosniff")
  if r.TLS==nil{http.Error(w,"TLS required",400);return}
  if !strings.EqualFold(r.Host,g.host){http.Error(w,"invalid host",403);return}
- if remoteApp(r)==""{http.NotFound(w,r);return}
- if len(r.Header.Values("Origin"))!=0||r.Header.Get("Sec-Fetch-Site")=="cross-site"{http.Error(w,"browser origins not supported",403);return}
- if r.Method!="POST"&&r.Method!="DELETE"{w.Header().Set("Allow","POST, DELETE");http.Error(w,"method not allowed",405);return}
+ metadataApp:=""
+ if g.oauth!=nil&&r.Method=="GET"&&r.URL.RawPath==""&&r.URL.RawQuery==""&&!r.URL.ForceQuery&&strings.HasPrefix(r.URL.Path,"/.well-known/oauth-protected-resource/mcp/"){
+  candidate:=strings.TrimPrefix(r.URL.Path,"/.well-known/oauth-protected-resource/mcp/");if appID.MatchString(candidate)&&g.oauth.hasApp(candidate){metadataApp=candidate}
+ }
+ if remoteApp(r)==""&&metadataApp==""{http.NotFound(w,r);return}
+ if metadataApp==""&&(len(r.Header.Values("Origin"))!=0||r.Header.Get("Sec-Fetch-Site")=="cross-site"){http.Error(w,"browser origins not supported",403);return}
+ if metadataApp==""&&r.Method!="POST"&&r.Method!="DELETE"{w.Header().Set("Allow","POST, DELETE");http.Error(w,"method not allowed",405);return}
  if len(r.Header.Values("Authorization"))>1||len(r.Header.Values("Mcp-Session-Id"))>1||len(r.Header.Values("MCP-Protocol-Version"))>1||r.Header.Get("X-PUL-Admin-Token")!=""||r.Header.Get("X-PUL-App-Token")!=""||r.Header.Get("X-PUL-App")!=""||r.Header.Get("Cookie")!=""{http.Error(w,"ambiguous authentication",400);return}
  if id:=r.Header.Get("Mcp-Session-Id");id!=""&&!appToken.MatchString(id){http.Error(w,"invalid session identifier",400);return}
  if r.ContentLength>maxRequest{http.Error(w,"request too large",413);return}
@@ -102,7 +114,10 @@ func(g *remoteGateway) ServeHTTP(w http.ResponseWriter,r *http.Request){
  if g.requests>=g.limits.RequestsPerSecond{g.mu.Unlock();w.Header().Set("Retry-After","1");http.Error(w,"admission limit",429);return};g.requests++;g.mu.Unlock()
  select{case g.slots<-struct{}{}:defer func(){<-g.slots}();default:w.Header().Set("Retry-After","1");http.Error(w,"concurrency limit",429);return}
  ctx,cancel:=context.WithTimeout(r.Context(),100*time.Second);defer cancel()
- g.handler.ServeHTTP(w,r.WithContext(ctx))
+ if metadataApp!=""{g.oauth.metadata(w,metadataApp);return}
+ handler:=g.handler
+ if g.oauth!=nil&&g.oauth.hasApp(remoteApp(r)){handler=auth.RequireBearerToken(g.verify,&auth.RequireBearerTokenOptions{AllowMissingExpiration:true,ResourceMetadataURL:g.oauth.metadataURL(remoteApp(r))})(http.HandlerFunc(g.authorized))}
+ handler.ServeHTTP(w,r.WithContext(ctx))
 }
 func(g *remoteGateway) authorized(w http.ResponseWriter,r *http.Request){
  info:=auth.TokenInfoFromContext(r.Context());if info==nil{http.Error(w,"authentication required",401);return}
