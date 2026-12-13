@@ -92,6 +92,7 @@ Commands:
   pul status
   pul evidence keygen <new-private-file> <new-public-file>
   pul evidence verify <bundle> <trusted-public-file> [additional-public-files]
+  pul evidence verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]
   pul recording drift <baseline-schema.json> <observed-schema.json>
   pul recording drift-upstream <baseline-schema.json> <https-url>
   pul fixture validate <catalog.json>

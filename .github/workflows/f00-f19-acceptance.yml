@@ -428,3 +428,13 @@ jobs:
           set -o pipefail
           /usr/bin/time -v /tmp/pul-f19-perf -test.v -test.run '^TestF19Performance' -test.count=3 2>&1 | tee /tmp/pul-f19-perf.log
           python3 scripts/ci/f19-performance-gate.py /tmp/pul-f19-perf.log
+      - name: Actual upstream OpenTelemetry collector interoperability
+        run: bash scripts/ci/f19-collector.sh
+      - name: Profile controlled runtime (no external provider calls)
+        run: |
+          profile_dir="$(mktemp -d)"
+          trap 'rm -rf "$profile_dir"' EXIT
+          /tmp/pul-f19-perf -test.run '^TestF19Performance' -test.count=3 -test.cpuprofile="$profile_dir/cpu" -test.memprofile="$profile_dir/memory" -test.mutexprofile="$profile_dir/mutex"
+          go tool pprof -top -nodecount=12 /tmp/pul-f19-perf "$profile_dir/cpu"
+          go tool pprof -top -alloc_space -nodecount=12 /tmp/pul-f19-perf "$profile_dir/memory"
+          go tool pprof -top -nodecount=12 /tmp/pul-f19-perf "$profile_dir/mutex"

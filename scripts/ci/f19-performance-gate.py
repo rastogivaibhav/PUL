@@ -7,9 +7,11 @@ from collections import defaultdict
 
 # Non-race Linux CI baseline: commit 3e90882bda12124db8e1ac248200eedfb5e9928e.
 # Worst of 3 measured p95/p99 x ~3, min throughput x ~0.3, max alloc x ~2.5.
-# Signed-transition workload is measured independently, with no invented baseline.
+# Signed-transition baseline measured separately on the preceding verified commit.
 LIMITS = {
     "sqlite_contended_two_apps": (64, 150, 225, 60, 8500000),
+    # Measured signed-transition baseline: 9e0975c, run 49085838496.
+    "sqlite_signed_transitions_two_apps": (64, 115, 170, 65, 14500000),
     "signed_export_and_verify_32_receipts": (16, 16, 16, 65, 38000000),
     "remote_mcp_2025-11-25": (24, 65, 65, 60, 23000000),
     "remote_mcp_2026-07-28": (24, 55, 60, 60, 27000000),
