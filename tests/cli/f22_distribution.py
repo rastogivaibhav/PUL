@@ -22,6 +22,8 @@ def evidence(archive, commit, target):
         assert any(c["name"] == "modernc.org/sqlite" for c in bom["components"])
         assert bom["metadata"]["component"]["hashes"][0]["content"] == digest
         assert proof["commit"] == commit and proof["target"] == target
+        assert proof["workflow"] and proof["goSumSHA256"] == hashlib.sha256((ROOT/"go.sum").read_bytes()).hexdigest()
+        assert proof["rebuild"] == "fresh-clone"
         assert proof["sha256"] == digest and proof["go"].startswith("go1.")
         assert proof["sbomSHA256"] == hashlib.sha256(z.read("sbom.cdx.json")).hexdigest()
 
