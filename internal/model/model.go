@@ -69,6 +69,7 @@ type ConnectorDef struct {
 }
 
 type Operation struct {
+ ReviewDigest string `json:"reviewDigest,omitempty"`
  Version string `json:"version,omitempty"`
  Maturity string `json:"maturity,omitempty"`
  ExecutionMode string `json:"executionMode,omitempty"`

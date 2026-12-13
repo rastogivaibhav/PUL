@@ -72,6 +72,7 @@ func schema(v field)map[string]any{
 var positive=regexp.MustCompile("^[1-9][0-9]{0,14}$")
 func ValidateInput(op model.Operation,input map[string]any)error{
  if op.ExecutionMode=="catalog_only"{return fmt.Errorf("catalogue operation is not executable")}
+ if op.ReviewDigest!=""{return ValidateReviewedInput(op,input)}
  d,ok:=definitions[op.Name];if !ok{return nil} // trusted embedded fixture/custom native adapter
  raw,err:=json.Marshal(input);if err!=nil||len(raw)>1<<20{return fmt.Errorf("input exceeds contract size")}
  for k:=range d.required{if _,ok:=input[k];!ok{return fmt.Errorf("missing required input: %s",k)}}
