@@ -139,7 +139,7 @@ type ApprovalRequest struct {
 	App            string         `json:"app"`
 	Agent          string         `json:"agent,omitempty"`
 	User           string         `json:"user,omitempty"`
-	Input          map[string]any `json:"input,omitempty"`
+	Input          map[string]any `json:"input"`
 	IdempotencyKey string         `json:"idempotencyKey,omitempty"`
 	Status         string         `json:"status"`
 	CreatedAt      time.Time      `json:"createdAt"`
