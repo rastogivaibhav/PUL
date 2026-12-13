@@ -187,6 +187,7 @@ func (s *Store) ReserveIdempotency(appID, key, receiptID, operation, inputHash s
 		}
 		return model.Receipt{ID: existingID, App: appID, IdempotencyKey: key, ExecutionStatus: model.ExecInProgress}, true, nil
 	}
+	if _,exists:=s.state.Receipts[receiptID];exists{return model.Receipt{},false,errors.New("receipt ID already reserved")}
 	if len(s.state.Receipts)>=model.EvidenceLimit(){return model.Receipt{},false,model.ErrEvidenceQuota}
  eventCount:=len(s.state.Events)
  s.state.Idempotency[scoped] = receiptID

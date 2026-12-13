@@ -38,7 +38,7 @@ var errForbidden=errors.New("tool or receipt unavailable in this application sco
 
 // Adapter holds only an application credential. No operator token, provider
 // token, ambient credential lookup, child process or direct provider transport.
-type Adapter struct{ endpoint,app,token string; client *http.Client }
+type Adapter struct{ endpoint,app,token,correlation string; client *http.Client }
 
 func New(endpoint,app,token string)(*Adapter,error){
  if !appID.MatchString(app)||!appToken.MatchString(token){return nil,errors.New("scoped application credential required")}
@@ -61,6 +61,7 @@ func(a *Adapter) request(ctx context.Context,method,path string,payload any)(int
  req,err:=http.NewRequestWithContext(ctx,method,a.endpoint+path,reader);if err!=nil{return 0,nil,errUnavailable}
  req.Header.Set("Authorization","Bearer "+a.token)
  req.Header.Set("X-PUL-App",a.app)
+ if path=="/v1/execute"&&a.correlation!=""{req.Header.Set("X-PUL-MCP-Correlation",a.correlation)}
  req.Header.Set("Content-Type","application/json")
  resp,err:=a.client.Do(req);if err!=nil{return 0,nil,errUnavailable};defer resp.Body.Close()
  raw,err:=io.ReadAll(io.LimitReader(resp.Body,maxResponse+1));if err!=nil||len(raw)>maxResponse{return 0,nil,errUnavailable}

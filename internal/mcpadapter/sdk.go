@@ -5,6 +5,7 @@ import (
  "encoding/json"
  "io"
  "log/slog"
+ "github.com/vaibhav/pul/internal/model"
  "github.com/modelcontextprotocol/go-sdk/mcp"
  "github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
@@ -17,6 +18,8 @@ const discoverTool="pul_discover"
 func (a *Adapter) Server() *mcp.Server {return a.serverForSession("",false)}
 func (a *Adapter) statelessServer() *mcp.Server {return a.serverForSession("",true)}
 func (a *Adapter) serverForSession(id string,legacy bool) *mcp.Server {
+ // A random advisory link, never the SDK session ID or any credential.
+ copyAdapter:=*a;copyAdapter.correlation=model.GenerateToken()[4:36];a=&copyAdapter
  options:=&mcp.ServerOptions{
   Logger:slog.New(slog.NewTextHandler(io.Discard,nil)),
   SupportedProtocolVersions:[]string{"2026-07-28","2025-11-25"},

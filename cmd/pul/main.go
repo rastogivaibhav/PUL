@@ -90,6 +90,9 @@ Commands:
   pul init [--operator-token-file <newfile>]
   pul start [addr]
   pul status
+  pul evidence keygen <new-private-file> <new-public-file>
+  pul evidence verify <bundle> <trusted-public-file> [additional-public-files]
+  pul evidence verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]
   pul recording drift <baseline-schema.json> <observed-schema.json>
   pul recording drift-upstream <baseline-schema.json> <https-url>
   pul fixture validate <catalog.json>
@@ -171,6 +174,7 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if os.Args[1]=="evidence"{evidenceCmd(os.Args[2:]);return}
  if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
  if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}
  if err:=loadTokenFiles();err!=nil{cliFailure("credential file invalid",3)}
@@ -257,6 +261,7 @@ func startCmd() {
  }
  reg:=registry(secrets)
  srv:=server.NewWithConnections(st,reg,manager)
+ if path:=os.Getenv("PUL_EVIDENCE_SIGNING_KEY_FILE");path!=""{signer,err:=loadEvidenceSigner(path);if err!=nil{cliFailure("invalid evidence signing key",3)};srv.EnableEvidenceSigner(signer)}
  if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}
  var recordingStore *recording.Store
  if dir:=os.Getenv("PUL_RECORDING_DIR");dir!=""{
