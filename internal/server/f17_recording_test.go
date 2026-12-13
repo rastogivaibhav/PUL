@@ -23,7 +23,7 @@ func(c *f17Connector) Execute(_ context.Context,req model.ExecutionRequest)(map[
 func TestF17RuntimeCaptureReplay(t *testing.T){
  h:=f05Setup(t,true);root:=t.TempDir();dir:=filepath.Join(root,"records");if err:=os.Mkdir(dir,0700);err!=nil{t.Fatal(err)}
  key:=filepath.Join(root,"key");if err:=os.WriteFile(key,[]byte(strings.Repeat("a",64)),0600);err!=nil{t.Fatal(err)}
- rs,err:=recording.Open(dir,key,recording.Scope{App:"a",Operation:"repo.github.search_code",Connection:"github:work"});if err!=nil{t.Fatal(err)}
+ rs,err:=recording.Open(dir,key,recording.Scope{App:"a",Operation:"repo.github.search_code",Connection:"github:work"});if err!=nil{t.Fatal(err)};defer rs.Close()
  var calls atomic.Int32;spy:=&f17Connector{f05Connector{calls:&calls,provider:"github"}}
  vault,err:=secret.NewEncryptedFileStore(filepath.Join(root,"vault.json"));if err!=nil{t.Fatal(err)}
  broker:=connections.New(vault,func(string)connections.ScopedConnector{return spy})
@@ -33,7 +33,7 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
  failed:=f13Call(t,h,"live","","fail","live-fail",503);if failed.Status!=model.ExecUncertain{t.Fatal("live uncertainty lost")}
  bad:=f13Call(t,h,"live","","malformed","live-malformed",503);if bad.Status!=model.ExecUncertain{t.Fatal("malformed response lost uncertainty")}
  if calls.Load()!=3{t.Fatal("unexpected dispatch")}
- entries,err:=os.ReadDir(dir);if err!=nil||len(entries)!=3{t.Fatal("recordings missing")}
+ entries,err:=os.ReadDir(dir);if err!=nil||len(entries)!=4{t.Fatal("recordings missing")}
  for _,e:=range entries{raw,err:=os.ReadFile(filepath.Join(dir,e.Name()));if err!=nil||strings.Contains(string(raw),"private-canary"){t.Fatal("unsafe persistence")}}
  // Local metadata remains available; no provider dispatch is permitted.
  replay:=f13Call(t,h,"replay","recorded","fixture","replay",200)
@@ -62,7 +62,9 @@ func TestF17RuntimeCaptureReplay(t *testing.T){
  if calls.Load()!=3{t.Fatal("SDK dispatched")}
  if _,err=broker.Rotate(context.Background(),"github:work","replacement",nil);err!=nil{t.Fatal(err)}
  f13Call(t,h,"replay","recorded","fixture","rotated",404)
+ f13Call(t,h,"replay","recorded","fixture","replay",409)
  if _,err=broker.Revoke("github:work");err!=nil{t.Fatal(err)}
  f13Call(t,h,"replay","recorded","fixture","revoked",400)
+ f13Call(t,h,"replay","recorded","fixture","replay",409)
  if calls.Load()!=3{t.Fatal("revoked replay dispatched")}
 }

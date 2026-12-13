@@ -449,6 +449,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 			} else if rec.ExecutionStatus == model.ExecUncertain { code = http.StatusConflict }
 			if rec.ExecutionStatus==model.ExecSimulated&&rec.ErrorCode!=""{code=422}
    if (req.Mode=="mock"||req.Mode=="replay")&&rec.ExecutionStatus==model.ExecFailed{code=409}
+   if req.Mode=="replay"&&req.FixtureNamespace==recording.Namespace&&rec.ExecutionStatus==model.ExecSimulated&&!s.recordedReplayStillAuthorized(req,rec.ErrorCode){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"recording authorization or availability changed"},409}
    return model.ExecutionResult{Status:rec.ExecutionStatus, ReceiptID:rec.ID, ExecutionID:rec.ID, ApprovalID:rec.ApprovalID, ProviderEffect:rec.ProviderEffect, Mode:rec.Mode, Error:safeError(rec),ErrorCode:rec.ErrorCode},code
 		}
 	}

@@ -32,3 +32,12 @@ func(s *Server) simulate(req model.ExecutionRequest,op model.Operation,id string
  code:=200;if f.Status=="failure"{code=422}
  return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation",f.ErrorCode,f.Output(req.Mode),started,"none",code)
 }
+
+// Idempotent responses must not bypass current recording authorization or expiry.
+func(s *Server) recordedReplayStillAuthorized(req model.ExecutionRequest,errorCode string)bool{
+ s.appMutation.Lock();defer s.appMutation.Unlock()
+ app,ok:=s.st.GetApp(req.Caller.App);if !ok||app.Environment!="local"||os.Getenv("PUL_REQUIRE_LIVE")=="true"||s.connections==nil||s.recordings==nil{return false}
+ op,ok:=findOp(s.reg.Operations(),req.Operation);if !ok||policy.EvaluateRequest(app,op,req,s.reg.Operations()).Decision!="allow"||!s.recordings.Allows(app,op,req){return false}
+ binding,err:=s.connections.RecordingBinding(req.Connection,app,op);if err!=nil{return false}
+ r,err:=s.recordings.Replay(app,op,req,binding);return err==nil&&r.ErrorCode()==errorCode
+}

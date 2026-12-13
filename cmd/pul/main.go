@@ -260,7 +260,7 @@ func startCmd() {
  var recordingStore *recording.Store
  if dir:=os.Getenv("PUL_RECORDING_DIR");dir!=""{
   if ip==nil||!ip.IsLoopback(){cliFailure("recording requires local listener",2)}
-  rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")},os.Getenv("PUL_RECORDING_PREVIOUS_KEY_FILE"));if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs);recordingStore=rs
+  rs,err:=recording.Open(dir,os.Getenv("PUL_RECORDING_KEY_FILE"),recording.Scope{App:os.Getenv("PUL_RECORDING_APP"),Operation:os.Getenv("PUL_RECORDING_OPERATION"),Connection:os.Getenv("PUL_RECORDING_CONNECTION")},os.Getenv("PUL_RECORDING_PREVIOUS_KEY_FILE"));if err!=nil{cliFailure("invalid recording configuration",2)};srv.EnableRecordings(rs);recordingStore=rs;defer rs.Close()
  }
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})

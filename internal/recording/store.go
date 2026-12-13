@@ -17,6 +17,7 @@ import (
  "time"
 
  "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/secret"
 )
 
 var ErrMissing=errors.New("fixture_missing")
@@ -37,6 +38,7 @@ type Store struct {
  key []byte
  previous []byte
  scope Scope
+ lease *os.File
 }
 type Record struct {
  Observation Observation `json:"observation"`
@@ -53,13 +55,22 @@ func Open(dir,keyFile string,scope Scope,previousFile ...string)(*Store,error){
  s:=&Store{dir:dir,key:key,scope:scope}
  if len(previousFile)>1{return nil,ErrInvalid}
  if len(previousFile)==1&&previousFile[0]!=""{s.previous,err=readKey(previousFile[0]);if err!=nil||hmac.Equal(key,s.previous){return nil,ErrInvalid}}
- if err=s.verifyDirectory();err!=nil{return nil,err}
- if _,err=s.Prune(time.Now().UTC());err!=nil{return nil,err}
+ lease,err:=secret.AcquireLease(filepath.Join(dir,"recordings"));if err!=nil{return nil,ErrIntegrity};s.lease=lease
+ if err=s.verifyDirectory();err!=nil{s.Close();return nil,err}
+ if _,err=s.Prune(time.Now().UTC());err!=nil{s.Close();return nil,err}
  return s,nil
 }
+// Close releases the exclusive directory lease. No operation may use a closed store.
+func(s *Store) Close()error{
+ s.mu.Lock();defer s.mu.Unlock()
+ if s.lease==nil{return nil};err:=s.lease.Close();s.lease=nil;return err
+}
+const leaseName=".pul-vault.lock"
 func readKey(path string)([]byte,error){
  f,err:=os.Lstat(path);if err!=nil||!f.Mode().IsRegular()||f.Mode().Perm()!=0600||f.Size()!=64{return nil,ErrInvalid}
- raw,err:=os.ReadFile(path);if err!=nil||!hexKey.Match(raw){return nil,ErrInvalid}
+ f2,err:=os.Open(path);if err!=nil{return nil,ErrInvalid};defer f2.Close()
+ opened,err:=f2.Stat();if err!=nil||!os.SameFile(f,opened)||opened.Mode().Perm()!=0600{return nil,ErrInvalid}
+ raw,err:=io.ReadAll(io.LimitReader(f2,65));if err!=nil||!hexKey.Match(raw){return nil,ErrInvalid}
  key,err:=hex.DecodeString(string(raw));if err!=nil{return nil,ErrInvalid};return key,nil
 }
 func(s *Store) Allows(app model.App,op model.Operation,req model.ExecutionRequest)bool{
@@ -93,11 +104,12 @@ func unseal(key []byte,name string,raw []byte)(Record,error){
 func readRecord(path string)([]byte,error){
  info,err:=os.Lstat(path);if err!=nil{return nil,err};if !info.Mode().IsRegular()||info.Mode().Perm()!=0600||info.Size()>maxRecordBytes{return nil,ErrIntegrity}
  f,err:=os.Open(path);if err!=nil{return nil,err};defer f.Close()
+ opened,err:=f.Stat();if err!=nil||!os.SameFile(info,opened)||opened.Mode().Perm()!=0600{return nil,ErrIntegrity}
  raw,err:=io.ReadAll(io.LimitReader(f,maxRecordBytes+1));if err!=nil||len(raw)>maxRecordBytes{return nil,ErrIntegrity};return raw,nil
 }
 func(s *Store) keys()[][]byte{if len(s.previous)>0{return [][]byte{s.key,s.previous}};return [][]byte{s.key}}
 func(s *Store) Prune(now time.Time)(int,error){
- s.mu.Lock();defer s.mu.Unlock();return s.prune(now)
+ s.mu.Lock();defer s.mu.Unlock();if s.lease==nil{return 0,ErrInvalid};return s.prune(now)
 }
 func(s *Store) prune(now time.Time)(int,error){
  entries,err:=os.ReadDir(s.dir);if err!=nil{return 0,ErrInvalid};n:=0
@@ -118,17 +130,17 @@ func(s *Store) CaptureFailure(app model.App,op model.Operation,req model.Executi
  return s.capture(op,req,receipt,binding,outcome,nil)
 }
 func(s *Store) capture(op model.Operation,req model.ExecutionRequest,receipt,binding,outcome string,out map[string]any)error{
+ s.mu.Lock();defer s.mu.Unlock();if s.lease==nil{return ErrInvalid}
  o,err:=Project(op,outcome,out);if err!=nil{return err}
  if o.Outcome=="success"&&o.Count==nil{return ErrInvalid}
  r:=Record{Observation:o,RequestKey:s.requestKey(s.key,req,op,binding),ReceiptID:receipt,CreatedAt:time.Now().UTC()}
  if !hexKey.MatchString(r.RequestKey){return ErrInvalid}
  r.MAC=signature(s.key,r)
  raw,err:=seal(s.key,r);if err!=nil||len(raw)>maxRecordBytes{return ErrInvalid}
- s.mu.Lock();defer s.mu.Unlock()
  if _,err:=s.prune(time.Now().UTC());err!=nil{return err}
  for _,key:=range s.keys(){if _,err:=os.Lstat(filepath.Join(s.dir,s.requestKey(key,req,op,binding)+".json"));!os.IsNotExist(err){return ErrInvalid}}
  entries,err:=os.ReadDir(s.dir);if err!=nil{return ErrInvalid}
- if len(entries)>=maxRecords{return ErrInvalid}
+ if len(entries)>=maxRecords+1{return ErrInvalid}
  tmp,err:=os.CreateTemp(s.dir,".pending-");if err!=nil{return ErrInvalid}
  defer os.Remove(tmp.Name())
  if _,err=tmp.Write(raw);err!=nil{tmp.Close();return ErrInvalid}
@@ -140,7 +152,7 @@ func(s *Store) capture(op model.Operation,req model.ExecutionRequest,receipt,bin
 }
 func(s *Store) Replay(app model.App,op model.Operation,req model.ExecutionRequest,binding string)(Record,error){
  if !s.Allows(app,op,req)||req.Mode!="replay"||req.FixtureNamespace!=Namespace||!bindingPattern.MatchString(binding){return Record{},ErrInvalid}
- s.mu.Lock();defer s.mu.Unlock()
+ s.mu.Lock();defer s.mu.Unlock();if s.lease==nil{return Record{},ErrInvalid}
  now:=time.Now().UTC();if _,err:=s.prune(now);err!=nil{return Record{},err}
  for _,key:=range s.keys(){
   name:=s.requestKey(key,req,op,binding);if !hexKey.MatchString(name){return Record{},ErrInvalid}
@@ -167,9 +179,9 @@ func(r Record) Output()map[string]any{
 // Refuse startup over legacy plaintext, unknown-key, malformed or unrelated files.
 // The operator must explicitly quarantine them; never silently delete unknown data.
 func(s *Store) verifyDirectory()error{
- entries,err:=os.ReadDir(s.dir);if err!=nil||len(entries)>maxRecords{return ErrIntegrity}
+ entries,err:=os.ReadDir(s.dir);if err!=nil||len(entries)>maxRecords+1{return ErrIntegrity}
  for _,e:=range entries{
-  name:=e.Name();if len(name)!=69||name[64:]!=".json"||!hexKey.MatchString(name[:64]){return ErrIntegrity}
+  name:=e.Name();if name==leaseName{continue};if len(name)!=69||name[64:]!=".json"||!hexKey.MatchString(name[:64]){return ErrIntegrity}
   raw,err:=readRecord(filepath.Join(s.dir,name));if err!=nil{return ErrIntegrity}
   valid:=false;for _,key:=range s.keys(){if _,err:=unseal(key,name[:64],raw);err==nil{valid=true;break}}
   if !valid{return ErrIntegrity}
