@@ -45,7 +45,7 @@ func(s *Server) queueApproval(ctx context.Context,req model.ExecutionRequest,op 
  _,version,err:=s.resolveConnector(ctx,req,op,app)
  if err!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,"none",403)}
  now:=time.Now().UTC()
- a:=model.ApprovalRequest{ID:"apr_"+model.GenerateToken(),ReceiptID:id,App:req.Caller.App,Operation:req.Operation,Input:req.Input,IdempotencyKey:req.IdempotencyKey,Connection:req.Connection,Environment:req.Environment,Mode:req.Mode,OperationVersion:req.OperationVersion,Status:"pending",CreatedAt:now,ExpiresAt:now.Add(approvalTTL),PolicyVersion:policy.Version(app),ConnectorVersion:s.connectorVersion(op),ConnectionVersion:version}
+ a:=model.ApprovalRequest{FederationProof:req.FederationProof,ID:"apr_"+model.GenerateToken(),ReceiptID:id,App:req.Caller.App,Operation:req.Operation,Input:req.Input,IdempotencyKey:req.IdempotencyKey,Connection:req.Connection,Environment:req.Environment,Mode:req.Mode,OperationVersion:req.OperationVersion,Status:"pending",CreatedAt:now,ExpiresAt:now.Add(approvalTTL),PolicyVersion:policy.Version(app),ConnectorVersion:s.connectorVersion(op),ConnectionVersion:version}
  a.RequestDigest=a.Binding()
  rec:=s.buildReceipt(id,req,op,dec,model.ExecApprovalRequired,"approval pending","",started,"pending")
  rec.ApprovalID=a.ID;rec.ProviderEffect="not_attempted";rec.PolicyVersion=a.PolicyVersion

@@ -15,6 +15,7 @@ import (
 )
 
 func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,op model.Operation,app model.App)(connector.Connector,string,error){
+ if !s.validFederationRequest(req,true){return nil,"",errors.New("federation admission changed or unavailable")}
  if req.Connection!=""{
   if s.connections==nil{return nil,"",errors.New("named connection broker unavailable")}
   return s.connections.ResolveBound(ctx,req.Connection,app,op)

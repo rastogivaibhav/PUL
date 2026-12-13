@@ -24,6 +24,7 @@ func(s *Server)federationControl(w http.ResponseWriter,r *http.Request){
   caps,e:=s.federation.Discover(r.Context(),id);if e!=nil{write(w,503,map[string]string{"error":"trusted peer discovery unavailable"});return}
   write(w,200,map[string]any{"peer":id,"status":"authenticated_discovery","capabilities":caps,"executionAuthorized":false})
  case "revoke":
+  s.appMutation.Lock();defer s.appMutation.Unlock()
   e:=s.federation.RevokePeer(id)
   if errors.Is(e,federation.ErrRevocationPersistence){write(w,503,map[string]string{"error":"peer blocked in memory; durable revoke failed; remove from config before restart"});return}
   if e!=nil{write(w,409,map[string]string{"error":"peer unavailable"});return}

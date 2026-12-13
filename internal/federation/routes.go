@@ -82,3 +82,24 @@ func(n *Node)PrepareInstalledDelegation(signed SignedDelegation,raw json.RawMess
  if !installed{return model.ExecutionRequest{},bad}
  return n.PrepareDelegation(signed,raw,route,op,now)
 }
+
+// PrepareAuthorizedDelegation accepts only a fresh transport envelope with a
+// signed source-authorization assertion. The proof is carried in the normal
+// request/approval persistence. Only the internal runtime receiver may call it.
+func(n *Node)PrepareAuthorizedDelegation(signed SignedDelegation,raw json.RawMessage,op model.Operation,now time.Time)(model.ExecutionRequest,error){
+ return n.authorizedRequest(signed,raw,op,now,false)
+}
+// RevalidateAuthorizedDelegation is for an already persisted local admission.
+// The short transport expiry is not a fresh-submission grant; the separate
+// signed authorization deadline bounds delayed local approval.
+func(n *Node)RevalidateAuthorizedDelegation(signed SignedDelegation,raw json.RawMessage,op model.Operation,now time.Time)(model.ExecutionRequest,error){
+ return n.authorizedRequest(signed,raw,op,now,true)
+}
+func(n *Node)authorizedRequest(signed SignedDelegation,raw json.RawMessage,op model.Operation,now time.Time,delayed bool)(model.ExecutionRequest,error){
+ route:=signed.Payload.Route
+ n.mu.Lock();_,installed:=n.routes[route];n.mu.Unlock()
+ if !installed||!validSourceAuthorization(signed.Payload.Authorization){return model.ExecutionRequest{},bad}
+ req,e:=n.prepareDelegation(signed,raw,route,op,now,delayed);if e!=nil{return model.ExecutionRequest{},e}
+ proof,e:=json.Marshal(signed);if e!=nil||len(proof)>MaxMessage{return model.ExecutionRequest{},bad}
+ req.FederationProof=proof;return req,nil
+}

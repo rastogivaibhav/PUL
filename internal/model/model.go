@@ -94,6 +94,7 @@ type Caller struct {
 }
 
 type ExecutionRequest struct {
+ FederationProof json.RawMessage `json:"federationProof,omitempty"`
  FixtureNamespace string `json:"fixtureNamespace,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	Mode string `json:"mode,omitempty"`
@@ -124,6 +125,7 @@ type PolicyDecision struct {
 }
 
 type ApprovalRequest struct {
+ FederationProof json.RawMessage `json:"federationProof,omitempty"`
  RequestDigest string `json:"requestDigest,omitempty"`
  PolicyVersion string `json:"policyVersion,omitempty"`
  ConnectorVersion string `json:"connectorVersion,omitempty"`
@@ -219,6 +221,7 @@ func RequestFingerprint(req ExecutionRequest) string {
  version:=req.OperationVersion;if version==""{version="legacy-v1"}
  fields:=[]any{"pul-request-v1",req.Caller.App,req.Operation,version,req.Connection,req.Environment,req.Mode,req.Input}
  if req.FixtureNamespace!=""{fields=append(fields,req.FixtureNamespace)}
+ if len(req.FederationProof)!=0{fields=append(fields,"pul-federation-proof-v1",Digest(req.FederationProof))}
  b,_:=json.Marshal(fields)
  sum:=sha256.Sum256(b);return "pul-request-v1:"+hex.EncodeToString(sum[:])
 }
@@ -232,7 +235,7 @@ type PolicyRule struct {
  Environment string `json:"environment,omitempty"`
  Resources map[string]string `json:"resources,omitempty"`
 }
-func(a ApprovalRequest) Request()ExecutionRequest{return ExecutionRequest{Operation:a.Operation,Input:a.Input,Caller:Caller{App:a.App},IdempotencyKey:a.IdempotencyKey,Connection:a.Connection,Mode:a.Mode,Environment:a.Environment,OperationVersion:a.OperationVersion}}
+func(a ApprovalRequest) Request()ExecutionRequest{return ExecutionRequest{FederationProof:a.FederationProof,Operation:a.Operation,Input:a.Input,Caller:Caller{App:a.App},IdempotencyKey:a.IdempotencyKey,Connection:a.Connection,Mode:a.Mode,Environment:a.Environment,OperationVersion:a.OperationVersion}}
 func Digest(v any)string{b,err:=json.Marshal(v);if err!=nil{return ""};sum:=sha256.Sum256(b);return "sha256:"+hex.EncodeToString(sum[:])}
 func(a ApprovalRequest) Binding()string{return Digest([]any{"pul-approval-v1",a.ID,a.ReceiptID,RequestFingerprint(a.Request()),a.IdempotencyKey,a.PolicyVersion,a.ConnectorVersion,a.ConnectionVersion,a.ExpiresAt})}
 // Claim validation is repeated within each repository's atomic transaction.

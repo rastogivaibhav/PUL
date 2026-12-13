@@ -427,6 +427,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	if !decodeRequest(w, r, &req) {
 		return
 	}
+	if len(req.FederationProof)!=0{write(w,403,model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"federation proof is internal only"});return}
 	if claim := r.Header.Get("X-PUL-App"); claim != "" {
   if req.Caller.App!=""&&claim!=req.Caller.App{write(w,401,model.ExecutionResult{Status:model.ExecFailed,Error:"inconsistent app binding"});return}
   req.Caller.App=claim
@@ -446,6 +447,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (result model.ExecutionResult, code int) {
  defer func(){s.telemetry.RecordContext(ctx,req.Caller.App,result.ReceiptID,"execution",string(result.Status),started,time.Now())}()
+ if !s.validFederationRequest(req,false){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"federation admission unavailable"},403}
 	receiptID := ""
 	if req.IdempotencyKey != "" {
 		receiptID = executionReceiptIDs.next(time.Now().UnixNano())
@@ -472,6 +474,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
 	return s.executeInternal(ctx, req, "none", started, receiptID)
 }
 func (s *Server) authorizeExecution(r *http.Request, appID string) (bool, string) {
+ if federationApp(appID){return false,"peer application is not a local principal"}
 
 	app, ok := s.st.GetApp(appID)
 	if !ok || app.Status != "active" {
