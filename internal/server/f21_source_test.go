@@ -7,6 +7,7 @@ import (
  "encoding/base64"
  "encoding/json"
  "path/filepath"
+ "strings"
  "testing"
  "time"
 
@@ -79,4 +80,21 @@ func TestF21SourceAndReceiverIndependentApprovals(t *testing.T){
   if signedevidence.Verify(x.rec.ExecutionAttestation,map[string]ed25519.PublicKey{signedevidence.KeyID(x.pub):x.pub})!=nil{t.Fatal("receipt attestation invalid")}
   b,e:=signedevidence.Parse(x.rec.ExecutionAttestation);if e!=nil||b.Receipts[0].Receipt.FederationDigest!=sr.FederationDigest{t.Fatal("attestation not bound to shared delegation")}
  }
+ envelope,e:=federation.ParseSignedDelegation(sr.FederationEnvelope);if e!=nil{t.Fatal(e)}
+ sourceHistory,e:=signedevidence.InspectHistory(sr.ExecutionHistory);if e!=nil{t.Fatal(e)}
+ destHistory,e:=signedevidence.InspectHistory(dr.ExecutionHistory);if e!=nil{t.Fatal(e)}
+ trust:=federation.EvidenceTrust{SourceRuntime:apub,DestinationRuntime:bpub,SourceEvidence:spub,DestinationEvidence:dpub}
+ report,e:=federation.VerifyLinkedEvidence(envelope,sourceHistory,destHistory,trust,sourceHistory.Head,destHistory.Head)
+ if e!=nil||report.SourceStatus!="uncertain"||report.DestinationStatus!="completed"||report.DestinationEffect!="confirmed_success"||report.DelegationDigest!=sr.FederationDigest{t.Fatal("offline verification failed",e)}
+ changed:=envelope;changed.Payload.Intent=strings.Repeat("f",64)
+ if _,e=federation.VerifyLinkedEvidence(changed,sourceHistory,destHistory,trust,sourceHistory.Head,destHistory.Head);e==nil{t.Fatal("altered delegation verified")}
+ wrong:=trust;wrong.DestinationEvidence=spub
+ if _,e=federation.VerifyLinkedEvidence(envelope,sourceHistory,destHistory,wrong,sourceHistory.Head,destHistory.Head);e==nil{t.Fatal("incorrect evidence identity verified")}
+ if _,e=federation.VerifyLinkedEvidence(envelope,destHistory,sourceHistory,trust,destHistory.Head,sourceHistory.Head);e==nil{t.Fatal("swapped histories verified")}
+ truncated,e:=signedevidence.InspectHistory(destHistory.Proofs[:len(destHistory.Proofs)-1]);if e!=nil{t.Fatal(e)}
+ if _,e=federation.VerifyLinkedEvidence(envelope,sourceHistory,truncated,trust,sourceHistory.Head,destHistory.Head);e==nil{t.Fatal("truncated destination history verified against retained head")}
+ if _,e=federation.VerifyLinkedEvidence(envelope,sourceHistory,signedevidence.History{},trust,sourceHistory.Head,destHistory.Head);e==nil{t.Fatal("missing destination evidence verified")}
+ raw,_:=json.Marshal([]any{envelope,sourceHistory,destHistory})
+ for _,v:=range []string{"fixture-destination-provider","fixture-app","fixture-operator","Checkout"}{if strings.Contains(string(raw),v){t.Fatal("raw input or credential in linked evidence")}}
+
 }
