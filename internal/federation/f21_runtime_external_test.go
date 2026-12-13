@@ -183,6 +183,9 @@ func TestF21TLSGovernedRuntimesAndReconciliation(t *testing.T){
  source=server.NewWithConnections(adb,ar,am);source.EnableEvidenceSigner(as);source.EnableFederation(left)
  if _,e=source.EnableFederationExecution("source.example.com");e!=nil{t.Fatal(e)};installClient()
  observe(p.ReceiptID,"completed");execute(readOp,"read-intent",readInput,409)
+ envelopePath:="/v1/federation/executions/"+p.ReceiptID+"/envelope"
+ if w:=request(source,"GET",envelopePath,"","source");w.Code!=200{t.Fatal("historical envelope unavailable",w.Code)}else if exported,e:=federation.ParseSignedDelegation(w.Body.Bytes());e!=nil||model.Digest(exported)!=model.Digest(proof)||strings.Contains(w.Body.String(),token)||strings.Contains(w.Body.String(),"fixture-destination-provider"){t.Fatal("unsafe or mismatched envelope export")}
+ if w:=request(source,"GET",envelopePath,"","other");w.Code!=404{t.Fatal("foreign envelope access")}
  _=left.Deliver(ctx,bid,proof,raw)
  if providerCalls.Load()!=2{t.Fatal("restart replay caused provider effect")}
  // Metadata discovery is scoped to the owning app and route.
