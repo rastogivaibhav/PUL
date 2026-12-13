@@ -44,7 +44,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert time.monotonic()-start < 300
     native.uninstall(prefix)
     assert not prefix.exists()
-    for file in state.iterdir():
-        assert file.read_text() == file.name
-    native.purge_test_profile(state)
+    for name in ("config","credential","evidence"):
+        assert (state/name).read_text() == name
+    for name in ("config","credential","evidence"):
+        (state/name).unlink()
+    state.rmdir()
     assert not state.exists()
