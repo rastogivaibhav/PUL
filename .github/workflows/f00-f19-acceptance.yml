@@ -422,3 +422,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go test -race -count=1 -v ./internal/signedevidence ./internal/telemetry ./internal/server ./cmd/pul -run '^TestF19'
+      - name: Controlled performance measurement (non-race Linux binary)
+        run: |
+          go test -c -o /tmp/pul-f19-perf ./internal/server
+          /usr/bin/time -v /tmp/pul-f19-perf -test.v -test.run '^TestF19Performance' -test.count=3
