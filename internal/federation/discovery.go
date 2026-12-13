@@ -23,6 +23,7 @@ import (
  "github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/outbound"
  "github.com/vaibhav/pul/internal/signedevidence"
+ "github.com/vaibhav/pul/internal/secret"
 )
 const DiscoveryPath="/v1/federation/discover"
 const MaxMessage=64<<10
@@ -90,9 +91,13 @@ type Node struct{
  slots chan struct{}
  window int64
  requests int
+ revocations secret.Store
+ pendingRevocations map[string]bool
  client func(string)*http.Client // package-private controlled-test transport
 }
 func Identity(pub ed25519.PublicKey)string{return signedevidence.KeyID(pub)}
+func ValidID(id string)bool{return digestPattern.MatchString(id)}
+func ValidAuthority(authority string)bool{_,e:=origin("https://"+authority);return e==nil}
 func validRisk(r model.RiskLevel)bool{
  switch r{case model.RiskRead,model.RiskWrite,model.RiskExternalWrite,model.RiskDestructive,model.RiskAdmin:return true};return false
 }
@@ -132,11 +137,32 @@ func New(key ed25519.PrivateKey,peers []Peer,ops []model.Operation)(*Node,error)
  return n,nil
 }
 func(n *Node)ID()string{return n.id}
-// Revoke linearizes with discovery admission. Durable trust configuration is
-// operator-owned: remove the peer from the private config before restart.
-func(n *Node)Revoke(id string)bool{
+// Revoke linearizes with discovery admission. Production persists a vault tombstone.
+func(n *Node)Revoke(id string)bool{return n.RevokePeer(id)==nil}
+var ErrRevocationPersistence=errors.New("peer blocked in memory; revocation persistence failed")
+const maxTombstones=4096
+func(n *Node)revocationPrefix()string{return "federation/revoked/"+n.id+"/"}
+func(n *Node)UseRevocations(vault secret.Store)error{
  n.mu.Lock();defer n.mu.Unlock()
- if _,ok:=n.peers[id];!ok{return false};delete(n.peers,id);return true
+ if vault==nil||n.revocations!=nil{return bad}
+ keys,e:=vault.List(n.revocationPrefix());if e!=nil||len(keys)>maxTombstones{return bad}
+ revoked:=[]string{}
+ for id:=range n.peers{
+  v,ok,e:=vault.Get(n.revocationPrefix()+id);if e!=nil||ok&&string(v)!="revoked-v1"{return bad}
+  if ok{revoked=append(revoked,id)}
+ }
+ for _,id:=range revoked{delete(n.peers,id)}
+ n.revocations=vault;n.pendingRevocations=map[string]bool{};return nil
+}
+func(n *Node)RevokePeer(id string)error{
+ n.mu.Lock();defer n.mu.Unlock()
+ if _,ok:=n.peers[id];!ok&&!n.pendingRevocations[id]{return bad}
+ delete(n.peers,id)
+ if n.revocations==nil{return nil}
+ n.pendingRevocations[id]=true
+ keys,e:=n.revocations.List(n.revocationPrefix());if e!=nil||len(keys)>=maxTombstones{return ErrRevocationPersistence}
+ if e=n.revocations.Put(n.revocationPrefix()+id,[]byte("revoked-v1"));e!=nil{return ErrRevocationPersistence}
+ delete(n.pendingRevocations,id);return nil
 }
 func(n *Node)trusted(id string,now int64)(trust,bool){
  p,ok:=n.peers[id];return p,ok&&now<p.peer.Expires

@@ -1,0 +1,81 @@
+package main
+import(
+ "bytes"
+ "context"
+ "crypto/ed25519"
+ "crypto/rand"
+ "crypto/tls"
+ "encoding/base64"
+ "encoding/json"
+ "errors"
+ "fmt"
+ "io"
+ "log"
+ "net"
+ "net/http"
+ "os"
+ "path/filepath"
+ "time"
+ "github.com/vaibhav/pul/internal/federation"
+ "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/secret"
+)
+type federationConfig struct{
+ Listen string `json:"listen"`
+ Authority string `json:"authority"`
+ KeyFile string `json:"keyFile"`
+ PeersFile string `json:"peersFile"`
+ TLSCert string `json:"tlsCert"`
+ TLSKey string `json:"tlsKey"`
+}
+type federationService struct{
+ node *federation.Node
+ server *http.Server
+ listener net.Listener
+ cert *remoteCertificate
+}
+var invalidFederation=errors.New("invalid federation configuration")
+func prepareFederation(path string,ops []model.Operation,vault secret.Store)(*federationService,error){
+ if _,ok:=vault.(*secret.EncryptedFileStore);!ok{return nil,invalidFederation}
+ raw,e:=readRemotePrivateFile(path,64<<10);if e!=nil{return nil,invalidFederation}
+ var c federationConfig;d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
+ if d.Decode(&c)!=nil||d.Decode(new(any))!=io.EOF{return nil,invalidFederation}
+ b,e:=json.Marshal(c);var compact bytes.Buffer
+ if e!=nil||json.Compact(&compact,raw)!=nil||!bytes.Equal(b,compact.Bytes())||!federation.ValidAuthority(c.Authority){return nil,invalidFederation}
+ host,port,e:=net.SplitHostPort(c.Listen);if e!=nil||net.ParseIP(host)==nil||port==""{return nil,invalidFederation}
+ for _,p:=range []string{c.KeyFile,c.PeersFile,c.TLSCert,c.TLSKey}{if !filepath.IsAbs(p){return nil,invalidFederation}}
+ keyRaw,e:=readRemotePrivateFile(c.KeyFile,256);if e!=nil{return nil,invalidFederation};defer clear(keyRaw)
+ key,e:=base64.RawStdEncoding.Strict().DecodeString(string(keyRaw));if e!=nil{return nil,invalidFederation};defer clear(key)
+ if p:=os.Getenv("PUL_EVIDENCE_SIGNING_KEY_FILE");p!=""{
+  evidenceRaw,e:=readRemotePrivateFile(p,256);if e!=nil{return nil,invalidFederation};defer clear(evidenceRaw)
+  evidenceKey,e:=base64.RawStdEncoding.Strict().DecodeString(string(evidenceRaw));if e!=nil{return nil,invalidFederation};defer clear(evidenceKey)
+  if bytes.Equal(key,evidenceKey){return nil,invalidFederation}
+ }
+ peersRaw,e:=readRemotePrivateFile(c.PeersFile,federation.MaxMessage);if e!=nil{return nil,invalidFederation}
+ peers,e:=federation.ParsePeers(peersRaw);if e!=nil{return nil,invalidFederation}
+ node,e:=federation.New(ed25519.PrivateKey(key),peers,ops);if e!=nil||node.UseRevocations(vault)!=nil{return nil,invalidFederation}
+ cert,e:=newRemoteCertificate(c.TLSCert,c.TLSKey,c.Authority);if e!=nil{return nil,invalidFederation}
+ listener,e:=net.Listen("tcp",c.Listen);if e!=nil{return nil,invalidFederation}
+ bounded:=newRemoteListener(listener,64)
+ srv:=&http.Server{Handler:node.Handler(c.Authority),ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:15*time.Second,IdleTimeout:15*time.Second,MaxHeaderBytes:16<<10,TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12,GetCertificate:cert.get}}
+ return &federationService{node:node,server:srv,listener:bounded,cert:cert},nil
+}
+func(s *federationService)start(ctx context.Context)<-chan error{
+ result:=make(chan error,1)
+ go func(){result<-s.server.ServeTLS(s.listener,"","")}()
+ go func(){ticker:=time.NewTicker(30*time.Second);defer ticker.Stop();for{select{case <-ctx.Done():return;case <-ticker.C:if s.cert.reload()!=nil{log.Print("federation certificate reload rejected")}}}}()
+ return result
+}
+func(s *federationService)close(){_ = s.server.Close();_ = s.listener.Close()}
+func federationKeygen(args []string){
+ if len(args)!=2{cliFailure("usage: pul federation keygen <new-private-file> <new-public-file>",2)}
+ pub,key,e:=ed25519.GenerateKey(rand.Reader);if e!=nil{cliFailure("federation identity generation failed",7)};defer clear(key)
+ if e=writeEvidenceFile(args[0],key,0600);e!=nil{cliFailure("federation private identity creation failed",7)}
+ if e=writeEvidenceFile(args[1],pub,0644);e!=nil{cliFailure("federation public identity creation failed; private key retained",7)}
+ fmt.Println(federation.Identity(pub))
+}
+func federationCmd(args []string){
+ if len(args)==1&&args[0]=="identity"{get("/v1/federation/identity");return}
+ if len(args)==2&&(args[0]=="discover"||args[0]=="revoke")&&federation.ValidID(args[1]){post("/v1/federation/peers/"+args[1]+"/"+args[0],map[string]any{});return}
+ cliFailure("usage: pul federation identity | discover <peer-id> | revoke <peer-id>",2)
+}

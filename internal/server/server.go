@@ -19,6 +19,7 @@ import (
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/signedevidence"
+ "github.com/vaibhav/pul/internal/federation"
  "github.com/vaibhav/pul/internal/telemetry"
  "github.com/vaibhav/pul/internal/fixtures"
  "github.com/vaibhav/pul/internal/recording"
@@ -47,6 +48,7 @@ type StoreAPI interface {
 }
 
 type Server struct {
+ federation *federation.Node
  fixtures *fixtures.Catalog
  recordings *recording.Store
  evidenceSigner *signedevidence.Signer
@@ -73,6 +75,10 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
  mux.HandleFunc("GET /ready",s.ready)
+ if s.federation!=nil{
+  mux.HandleFunc("GET /v1/federation/identity",s.federationControl)
+  mux.HandleFunc("POST /v1/federation/peers/{id}/{action}",s.federationControl)
+ }
  mux.HandleFunc("GET /v1/doctor",s.doctor)
  mux.HandleFunc("POST /v1/runtime/stop",s.stopRuntime)
  mux.HandleFunc("POST /v1/config/validate",s.validateConfig)
