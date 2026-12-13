@@ -51,12 +51,13 @@ func connectArgs(provider,id string,args []string,legacy bool){
  payload["token"]=token;connectionAPI("POST","/v1/connections",payload)
 }
 func supportedTokenProvider(p string)bool{return p=="github"||p=="gmail"||p=="slack"}
-func connectCmd(args []string){if len(args)<1||!supportedTokenProvider(args[0]){log.Fatal("usage: pul connect github|gmail|slack --name <name> --app <app-id>")};connectArgs(args[0],"",args[1:],false)}
+var reviewedProviderName=regexp.MustCompile("^[a-z][a-z0-9_]{0,39}$")
+func connectCmd(args []string){if len(args)<1||!reviewedProviderName.MatchString(args[0]){log.Fatal("usage: pul connect github|gmail|slack --name <name> --app <app-id>")};connectArgs(args[0],"",args[1:],false)}
 func connectionCmd(args []string){
  if len(args)==1&&args[0]=="list"{connectionAPI("GET","/v1/connections",nil);return}
  if len(args)<2{log.Fatal("usage: pul connection list|test|revoke|rotate|migrate <github:name>")}
- action,id:=args[0],args[1];provider,_,valid:=strings.Cut(id,":");if !valid||!supportedTokenProvider(provider)||strings.ContainsAny(id,"/?#"){log.Fatal("invalid connection ID")}
- if action=="migrate"{connectArgs(provider,id,args[2:],true);return}
+ action,id:=args[0],args[1];provider,_,valid:=strings.Cut(id,":");if !valid||!reviewedProviderName.MatchString(provider)||strings.ContainsAny(id,"/?#"){log.Fatal("invalid connection ID")}
+ if action=="migrate"{if !supportedTokenProvider(provider){log.Fatal("reviewed credentials cannot be migrated from ambient sources")};connectArgs(provider,id,args[2:],true);return}
  if action!="rotate"&&len(args)!=2{log.Fatal("unexpected arguments")}
  path:=fmt.Sprintf("/v1/connections/%s/%s",url.PathEscape(id),action)
  switch action{case "test","revoke":connectionAPI("POST",path,nil);case "rotate":fs:=flag.NewFlagSet("rotate",flag.ContinueOnError);fs.SetOutput(io.Discard);expiry:=fs.String("expires-at","","RFC3339 expiry");if fs.Parse(args[2:])!=nil{cliFailure("invalid rotation arguments",2)};if fs.NArg()!=0{log.Fatal("unexpected arguments")};payload:=map[string]any{"token":protectedToken()};if *expiry!=""{v,err:=time.Parse(time.RFC3339,*expiry);if err!=nil{log.Fatal("invalid expiry timestamp")};payload["expiresAt"]=v};connectionAPI("POST",path,payload);default:log.Fatal("unsupported connection action")}

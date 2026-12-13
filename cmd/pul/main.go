@@ -131,6 +131,8 @@ Commands:
   pul catalog import-dir --source <apps-dir> --out <packs-dir>
 
   pul openapi generate <local-spec.json> --provider <name> --out <new-manifest.json>
+  pul openapi review <local-spec.json> --provider <name>
+  pul openapi install <local-spec.json> --provider <name> --digest <review-digest> --out <new-review.json>
   pul pack list --dir <packs-dir>
   pul pack validate --dir <packs-dir>
   pul pack docs --dir <packs-dir> --out <docs-dir>
@@ -262,6 +264,7 @@ func startCmd() {
   }
  }
  reg:=registry(secrets)
+ if path:=os.Getenv("PUL_REVIEWED_PACKS_FILE");path!=""{if manager==nil||loadReviewedPacks(path,reg,manager)!=nil{cliFailure("reviewed pack configuration unavailable or invalid",3)}}
  srv:=server.NewWithConnections(st,reg,manager)
  if path:=os.Getenv("PUL_EVIDENCE_SIGNING_KEY_FILE");path!=""{signer,err:=loadEvidenceSigner(path);if err!=nil{cliFailure("invalid evidence signing key",3)};srv.EnableEvidenceSigner(signer)}
  if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}
