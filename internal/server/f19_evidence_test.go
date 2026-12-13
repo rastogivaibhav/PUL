@@ -41,6 +41,10 @@ func TestF19PersistedExecutionAttestation(t *testing.T){
   _,newPriv,_:=ed25519.GenerateKey(rand.Reader);rotated,_:=signedevidence.NewSigner(newPriv);h.s.EnableEvidenceSigner(rotated)
   if w=h.call("GET",path,"","a");w.Code!=200||signedevidence.Verify(w.Body.Bytes(),trust)!=nil{t.Fatal("rotation changed historical proof")}
   rec,ok:=h.st.GetReceipt(r.ReceiptID);if !ok{t.Fatal("receipt missing")}
+  originalProof:=append([]byte(nil),rec.ExecutionAttestation...)
+  var injected map[string]any;if json.Unmarshal(originalProof,&injected)!=nil{t.Fatal("proof missing")};injected["extra"]="fixture-provider-secret";rec.ExecutionAttestation,_=json.Marshal(injected)
+  if err=h.st.SaveReceipt(rec);err!=nil{t.Fatal(err)};if w=h.call("GET",path,"","a");w.Code!=409{t.Fatal("untrusted extra attestation field accepted")};noFixtureLeak(t,w.Body.String())
+  rec.ExecutionAttestation=originalProof
   rec.ProviderEffect="attempted_unknown";if err=h.st.SaveReceipt(rec);err!=nil{t.Fatal(err)}
   if w=h.call("GET",path,"","a");w.Code!=409{t.Fatal("tampered state returned as matching attestation")}
   pending:=h.run(t,"write","approval-attested",202)

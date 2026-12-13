@@ -4,6 +4,7 @@ import(
  "crypto/ed25519"
  "crypto/rand"
  "encoding/json"
+ "strings"
  "testing"
  "time"
 )
@@ -20,6 +21,7 @@ func TestF19SignedReceiptAndManifest(t *testing.T){
  trust:=map[string]ed25519.PublicKey{KeyID(pub):pub}
  if err=Verify(raw,trust);err!=nil{t.Fatal("valid bundle rejected",err)}
  if err=Verify(raw,nil);err==nil{t.Fatal("self asserted key accepted")}
+ for _,bad:=range []string{strings.Replace(string(raw),`"version":1`,`"version":1,"version":1`,1),strings.Replace(string(raw),`"version":1`,`"Version":1`,1),string(raw)+`{}`} {if Verify([]byte(bad),trust)==nil{t.Fatal("ambiguous encoding accepted")}}
  for _,modify:=range []func(*Bundle){
   func(b *Bundle){b.Receipts[0].Receipt.ProviderEffect="attempted_unknown"},
   func(b *Bundle){b.Receipts[0].Receipt.Principal="sha256:"+repeatHex("e")},
