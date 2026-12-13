@@ -29,6 +29,11 @@ def evidence(archive, commit, target):
 
 
 def lifecycle(archive, commit, version, verifier, key, signature, work):
+    import trust
+    offline = trust.generate(work/"encrypted.pem", b"disposable offline test")
+    signed, public = trust.zip_sign(offline, archive, version, commit, "linux-amd64", work)
+    subprocess.run([verifier,"release","verify",version,commit,"linux-amd64",
+                    archive,signed,public],check=True)
     from distribution import package
     start = time.monotonic()
     root = work / "root"

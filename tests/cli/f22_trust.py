@@ -19,6 +19,8 @@ class Acceptance(unittest.TestCase):
                             sequence=12, workflow="controlled", sbom="b"*64)
             proof = trust.sign(key, artifact, expected)
             trust.verify(artifact, proof, expected, pin, [])
+            with self.assertRaises(ValueError):
+                trust.verify(artifact, dict(proof,signature="00"*64), expected, pin, [])
             for changes in (dict(sequence=11), dict(target="linux-amd64"), dict(commit="c"*40)):
                 with self.assertRaises(ValueError):
                     trust.verify(artifact, proof, expected | changes, pin, [])
