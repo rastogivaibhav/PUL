@@ -93,3 +93,9 @@ func(n *Node)PrepareDelegation(signed SignedDelegation,raw json.RawMessage,route
  if !digestPattern.MatchString(key){return model.ExecutionRequest{},bad}
  return model.ExecutionRequest{Caller:model.Caller{App:route.DestinationApp},Operation:op.Name,OperationVersion:op.Version,Connection:route.Connection,Environment:route.Environment,Mode:"live",Input:input,IdempotencyKey:"f21-"+strings.TrimPrefix(key,"sha256:")},nil
 }
+
+// ParseSignedDelegation rejects alternate encodings before trust evaluation.
+// Successful parsing is not authentication or authorization.
+func ParseSignedDelegation(raw []byte)(SignedDelegation,error){
+ return decodeCanonical[SignedDelegation](raw)
+}
