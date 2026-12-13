@@ -87,6 +87,7 @@ func Search(ops []model.Operation,query,provider,risk,scope,token string,limit i
  return out,nil
 }
 func ConnectionRequirement(op model.Operation)string{
+ if op.ReviewDigest!=""&&op.ExecutionMode=="native"{return "named_connection"}
  switch op.Provider{case "github","gmail","slack":return "named_connection";case "jira","servicenow","companies_house":return "legacy_explicit_compatibility";case "rest":if op.Risk!=model.RiskRead{return "blocked_named_write_adapter_missing"};return "operator_https_allowlist";case "ons","environment_agency":return "public_read";default:return "operator_review_required"}
 }
 type Description struct{
