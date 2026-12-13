@@ -92,4 +92,5 @@ func f19RemotePerf(t *testing.T,version string){
  }(i,session)}
  wg.Wait();if h.calls.Load()!=2*each{t.Fatal("incorrect remote dispatch count")}
  f19Report(t,"remote_mcp_"+version,durations,time.Since(started),before)
+ for _,app:=range []string{"a","b"}{events:=h.s.telemetry.Snapshot(app,time.Now());links:=map[string]bool{};n:=0;for _,event:=range events{if event.Stage=="execution"{n++;if event.MCPLink==""{t.Fatal("missing native MCP correlation")};links[event.MCPLink]=true}};if n!=each{t.Fatal("missing execution telemetry")};if version=="2025-11-25"&&len(links)!=1||version=="2026-07-28"&&len(links)!=each{t.Fatal("incorrect session or per-request correlation")}}
 }

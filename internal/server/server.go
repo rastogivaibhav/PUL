@@ -432,12 +432,13 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Caller = model.Caller{App: req.Caller.App}
-	res, code := s.executeWithIdempotency(r.Context(), req, started)
+	ctx:=r.Context();if values:=r.Header.Values(telemetry.MCPHeader);len(values)==1{ctx=telemetry.WithMCPCorrelation(ctx,values[0])}
+ res, code := s.executeWithIdempotency(ctx, req, started)
 	write(w, code, res)
 }
 
 func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (result model.ExecutionResult, code int) {
- defer func(){s.telemetry.Record(req.Caller.App,result.ReceiptID,"execution",string(result.Status),started,time.Now())}()
+ defer func(){s.telemetry.RecordContext(ctx,req.Caller.App,result.ReceiptID,"execution",string(result.Status),started,time.Now())}()
 	receiptID := ""
 	if req.IdempotencyKey != "" {
 		receiptID = fmt.Sprintf("rec_%d", time.Now().UnixNano())
@@ -506,7 +507,7 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	}
 	policyStarted:=time.Now()
  dec := policy.EvaluateRequest(app,op,req,s.reg.Operations())
- s.telemetry.Record(req.Caller.App,receiptID,"policy",dec.Decision,policyStarted,time.Now())
+ s.telemetry.RecordContext(ctx,req.Caller.App,receiptID,"policy",dec.Decision,policyStarted,time.Now())
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
 	}
