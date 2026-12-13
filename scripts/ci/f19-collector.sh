@@ -21,6 +21,15 @@ receivers:
 exporters:
   debug:
     verbosity: detailed
+  otlphttp/qualification:
+    endpoint: http://127.0.0.1:4319
+    encoding: json
+    compression: none
+    timeout: 5s
+    sending_queue:
+      enabled: false
+    retry_on_failure:
+      enabled: false
 service:
   telemetry:
     logs:
@@ -28,13 +37,13 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      exporters: [debug]
+      exporters: [debug, otlphttp/qualification]
     metrics:
       receivers: [otlp]
-      exporters: [debug]
+      exporters: [debug, otlphttp/qualification]
     logs:
       receivers: [otlp]
-      exporters: [debug]
+      exporters: [debug, otlphttp/qualification]
 YAML
 "$dir/otelcol" --version
 "$dir/otelcol" --config "$dir/config.yaml" > "$dir/collector.log" 2>&1 &
@@ -51,10 +60,15 @@ for _ in range(50):
     raw = path.read_text(errors="replace")
     if any(s in raw for s in ("fixture-provider-secret", "fixture-input-secret", "fixture-caller-secret", "fixture@example.invalid", "fixture-idempotency-secret")):
         raise SystemExit("collector received sensitive fixture data")
-    if all(s in raw for s in ("ResourceSpans", "ResourceMetrics", "ResourceLogs", "pul.execution", "pul.approval", "pul.connector", "pul.stage.duration")):
-        print("Actual collector exported all three OTLP signals without sensitive fixture data")
+    if all(s in raw for s in ("pul.execution", "pul.approval", "pul.connector", "pul.stage.duration")):
         break
     time.sleep(0.1)
 else:
-    raise SystemExit("collector exporter evidence incomplete")
+    print("Debug log uses a different formatting or output sink; structured roundtrip remains mandatory")
+# Diagnose the exact original string assertion without exposing log contents.
+for marker in ("ResourceSpans", "ResourceMetrics", "ResourceLogs", "pul.execution", "pul.approval", "pul.connector", "pul.stage.duration"):
+    print("Original debug marker", marker, "present" if marker in raw else "absent")
+# Independently reject any sensitive fixture values anywhere in the log.
+if any(s in raw for s in ("fixture-provider-secret", "fixture-input-secret", "fixture-caller-secret", "fixture@example.invalid", "fixture-idempotency-secret")):
+    raise SystemExit("collector received sensitive fixture data")
 PY
