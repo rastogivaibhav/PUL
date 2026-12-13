@@ -130,6 +130,7 @@ Commands:
   pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]
   pul catalog import-dir --source <apps-dir> --out <packs-dir>
 
+  pul openapi generate <local-spec.json> --provider <name> --out <new-manifest.json>
   pul pack list --dir <packs-dir>
   pul pack validate --dir <packs-dir>
   pul pack docs --dir <packs-dir> --out <docs-dir>
@@ -174,6 +175,7 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if os.Args[1]=="openapi"{openapiCmd(os.Args[2:]);return}
  if os.Args[1]=="evidence"{evidenceCmd(os.Args[2:]);return}
  if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
  if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}

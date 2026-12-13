@@ -5,6 +5,8 @@ package openapigen
 import (
  "bytes"
  "encoding/json"
+ "crypto/sha256"
+ "encoding/hex"
  "errors"
  "io"
  "net/url"
@@ -140,7 +142,7 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
  if _,ok:=root["webhooks"];ok{return empty,bad}
  server,host,e:=fixedServer(root);if e!=nil{return empty,e}
  paths,ok:=root["paths"].(object);if !ok||len(paths)==0||len(paths)>MaxOperations{return empty,bad}
- m:=pack.Manifest{SchemaVersion:"pul.integration-pack/v1",Provider:provider,DisplayName:provider,Version:model.Digest(raw),Maturity:pack.MaturityCatalogImported,Operations:[]pack.OperationSpec{}}
+ m:=pack.Manifest{SchemaVersion:"pul.integration-pack/v1",Provider:provider,DisplayName:provider,Version:sourceDigest(raw),Maturity:pack.MaturityCatalogImported,Operations:[]pack.OperationSpec{}}
  seen:=map[string]bool{}
  for _,p:=range keys(paths){
   vars,e:=safePath(p,true);if e!=nil{return empty,e}
@@ -166,3 +168,5 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
  sort.Slice(m.Operations,func(i,j int)bool{return m.Operations[i].Operation.Name<m.Operations[j].Operation.Name})
  return m,nil
 }
+
+func sourceDigest(raw []byte)string{sum:=sha256.Sum256(raw);return "sha256:"+hex.EncodeToString(sum[:])}
