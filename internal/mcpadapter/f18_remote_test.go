@@ -63,3 +63,25 @@ func TestF18RemoteAdmissionBoundaries(t *testing.T){
  release,ok=g.admitApp("a");if !ok{t.Fatal("second request denied")};release()
  if _,ok:=g.admitApp("a");ok{t.Fatal("app rate cap bypassed")}
 }
+
+func TestF18HardeningFloodAndTermination(t *testing.T){
+ token:=model.GenerateToken()
+ backend:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  if r.Header.Get("Authorization")!="Bearer "+token{w.WriteHeader(401);return};w.Write([]byte("[]"))
+ }));defer backend.Close()
+ h,err:=NewRemoteHandler(backend.URL,"mcp.example.com",RemoteLimits{MaxSessions:2,MaxPerApp:1,MaxConcurrent:8,RequestsPerSecond:100,AppRequestsPerSecond:100,IdleTTL:time.Second,SessionTTL:2*time.Second});if err!=nil{t.Fatal(err)}
+ init:=`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}`
+ call:=func(method,body,id string,headers map[string]string)*httptest.ResponseRecorder{
+  r:=httptest.NewRequest(method,"https://mcp.example.com/mcp/a",strings.NewReader(body));r.Header.Set("Accept","application/json, text/event-stream");r.Header.Set("Content-Type","application/json");r.Header.Set("Authorization","Bearer "+token);if id!=""{r.Header.Set("Mcp-Session-Id",id)}
+  for k,v:=range headers{r.Header.Set(k,v)};w:=httptest.NewRecorder();h.ServeHTTP(w,r);return w
+ }
+ w:=call("POST",init,"",nil);id:=w.Header().Get("Mcp-Session-Id");if w.Code!=200||id==""{t.Fatal("initialize failed",w.Code)}
+ if w=call("POST",init,"",nil);w.Code!=429{t.Fatal("session flood not bounded",w.Code)}
+ if w=call("POST",init,"",map[string]string{"X-PUL-Admin-Token":"fixture"});w.Code!=400{t.Fatal("operator header accepted")}
+ if w=call("POST",strings.Repeat("x",maxRequest+1),"",nil);w.Code!=413{t.Fatal("oversized body accepted")}
+ if w=call("POST",`[{"jsonrpc":"2.0","method":"ping"}]`,"",nil);w.Code!=400{t.Fatal("batch accepted")}
+ if w=call("DELETE","",id,nil);w.Code!=204{t.Fatal("termination failed",w.Code)}
+ if w=call("DELETE","",id,nil);w.Code!=404{t.Fatal("closed session accepted",w.Code)}
+ w=call("POST",init,"",nil);id=w.Header().Get("Mcp-Session-Id");if w.Code!=200||id==""{t.Fatal("quota not released",w.Code)}
+ if w=call("POST",`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`,id,map[string]string{"MCP-Protocol-Version":"2026-07-28"});w.Code!=400{t.Fatal("legacy session entered stateless path",w.Code)}
+}

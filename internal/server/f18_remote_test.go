@@ -18,6 +18,9 @@ func(t f18BearerTransport)RoundTrip(r *http.Request)(*http.Response,error){
  return t.base.RoundTrip(cloned)
 }
 func TestF18TLSNativeSDKSharedRuntime(t *testing.T){
+ for _,version:=range []string{"2025-11-25","2026-07-28"}{t.Run(version,func(t *testing.T){f18TLSSharedRuntime(t,version)})}
+}
+func f18TLSSharedRuntime(t *testing.T,version string){
  h:=f05Setup(t,true);ctx,cancel:=context.WithTimeout(context.Background(),40*time.Second);defer cancel()
  a,_:=h.st.GetApp("a");ta,tb:=model.GenerateToken(),model.GenerateToken();a.TokenHash=model.HashToken(ta)
  a.PolicyRules=[]model.PolicyRule{{Effect:"allow",Operation:"repo.github.search_code",Connection:"github:work"},{Effect:"approval",Operation:"repo.github.create_issue",Connection:"github:work",Resources:map[string]string{"repository":"example/checkout"}}}
@@ -33,8 +36,8 @@ func TestF18TLSNativeSDKSharedRuntime(t *testing.T){
   client:=*tlsServer.Client();client.Transport=f18BearerTransport{client.Transport,token};client.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
   tr:=&mcp.StreamableClientTransport{Endpoint:tlsServer.URL+"/mcp/"+app,HTTPClient:&client,MaxRetries:-1,DisableStandaloneSSE:true}
   c:=mcp.NewClient(&mcp.Implementation{Name:"pul-remote-fixture",Version:"1"},nil)
-  session,e:=c.Connect(ctx,tr,&mcp.ClientSessionOptions{ProtocolVersion:"2025-11-25"});if e!=nil{t.Fatal("SDK TLS initialization failed: ",e)}
-  if session.InitializeResult().ProtocolVersion!="2025-11-25"{t.Fatal("wrong remote protocol")};return session
+  session,e:=c.Connect(ctx,tr,&mcp.ClientSessionOptions{ProtocolVersion:version});if e!=nil{t.Fatal("SDK TLS initialization failed: ",e)}
+  if session.InitializeResult().ProtocolVersion!=version{t.Fatal("wrong remote protocol")};return session
  }
  sa,sb:=connect("a",ta),connect("b",tb);defer sa.Close();defer sb.Close()
  var wg sync.WaitGroup
