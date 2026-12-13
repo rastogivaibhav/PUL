@@ -8,6 +8,7 @@ import (
  "slices"
  "strings"
  "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/connector"
 )
 
 var ownerPattern=regexp.MustCompile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
@@ -26,6 +27,7 @@ func resourceKind(op string)string{
  switch op{case "repo.github.create_issue","repo.github.comment_issue":return "repository";case "chat.slack.post_message":return "channel";case "email.gmail.read":return "message";default:return ""}
 }
 func canonicalResource(kind,value string)(string,bool){
+ if strings.HasPrefix(kind,"path."){return connector.ReviewedPathValue(value)}
  switch kind{
  case "repository":owner,repo,ok:=strings.Cut(value,"/");if !ok{return "",false};return repository(owner,repo)
  case "channel":return value,channelPattern.MatchString(value)
@@ -34,6 +36,12 @@ func canonicalResource(kind,value string)(string,bool){
  }
 }
 func extract(op model.Operation,input map[string]any)(map[string]string,bool){
+ if op.ReviewDigest!=""{
+  values:=map[string]string{};props:=reviewPathProps(op)
+  if len(props)==0{return values,true}
+  path,ok:=input["path"].(map[string]any);if !ok||len(path)!=len(props){return nil,false}
+  for key:=range props{v,ok:=connector.ReviewedPathValue(path[key]);if !ok{return nil,false};values["path."+key]=v};return values,true
+ }
  kind:=resourceKind(op.Name)
  get:=func(k string)string{v,_:=input[k].(string);return v}
  switch kind{
@@ -68,7 +76,7 @@ func ValidateRules(rules []model.PolicyRule,ops []model.Operation)error{
   op,ok:=known[r.Operation];if !ok{return fmt.Errorf("unknown operation")}
   if r.Connection!=""&&(!connectionPattern.MatchString(r.Connection)||!strings.HasPrefix(r.Connection,op.Provider+":")){return fmt.Errorf("invalid connection constraint")}
   if r.Environment!=""&&!envPattern.MatchString(r.Environment){return fmt.Errorf("invalid environment constraint")}
-  for k,v:=range r.Resources{if k!=resourceKind(r.Operation)||k==""{return fmt.Errorf("unsupported resource constraint")};if _,ok:=canonicalResource(k,v);!ok{return fmt.Errorf("invalid resource constraint")}}
+  for k,v:=range r.Resources{if !supportedResource(op,k){return fmt.Errorf("unsupported resource constraint")};if _,ok:=canonicalResource(k,v);!ok{return fmt.Errorf("invalid resource constraint")}}
  }
  return nil
 }
@@ -101,4 +109,13 @@ func EvaluateRequest(app model.App,op model.Operation,req model.ExecutionRequest
  if op.Risk==model.RiskDestructive||op.Risk==model.RiskAdmin||op.ApprovalDefault==model.ApprovalAlways||op.ApprovalDefault==model.ApprovalRequired||((strings.EqualFold(app.Environment,"production")||strings.EqualFold(app.Environment,"prod"))&&op.Risk!=model.RiskRead){approval=true}
  if approval{return model.PolicyDecision{Decision:"allow",Reason:"approval required by risk or policy",ApprovalRequired:true}}
  return model.PolicyDecision{Decision:"allow",Reason:"allowed"}
+}
+
+func reviewPathProps(op model.Operation)map[string]any{
+ if op.ReviewDigest==""{return nil}
+ props,_:=op.InputSchema["properties"].(map[string]any);path,_:=props["path"].(map[string]any);fields,_:=path["properties"].(map[string]any);return fields
+}
+func supportedResource(op model.Operation,key string)bool{
+ if op.ReviewDigest!=""{if !strings.HasPrefix(key,"path."){return false};_,ok:=reviewPathProps(op)[strings.TrimPrefix(key,"path.")];return ok}
+ return key!=""&&key==resourceKind(op.Name)
 }

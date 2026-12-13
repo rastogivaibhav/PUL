@@ -19,6 +19,7 @@ func(s *Server) resolveConnector(ctx context.Context,req model.ExecutionRequest,
   if s.connections==nil{return nil,"",errors.New("named connection broker unavailable")}
   return s.connections.ResolveBound(ctx,req.Connection,app,op)
  }
+ if op.ReviewDigest!=""{return nil,"",errors.New("reviewed operation requires versioned named connection")}
  if s.requireNamed&&os.Getenv("PUL_ALLOW_LEGACY_GLOBAL_CREDENTIALS")!="true"{
   switch req.Operation{case "economics.ons.datasets","economics.ons.dataset","environment.ea.latest_readings","api.rest.get":default:return nil,"",errors.New("named connection required; unsupported legacy providers require explicit compatibility opt-in")}
  }

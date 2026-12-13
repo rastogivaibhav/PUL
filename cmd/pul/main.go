@@ -130,6 +130,14 @@ Commands:
   pul catalog import --app-file <app.json> --functions-file <functions.json> [--pack]
   pul catalog import-dir --source <apps-dir> --out <packs-dir>
 
+  pul openapi scaffold --out <new-spec.json>
+  pul openapi validate <spec> --provider <name>
+  pul openapi diff <old-spec> <new-spec> --provider <name>
+  pul openapi docs <spec> --provider <name> --digest <review-digest> --out <new-doc.md>
+  pul openapi fixtures <spec> --provider <name> --digest <review-digest> --out <new-fixtures.json> --app <id> --namespace <name>
+  pul openapi generate <local-spec.json> --provider <name> --out <new-manifest.json>
+  pul openapi review <local-spec.json> --provider <name>
+  pul openapi install <local-spec.json> --provider <name> --digest <review-digest> --out <new-review.json>
   pul pack list --dir <packs-dir>
   pul pack validate --dir <packs-dir>
   pul pack docs --dir <packs-dir> --out <docs-dir>
@@ -174,6 +182,7 @@ func main() {
 	}
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
+ if os.Args[1]=="openapi"{openapiCmd(os.Args[2:]);return}
  if os.Args[1]=="evidence"{evidenceCmd(os.Args[2:]);return}
  if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}
  if os.Args[1]=="fixture"||os.Args[1]=="test"{fixtureCmd(os.Args[1],os.Args[2:]);return}
@@ -260,6 +269,7 @@ func startCmd() {
   }
  }
  reg:=registry(secrets)
+ if path:=os.Getenv("PUL_REVIEWED_PACKS_FILE");path!=""{if manager==nil||loadReviewedPacks(path,reg,manager)!=nil{cliFailure("reviewed pack configuration unavailable or invalid",3)}}
  srv:=server.NewWithConnections(st,reg,manager)
  if path:=os.Getenv("PUL_EVIDENCE_SIGNING_KEY_FILE");path!=""{signer,err:=loadEvidenceSigner(path);if err!=nil{cliFailure("invalid evidence signing key",3)};srv.EnableEvidenceSigner(signer)}
  if path:=os.Getenv("PUL_FIXTURE_FILE");path!=""{catalog,err:=fixtures.Load(path,reg.Operations());if err!=nil{cliFailure("invalid operator fixture catalogue",2)};srv.EnableFixtures(catalog)}

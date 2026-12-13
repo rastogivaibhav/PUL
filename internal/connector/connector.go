@@ -34,13 +34,13 @@ func (r *Registry) Register(c Connector) {
 	// Native typed connectors are registered first. Imported catalogue packs may
 	// add operations for the same provider, but must never replace the native
 	// provider or a native operation implementation.
-	if prior, exists := r.connectors[c.Provider()]; !exists || (catalogOnly(prior)&&!catalogOnly(c)) {
+	if prior, exists := r.connectors[c.Provider()]; !exists || (catalogOnly(prior)&&!catalogOnly(c)) || (reviewedOnly(prior)&&!catalogOnly(c)&&!reviewedOnly(c)) {
 		r.connectors[c.Provider()] = c
 	}
 	for _, op := range c.Operations() {
 		if prior, exists := r.definitions[op.Name]; exists {
  r.collisions=append(r.collisions,op.Name)
- if prior.ExecutionMode!="catalog_only"||op.ExecutionMode=="catalog_only"{continue}
+ if op.ExecutionMode=="catalog_only"||prior.ExecutionMode!="catalog_only"&&!(prior.ReviewDigest!=""&&op.ReviewDigest==""){continue}
  }
 		r.operations[op.Name] = c
 		r.definitions[op.Name] = Describe(op)
@@ -95,3 +95,5 @@ func String(input map[string]any, key string) string {
 
 func catalogOnly(c Connector)bool{if c==nil{return false};ops:=c.Operations();if len(ops)==0{return false};for _,op:=range ops{if op.ExecutionMode!="catalog_only"{return false}};return true}
 func(r *Registry) Collisions()[]string{return append([]string(nil),r.collisions...)}
+
+func reviewedOnly(c Connector)bool{if c==nil{return false};ops:=c.Operations();if len(ops)==0{return false};for _,op:=range ops{if op.ReviewDigest==""||op.ExecutionMode!="native"{return false}};return true}

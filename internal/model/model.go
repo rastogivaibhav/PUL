@@ -69,6 +69,7 @@ type ConnectorDef struct {
 }
 
 type Operation struct {
+ ReviewDigest string `json:"reviewDigest,omitempty"`
  Version string `json:"version,omitempty"`
  Maturity string `json:"maturity,omitempty"`
  ExecutionMode string `json:"executionMode,omitempty"`
@@ -138,7 +139,7 @@ type ApprovalRequest struct {
 	App            string         `json:"app"`
 	Agent          string         `json:"agent,omitempty"`
 	User           string         `json:"user,omitempty"`
-	Input          map[string]any `json:"input,omitempty"`
+	Input          map[string]any `json:"input"`
 	IdempotencyKey string         `json:"idempotencyKey,omitempty"`
 	Status         string         `json:"status"`
 	CreatedAt      time.Time      `json:"createdAt"`

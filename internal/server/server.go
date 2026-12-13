@@ -518,6 +518,7 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","unsupported connection, mode, environment or operation version",nil,started,"none",400)
 	}
  if req.Mode=="mock"||req.Mode=="replay"{return s.simulate(req,op,receiptID,started)}
+ if op.ReviewDigest!=""&&op.Risk!=model.RiskRead&&req.IdempotencyKey==""{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","reviewed writes require idempotency key",nil,started,"none",400)}
  if req.FixtureNamespace!=""{return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","","fixture namespace requires simulation mode",nil,started,"none",400)}
  if dec.ApprovalRequired {
   return s.queueApproval(ctx,req,op,receiptID,started)

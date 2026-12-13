@@ -16,12 +16,12 @@ func(s *Server) discoveryScope(w http.ResponseWriter,r *http.Request)([]model.Op
  principal,ok:=s.st.GetApp(app);if !ok||principal.Status!="active"{write(w,401,map[string]string{"error":"invalid application"});return nil,"",false}
  connection:=r.URL.Query().Get("connection")
  // Explicit connection selection is metadata-only and app-bound.
- var connectionOps map[string]bool
+ var connectionOps map[string]string
  if connection!=""{
-  connectionOps=map[string]bool{}
-  if s.connections!=nil{rows,err:=s.connections.List();if err!=nil{write(w,503,map[string]string{"error":"connection metadata unavailable"});return nil,"",false};for _,row:=range rows{if row.ID==connection&&row.AppID==app&&row.Environment==principal.Environment&&row.Status=="active"{for _,op:=range row.Operations{connectionOps[op]=true}}}}
+  connectionOps=map[string]string{}
+  if s.connections!=nil{rows,err:=s.connections.List();if err!=nil{write(w,503,map[string]string{"error":"connection metadata unavailable"});return nil,"",false};for _,row:=range rows{if row.ID==connection&&row.AppID==app&&row.Environment==principal.Environment&&row.Status=="active"{for _,op:=range row.Operations{connectionOps[op]=row.ReviewDigest}}}}
  }
- for _,op:=range ops{if connectionOps!=nil&&!connectionOps[op.Name]{continue};if discovery.Visible(principal,op,ops,connection){out=append(out,op)}}
+ for _,op:=range ops{if connectionOps!=nil{digest,ok:=connectionOps[op.Name];if !ok||digest!=op.ReviewDigest{continue}};if discovery.Visible(principal,op,ops,connection){out=append(out,op)}}
  return out,model.Digest([]any{policy.Version(principal),connection}),true
 }
 func(s *Server) browseCatalog(w http.ResponseWriter,r *http.Request){
