@@ -26,3 +26,6 @@ func WaitRetry(ctx context.Context,attempt,retries int,delay time.Duration)bool{
  timer:=time.NewTimer(delay);defer timer.Stop()
  select{case <-ctx.Done():return false;case <-timer.C:return true}
 }
+
+// MalformedResponse records only the fixed classification, not provider data.
+func MalformedResponse(provider string,status int)error{return &ProviderError{provider,"malformed_response",status}}

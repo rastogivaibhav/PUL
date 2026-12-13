@@ -98,7 +98,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  err=s.st.ClaimApproval(a,next,rec)
  s.appMutation.Unlock()
  if err!=nil{write(w,409,map[string]string{"error":"approval claim failed; no dispatch"});return}
- res,code:=s.invokeConnector(r.Context(),c,req,op,dec,a.ReceiptID,now,"approved")
+ res,code:=s.invokeConnector(r.Context(),c,req,op,dec,a.ReceiptID,now,"approved",version)
  if final,ok:=s.st.GetReceipt(a.ReceiptID);ok{
   if res.Status==model.ExecCompleted||res.Status==model.ExecSimulated{next.Status="executed"}else if res.Status==model.ExecUncertain{next.Status="uncertain"}else{next.Status="failed_after_approval"}
   if err:=s.st.UpdateApprovalAndReceipt(next,final);err!=nil{res=uncertain(a.ReceiptID,req.Mode);code=503}

@@ -25,7 +25,7 @@ func Project(op model.Operation, outcome string, output map[string]any) (Observa
  if op.Name=="" || op.ExecutionMode!="native" {return Observation{},ErrInvalid}
  o:=Observation{Version:1,ContractDigest:model.Digest(op),Outcome:outcome}
  switch outcome {
- case "timeout","rate_limited","provider_error":
+ case "timeout","rate_limited","provider_error","malformed_response":
   if len(output)!=0{return Observation{},ErrInvalid}
  case "success":
   if value,ok:=output["count"];ok{

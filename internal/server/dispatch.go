@@ -41,16 +41,16 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  if !ok{s.appMutation.Unlock();return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","application unavailable",nil,started,approval,403)}
  dec=policy.EvaluateRequest(app,op,req,s.reg.Operations())
  if dec.Decision!="allow"||dec.ApprovalRequired{s.appMutation.Unlock();return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","policy changed; resubmit request",nil,started,approval,403)}
- c,_,err:=s.resolveConnector(ctx,req,op,app)
+ c,binding,err:=s.resolveConnector(ctx,req,op,app)
  if err!=nil{s.appMutation.Unlock();if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","reauth_required",nil,started,approval,409)};return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,approval,403)}
  rec:=s.buildReceipt(id,req,op,dec,model.ExecInProgress,"","",started,approval)
  rec.PolicyVersion=policy.Version(app);rec.ProviderEffect="attempted_unknown"
  err=s.st.SaveReceipt(rec)
  s.appMutation.Unlock()
  if err!=nil{if errors.Is(err,model.ErrEvidenceQuota){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"execution evidence quota reached"},507};return model.ExecutionResult{Status:model.ExecFailed,ReceiptID:id,ExecutionID:id,ProviderEffect:"not_attempted",Error:"dispatch intent persistence failed"},500}
- return s.invokeConnector(ctx,c,req,op,dec,id,started,approval)
+ return s.invokeConnector(ctx,c,req,op,dec,id,started,approval,binding)
 }
-func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval string)(model.ExecutionResult,int){
+func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval,binding string)(model.ExecutionResult,int){
  out,err:=c.Execute(ctx,req)
  if err!=nil {
   if errors.Is(err,connector.ErrCredentialsMissing){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","credential_missing",nil,started,approval,424)}
@@ -58,7 +58,7 @@ func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req mo
   result,code:=s.finish(req,op,dec,id,model.ExecUncertain,"attempted_unknown","","external outcome uncertain; reconcile before retrying",nil,started,approval,503)
   // Persist only the typed error observation, never assert the provider effect.
   if kind:=recording.ClassifyFailure(err);kind!=""&&result.Status==model.ExecUncertain{
-   if persisted,ok:=s.st.GetReceipt(id);ok&&persisted.ExecutionStatus==model.ExecUncertain{s.captureObservation(req,op,id,kind,nil)}
+   if persisted,ok:=s.st.GetReceipt(id);ok&&persisted.ExecutionStatus==model.ExecUncertain{s.captureObservation(req,op,id,binding,kind,nil)}
   }
   return result,code
  }
@@ -68,13 +68,15 @@ func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req mo
   return s.finish(req,op,dec,id,model.ExecSimulated,"none_simulated","simulation", "",out,started,approval,200)
  }
  result,code:=s.finish(req,op,dec,id,model.ExecCompleted,"confirmed_success",summary(out),"",out,started,approval,200)
- if result.Status==model.ExecCompleted{s.captureObservation(req,op,id,"success",out)}
+ if result.Status==model.ExecCompleted{s.captureObservation(req,op,id,binding,"success",out)}
  return result,code
 }
-func(s *Server) captureObservation(req model.ExecutionRequest,op model.Operation,id,kind string,out map[string]any){
+func(s *Server) captureObservation(req model.ExecutionRequest,op model.Operation,id,binding,kind string,out map[string]any){
  if s.recordings==nil{return}
  s.appMutation.Lock();defer s.appMutation.Unlock()
  app,ok:=s.st.GetApp(req.Caller.App)
- if !ok||policy.EvaluateRequest(app,op,req,s.reg.Operations()).Decision!="allow"||!s.recordings.Allows(app,op,req){return}
- if kind=="success"{_ = s.recordings.Capture(app,op,req,id,out)}else{_ = s.recordings.CaptureFailure(app,op,req,id,kind)}
+ if !ok||!s.recordings.Allows(app,op,req){return}
+ dec:=policy.EvaluateRequest(app,op,req,s.reg.Operations());if dec.Decision!="allow"||dec.ApprovalRequired{return}
+ if s.connections==nil{return};current,err:=s.connections.RecordingBinding(req.Connection,app,op);if err!=nil||current!=binding{return}
+ if kind=="success"{_ = s.recordings.Capture(app,op,req,id,binding,out)}else{_ = s.recordings.CaptureFailure(app,op,req,id,binding,kind)}
 }

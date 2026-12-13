@@ -1,0 +1,38 @@
+name: PUL recorded replay assertion
+description: Assert a sanitised recording against an explicitly configured trusted local PUL runtime
+inputs:
+  endpoint:
+    description: Explicit http://127.0.0.1:port runtime address
+    required: true
+  app:
+    description: Scoped application ID
+    required: true
+  operation:
+    description: Native read operation
+    required: true
+  connection:
+    description: Currently active local named connection
+    required: true
+  request_file:
+    description: Workspace-relative JSON input file; never printed
+    required: true
+  expected:
+    description: success or a fixed fixture failure code
+    required: true
+  expected_count:
+    description: Required expected count for success
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PUL_REPLAY_ENDPOINT: ${{ inputs.endpoint }}
+        PUL_REPLAY_APP: ${{ inputs.app }}
+        PUL_REPLAY_OPERATION: ${{ inputs.operation }}
+        PUL_REPLAY_CONNECTION: ${{ inputs.connection }}
+        PUL_REPLAY_REQUEST_FILE: ${{ inputs.request_file }}
+        PUL_REPLAY_EXPECTED: ${{ inputs.expected }}
+        PUL_REPLAY_EXPECTED_COUNT: ${{ inputs.expected_count }}
+      run: python3 "$GITHUB_ACTION_PATH/assert_replay.py"
