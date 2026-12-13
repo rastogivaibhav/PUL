@@ -10,4 +10,10 @@ python -B scripts/release/native.py
 
 This checks the signature before installation, starts a temporary loopback runtime, creates an app and tests a denied ONS request through the CLI and Python SDK. Expect the native smoke PASS message. A denial without a provider attempt is intentional. A failure after verification may leave the installed application in PREFIX. Keep user data outside it. Run the same installer with the uninstall argument to remove the managed directory only.
 
-For Docker use the separately verified local image archive described in the distribution guide. The scratch image has no Python interpreter. Run the exercise on the host for SDK coverage.
+For Linux amd64 Docker use the separately verified local archive in the [operator guide](F22_OPERATIONS.md). Load it on an isolated daemon and set VERIFIED_IMAGE_ID to the full immutable image ID from that archive. Run this command on the host.
+
+~~~docker-example
+python -B scripts/release/container_smoke.py
+~~~
+
+The exercise starts a read-only, network-isolated container, waits for a healthy runtime and checks a governed denial. It removes the container and its ephemeral profile afterwards. A disposable operator token is visible to daemon administrators during the test. Never use production credentials for this exercise.
