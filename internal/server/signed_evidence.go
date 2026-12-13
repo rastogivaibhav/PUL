@@ -44,13 +44,12 @@ func(s *Server) executionAttestation(w http.ResponseWriter,r *http.Request){
  if !exists||app!=""&&app!=rec.App{write(w,404,map[string]string{"error":"receipt unavailable"});return}
  // Never regenerate a transition attestation at export. Refuse mismatched
  // state and leave independent cryptographic trust validation to verifier.
- var b signedevidence.Bundle
- if len(rec.ExecutionAttestation)==0||len(rec.ExecutionAttestation)>signedevidence.MaxBundleBytes||json.Unmarshal(rec.ExecutionAttestation,&b)!=nil||b.Manifest.Purpose!=signedevidence.ExecutionPurpose||len(b.Receipts)!=1{
+ b,err:=signedevidence.Parse(rec.ExecutionAttestation)
+ if err!=nil||b.Manifest.Purpose!=signedevidence.ExecutionPurpose||len(b.Receipts)!=1{
   write(w,409,map[string]string{"error":"execution attestation unavailable"});return
  }
  expected,_:=json.Marshal(evidenceProjection(s.safeReceipt(rec)));actual,_:=json.Marshal(b.Receipts[0].Receipt)
  if !bytes.Equal(expected,actual){write(w,409,map[string]string{"error":"receipt does not match execution attestation"});return}
- var compact bytes.Buffer
- if json.Compact(&compact,rec.ExecutionAttestation)!=nil{write(w,409,map[string]string{"error":"invalid attestation"});return}
- w.Header().Set("Content-Type","application/json");_,_=w.Write(compact.Bytes())
+ raw,err:=json.Marshal(b);if err!=nil{write(w,409,map[string]string{"error":"invalid attestation"});return}
+ w.Header().Set("Content-Type","application/json");_,_=w.Write(raw)
 }

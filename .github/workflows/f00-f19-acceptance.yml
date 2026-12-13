@@ -425,4 +425,6 @@ jobs:
       - name: Controlled performance measurement (non-race Linux binary)
         run: |
           go test -c -o /tmp/pul-f19-perf ./internal/server
-          /usr/bin/time -v /tmp/pul-f19-perf -test.v -test.run '^TestF19Performance' -test.count=3
+          set -o pipefail
+          /usr/bin/time -v /tmp/pul-f19-perf -test.v -test.run '^TestF19Performance' -test.count=3 2>&1 | tee /tmp/pul-f19-perf.log
+          python3 scripts/ci/f19-performance-gate.py /tmp/pul-f19-perf.log

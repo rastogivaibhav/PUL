@@ -40,7 +40,12 @@ func f19Report(t *testing.T,name string,durations []time.Duration,elapsed time.D
  raw,err:=json.Marshal(report);if err!=nil{t.Fatal(err)};fmt.Println("F19_PERF "+string(raw))
 }
 func TestF19PerformanceSQLite(t *testing.T){
+ f19SQLitePerf(t,false)
+ f19SQLitePerf(t,true)
+}
+func f19SQLitePerf(t *testing.T,signed bool){
  h:=f07Setup(t,"sqlite")
+ if signed{_,priv,err:=ed25519.GenerateKey(rand.Reader);if err!=nil{t.Fatal(err)};signer,err:=signedevidence.NewSigner(priv);if err!=nil{t.Fatal(err)};h.s.EnableEvidenceSigner(signer)}
  // 4 workers, two app scopes, unique idempotency reservations. No HTTP
  // rate-limit bypass in production: this measures the internal durable path.
  const workers=4;const each=16
@@ -51,7 +56,9 @@ func TestF19PerformanceSQLite(t *testing.T){
  }(worker)}
  wg.Wait();elapsed:=time.Since(started)
  if h.c.calls.Load()!=workers*each{t.Fatal("incorrect dispatch count")}
- f19Report(t,"sqlite_contended_two_apps",durations,elapsed,before)
+ workload:="sqlite_contended_two_apps";if signed{workload="sqlite_signed_transitions_two_apps"}
+ f19Report(t,workload,durations,elapsed,before)
+ if signed{return}
  // Signing and independent verification of real scoped export snapshots.
  pub,priv,err:=ed25519.GenerateKey(rand.Reader);if err!=nil{t.Fatal(err)}
  signer,err:=signedevidence.NewSigner(priv);if err!=nil{t.Fatal(err)}

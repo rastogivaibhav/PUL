@@ -101,21 +101,33 @@ func verifySig(pub ed25519.PublicKey,v any,domain,sig string)bool{
 // Reject unknown fields, case aliases, duplicate keys, trailing JSON and
 // noncanonical time representations by comparing the compact encoding to the
 // exact fixed-schema encoding. Whitespace outside strings is immaterial.
+// Parse validates the canonical bounded schema without establishing signer
+// trust. Safe to use when returning a persisted proof from untrusted storage.
+func Parse(raw []byte)(Bundle,error){
+ bad:=errors.New("invalid signed evidence format")
+ if len(raw)==0||len(raw)>MaxBundleBytes{return Bundle{},bad}
+ var b Bundle;d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
+ if d.Decode(&b)!=nil||d.Decode(new(any))!=io.EOF{return Bundle{},bad}
+ var compact bytes.Buffer;if json.Compact(&compact,raw)!=nil{return Bundle{},bad}
+ canonicalJSON,e:=json.Marshal(b);if e!=nil||!bytes.Equal(compact.Bytes(),canonicalJSON){return Bundle{},bad}
+ m:=b.Manifest
+ if m.Version!=1||!oneOf(m.Purpose,purpose,ExecutionPurpose)||!digestPattern.MatchString(m.KeyID)||m.ExportedAt.IsZero()||m.ExportedAt.Location()!=time.UTC||m.Count!=len(b.Receipts)||m.Count>MaxReceipts||len(m.ReceiptDigests)!=m.Count||b.Receipts==nil||m.ReceiptDigests==nil||!(m.Scope=="operator"||digestPattern.MatchString(m.Scope)){return Bundle{},bad}
+ if m.Purpose==ExecutionPurpose&&(m.Count!=1||m.Truncated||m.Scope=="operator"){return Bundle{},bad}
+ if !validSignature(b.Signature){return Bundle{},bad}
+ for i,row:=range b.Receipts{
+  r:=row.Receipt;if !valid(r)||r.CreatedAt.Location()!=time.UTC||r.UpdatedAt.Location()!=time.UTC||i>0&&strings.Compare(b.Receipts[i-1].Receipt.ID,r.ID)>=0||m.Scope!="operator"&&r.Principal!=m.Scope||!validSignature(row.Signature){return Bundle{},bad}
+  data,e:=canonical(row,"pul-signed-receipt-v1");if e!=nil||Digest(data)!=m.ReceiptDigests[i]{return Bundle{},bad}
+ }
+ return b,nil
+}
+func validSignature(s string)bool{
+ raw,e:=base64.RawStdEncoding.Strict().DecodeString(s);return e==nil&&len(raw)==ed25519.SignatureSize&&base64.RawStdEncoding.EncodeToString(raw)==s
+}
 func Verify(raw []byte,trust map[string]ed25519.PublicKey)error{
  bad:=errors.New("invalid or untrusted signed evidence")
- if len(raw)==0||len(raw)>MaxBundleBytes{return bad}
- var b Bundle;d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
- if d.Decode(&b)!=nil||d.Decode(new(any))!=io.EOF{return bad}
- var compact bytes.Buffer;if json.Compact(&compact,raw)!=nil{return bad}
- canonicalJSON,e:=json.Marshal(b);if e!=nil||!bytes.Equal(compact.Bytes(),canonicalJSON){return bad}
- m:=b.Manifest;pub:=trust[m.KeyID]
- if m.Version!=1||!oneOf(m.Purpose,purpose,ExecutionPurpose)||len(pub)!=ed25519.PublicKeySize||KeyID(pub)!=m.KeyID||m.ExportedAt.IsZero()||m.ExportedAt.Location()!=time.UTC||m.Count!=len(b.Receipts)||m.Count>MaxReceipts||len(m.ReceiptDigests)!=m.Count||b.Receipts==nil||m.ReceiptDigests==nil||!(m.Scope=="operator"||digestPattern.MatchString(m.Scope)){return bad}
- if m.Purpose==ExecutionPurpose&&(m.Count!=1||m.Truncated||m.Scope=="operator"){return bad}
- if !verifySig(pub,m,"pul-manifest-v1",b.Signature){return bad}
- for i,row:=range b.Receipts{
-  r:=row.Receipt;if !valid(r)||r.CreatedAt.Location()!=time.UTC||r.UpdatedAt.Location()!=time.UTC||i>0&&strings.Compare(b.Receipts[i-1].Receipt.ID,r.ID)>=0||m.Scope!="operator"&&r.Principal!=m.Scope{return bad}
-  if !verifySig(pub,r,"pul-receipt-v1",row.Signature){return bad}
-  data,e:=canonical(row,"pul-signed-receipt-v1");if e!=nil||Digest(data)!=m.ReceiptDigests[i]{return bad}
- }
+ b,err:=Parse(raw);if err!=nil{return bad}
+ pub:=trust[b.Manifest.KeyID]
+ if len(pub)!=ed25519.PublicKeySize||KeyID(pub)!=b.Manifest.KeyID||!verifySig(pub,b.Manifest,"pul-manifest-v1",b.Signature){return bad}
+ for _,row:=range b.Receipts{if !verifySig(pub,row.Receipt,"pul-receipt-v1",row.Signature){return bad}}
  return nil
 }
