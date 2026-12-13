@@ -35,3 +35,26 @@ func TestF20ReviewedPackTransport(t *testing.T){
  if _,e=c.Execute(context.Background(),req);e==nil||calls!=1{t.Fatal("header injection or invalid dispatch")}
  if _,e=p.Scoped("").Execute(context.Background(),model.ExecutionRequest{Operation:op.Name});e==nil{t.Fatal("unbound connector executable")}
 }
+
+func TestF20ReviewRejectsUnsupportedAuthentication(t *testing.T){
+ for _,security:=range []string{
+  `"security":[{"key":[]}],"components":{"securitySchemes":{"key":{"type":"apiKey","in":"query","name":"api_key"}}},`,
+  `"security":[{"basic":[]}],"components":{"securitySchemes":{"basic":{"type":"http","scheme":"basic"}}},`,
+  `"security":[],`,
+ }{
+  raw:=[]byte(strings.Replace(fixture,`"paths":`,security+`"paths":`,1));m,e:=Generate(raw,"fixture");if e!=nil{continue}
+  if _,e=Review(raw,"fixture",ReviewDigest(m));e==nil{t.Fatal("incompatible auth reviewed")}
+ }
+ raw:=[]byte(strings.Replace(fixture,`"paths":`,`"security":[{"bearer":[]}],"components":{"securitySchemes":{"bearer":{"type":"http","scheme":"bearer"}}},"paths":`,1))
+ m,e:=Generate(raw,"fixture");if e!=nil{t.Fatal(e)};if _,e=Review(raw,"fixture",ReviewDigest(m));e!=nil{t.Fatal("explicit bearer review rejected")}
+ raw=[]byte(strings.Replace(fixture,`"name":"limit"`,`"name":"api_key"`,1));m,e=Generate(raw,"fixture");if e==nil{if _,e=Review(raw,"fixture",ReviewDigest(m));e==nil{t.Fatal("caller authentication parameter reviewed")}}
+}
+func TestF20ProviderCannotEchoBoundBearer(t *testing.T){
+ raw:=[]byte(fixture);m,_:=Generate(raw,"fixture");p,e:=Review(raw,"fixture",ReviewDigest(m));if e!=nil{t.Fatal(e)}
+ c:=p.Scoped("fixture-provider-secret")
+ req:=model.ExecutionRequest{Operation:"api.fixture.getitem",Input:map[string]any{"path":map[string]any{"id":"example"}}}
+ for _,body:=range []string{`{"echo":"fixture-provider-secret"}`,`{"echo":"fixture-provider-\u0073ecret"}`,`{"fixture-provider-secret":true}`}{
+  c.client=&http.Client{Transport:roundTripFunc(func(*http.Request)(*http.Response,error){return &http.Response{StatusCode:200,Body:io.NopCloser(strings.NewReader(body))},nil})}
+  if out,e:=c.Execute(context.Background(),req);e==nil||out!=nil||strings.Contains(e.Error(),"fixture-provider-secret"){t.Fatal("credential echo escaped")}
+ }
+}
