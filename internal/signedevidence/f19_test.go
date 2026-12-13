@@ -39,3 +39,16 @@ func TestF19SignedReceiptAndManifest(t *testing.T){
  if _,err=s.Sign([]Receipt{rec,rec});err==nil{t.Fatal("duplicate receipt accepted")}
  rec.Operation="fixture@example.invalid";if _,err=s.Sign([]Receipt{rec});err==nil{t.Fatal("invalid operation accepted")}
 }
+
+func TestF19StrictHistoryEnvelope(t *testing.T){
+ _,key,_:=ed25519.GenerateKey(rand.Reader);s,_:=NewSigner(key);proof,err:=s.Attest(f19Record());if err!=nil{t.Fatal(err)}
+ raw,_:=json.Marshal(proof);h,err:=InspectHistory([]json.RawMessage{raw});if err!=nil{t.Fatal(err)}
+ encoded,_:=json.Marshal(h)
+ if _,err=ParseHistory(encoded);err!=nil{t.Fatal("valid history rejected")}
+ for _,bad:=range []string{
+  strings.Replace(string(encoded),`"head":`,`"head":"fixture","head":`,1),
+  strings.Replace(string(encoded),`"head":`,`"Head":`,1),
+  strings.Replace(string(encoded),`"head":`,`"extra":true,"head":`,1),
+  string(encoded)+`{}`,
+ }{if _,err=ParseHistory([]byte(bad));err==nil{t.Fatal("ambiguous history accepted")}}
+}

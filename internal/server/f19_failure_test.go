@@ -22,3 +22,17 @@ func TestF19SignerAndTelemetryFailureIsolation(t *testing.T){
  noFixtureLeak(t,w.Body.String())
  if w=h.call("GET","/v1/telemetry","","a");w.Code!=200{t.Fatal("disabled telemetry broke handler")}
 }
+
+type f19PanickingSigner struct{pub ed25519.PublicKey}
+func(s f19PanickingSigner)Public()crypto.PublicKey{return s.pub}
+func(s f19PanickingSigner)Sign(io.Reader,[]byte,crypto.SignerOpts)([]byte,error){panic("fixture-provider-secret")}
+func TestF19PanickingSignerPreservesGovernance(t *testing.T){
+ h:=f07Setup(t,"sqlite")
+ pub,_,_:=ed25519.GenerateKey(rand.Reader);s,e:=signedevidence.NewProviderSigner(f19PanickingSigner{pub});if e!=nil{t.Fatal(e)}
+ h.s.EnableEvidenceSigner(s);h.handler=h.s.Handler()
+ r:=h.run(t,"read","fixture-panic",200)
+ if h.c.calls.Load()!=1{t.Fatal("signing panic altered dispatch")}
+ if w:=h.call("GET","/v1/evidence/attestation/"+r.ReceiptID,"","a");w.Code!=409{t.Fatal("panic fabricated proof")}
+ h.run(t,"deny","fixture-deny",403)
+ if h.c.calls.Load()!=1{t.Fatal("signing panic bypassed denial")}
+}
