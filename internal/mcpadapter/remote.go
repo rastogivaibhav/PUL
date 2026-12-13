@@ -36,22 +36,23 @@ func (l RemoteLimits) validated()(RemoteLimits,error){
  if l.MaxSessions<1||l.MaxSessions>512||l.MaxPerApp<1||l.MaxPerApp>l.MaxSessions||l.MaxConcurrent<1||l.MaxConcurrent>128||l.RequestsPerSecond<1||l.RequestsPerSecond>256||l.IdleTTL<time.Second||l.IdleTTL>5*time.Minute||l.SessionTTL<l.IdleTTL||l.SessionTTL>time.Hour{return l,errors.New("invalid remote limits")}
  return l,nil
 }
-type remoteLease struct{principal,app string;created,last time.Time}
+type remoteLease struct{principal,app string;created,last time.Time;busy bool;server *mcp.Server}
 type remoteBucket struct{window time.Time;requests,inflight int}
 type remoteGateway struct {
  endpoint,host string
  limits RemoteLimits
  mu sync.Mutex
- sessions map[string]remoteLease
+ sessions map[string]*remoteLease
  window time.Time
  requests int
  slots chan struct{}
  // Fixed stripes deliberately share limits on hash collisions. No attacker-controlled map growth.
  buckets [256]remoteBucket
  sdk *mcp.StreamableHTTPHandler
+ stateless *mcp.StreamableHTTPHandler
  handler http.Handler
 }
-type remoteSessionKey struct{}
+type remoteServerKey struct{}
 func validRemoteHost(host string)bool{
  if host==""||len(host)>255||strings.ContainsAny(host,"*/\\?#@ \t\r\n"){return false}
  u,err:=url.Parse("https://"+host);if err!=nil||u.Host!=host||u.Hostname()==""||u.Path!=""||u.User!=nil{return false}
@@ -64,12 +65,14 @@ func NewRemoteHandler(endpoint,host string,limits RemoteLimits)(http.Handler,err
  if !validRemoteHost(host){return nil,errors.New("explicit MCP host required")}
  if _,err:=New(endpoint,"validation","pul_"+strings.Repeat("0",64));err!=nil{return nil,err}
  l,err:=limits.validated();if err!=nil{return nil,err}
- g:=&remoteGateway{endpoint:endpoint,host:host,limits:l,sessions:map[string]remoteLease{},slots:make(chan struct{},l.MaxConcurrent)}
+ g:=&remoteGateway{endpoint:endpoint,host:host,limits:l,sessions:map[string]*remoteLease{},slots:make(chan struct{},l.MaxConcurrent)}
  g.sdk=mcp.NewStreamableHTTPHandler(func(r *http.Request)*mcp.Server{
-  info:=auth.TokenInfoFromContext(r.Context());if info==nil{return nil}
-  a,ok:=info.Extra["adapter"].(*Adapter);id,_:=r.Context().Value(remoteSessionKey{}).(string)
-  if !ok||id==""{return nil};return a.serverForSession(id,true)
+  server,_:=r.Context().Value(remoteServerKey{}).(*mcp.Server);return server
  },&mcp.StreamableHTTPOptions{JSONResponse:true,SessionTimeout:l.IdleTTL,MaxRequestBodyBytes:maxRequest,Logger:slog.New(slog.NewTextHandler(io.Discard,nil))})
+ g.stateless=mcp.NewStreamableHTTPHandler(func(r *http.Request)*mcp.Server{
+  info:=auth.TokenInfoFromContext(r.Context());if info==nil{return nil}
+  a,ok:=info.Extra["adapter"].(*Adapter);if !ok{return nil};return a.statelessServer()
+ },&mcp.StreamableHTTPOptions{Stateless:true,JSONResponse:true,PropagateRequestCancellation:true,MaxRequestBodyBytes:maxRequest,Logger:slog.New(slog.NewTextHandler(io.Discard,nil))})
  g.handler=auth.RequireBearerToken(g.verify,&auth.RequireBearerTokenOptions{AllowMissingExpiration:true})(http.HandlerFunc(g.authorized))
  return g,nil
 }
@@ -105,38 +108,69 @@ func(g *remoteGateway) authorized(w http.ResponseWriter,r *http.Request){
  info:=auth.TokenInfoFromContext(r.Context());if info==nil{http.Error(w,"authentication required",401);return}
  app:=remoteApp(r);id:=r.Header.Get("Mcp-Session-Id")
  release,ok:=g.admitApp(app);if !ok{w.Header().Set("Retry-After","1");http.Error(w,"application admission limit",429);return};defer release()
- if version:=r.Header.Get("MCP-Protocol-Version");version!=""&&version!="2025-11-25"{http.Error(w,"unsupported protocol revision",400);return}
+ version:=r.Header.Get("MCP-Protocol-Version")
+ if version!=""&&version!="2025-11-25"&&version!="2026-07-28"{http.Error(w,"unsupported protocol revision",400);return}
+ modern:=version=="2026-07-28"
+ if modern&&(id!=""||r.Method!="POST"){http.Error(w,"stateless requests cannot carry a session",400);return}
  method:=""
  if r.Method=="POST"{
   media,_,err:=mime.ParseMediaType(r.Header.Get("Content-Type"));if err!=nil||media!="application/json"{http.Error(w,"JSON content type required",415);return}
   raw,err:=io.ReadAll(http.MaxBytesReader(w,r.Body,maxRequest));if err!=nil{http.Error(w,"invalid or oversized request",413);return}
   _=r.Body.Close();obj,err:=strictObject(raw);if err!=nil{http.Error(w,"invalid JSON request",400);return}
   method,_=obj["method"].(string);if obj["jsonrpc"]!="2.0"{http.Error(w,"invalid protocol",400);return}
-  switch method{case "initialize","notifications/initialized","ping","tools/list","tools/call","notifications/cancelled":default:http.Error(w,"method unavailable",400);return}
+  if modern{switch method{case "server/discover","ping","tools/list","tools/call":default:http.Error(w,"stateless method unavailable",400);return}}else{switch method{case "initialize","notifications/initialized","ping","tools/list","tools/call","notifications/cancelled":default:http.Error(w,"method unavailable",400);return}}
   if method=="initialize"{params,ok:=obj["params"].(map[string]any);if !ok||params["protocolVersion"]!="2025-11-25"{http.Error(w,"unsupported protocol revision",400);return}}
+  if params,ok:=obj["params"].(map[string]any);ok{if meta,ok:=params["_meta"].(map[string]any);ok{if v,exists:=meta["io.modelcontextprotocol/protocolVersion"];exists&&v!=version{http.Error(w,"protocol metadata mismatch",400);return}}}
   r.Body=io.NopCloser(bytes.NewReader(raw));r.ContentLength=int64(len(raw))
  }else if id==""||r.ContentLength!=0{http.Error(w,"invalid session termination",400);return}
+ if modern{g.stateless.ServeHTTP(w,r);return}
  now:=time.Now()
+ // Expired idle leases are removed and their actual SDK sessions closed. Busy
+ // leases remain counted and reject new requests until their current call ends.
+ g.expire(now)
  g.mu.Lock()
- for k,v:=range g.sessions{if now.Sub(v.last)>=g.limits.IdleTTL||now.Sub(v.created)>=g.limits.SessionTTL{delete(g.sessions,k)}}
  if id==""{
   if method!="initialize"{g.mu.Unlock();http.Error(w,"initialization required",400);return}
   n:=0;for _,v:=range g.sessions{if v.app==app{n++}}
   if len(g.sessions)>=g.limits.MaxSessions||n>=g.limits.MaxPerApp{g.mu.Unlock();w.Header().Set("Retry-After","1");http.Error(w,"session limit",429);return}
   id=model.GenerateToken()
-  g.sessions[id]=remoteLease{principal:info.UserID,app:app,created:now,last:now}
+  a,ok:=info.Extra["adapter"].(*Adapter);if !ok{g.mu.Unlock();http.Error(w,"authentication unavailable",401);return}
+  lease:=&remoteLease{principal:info.UserID,app:app,created:now,last:now,busy:true,server:a.serverForSession(id,true)}
+  g.sessions[id]=lease
   g.mu.Unlock()
-  // The SDK receives the assigned random ID only for the new session.
-  g.sdk.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),remoteSessionKey{},id)))
-  if w.Header().Get("Mcp-Session-Id")!=id{g.mu.Lock();delete(g.sessions,id);g.mu.Unlock()}
+  g.sdk.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),remoteServerKey{},lease.server)))
+  g.finishLease(id,lease,w.Header().Get("Mcp-Session-Id")!=id)
   return
  }
  lease,ok:=g.sessions[id]
- if !ok||lease.principal!=info.UserID||lease.app!=app{g.mu.Unlock();http.Error(w,"session unavailable",404);return}
+ if !ok||lease.principal!=info.UserID||lease.app!=app||g.expired(lease,now){g.mu.Unlock();http.Error(w,"session unavailable",404);return}
+ if lease.busy{g.mu.Unlock();w.Header().Set("Retry-After","1");http.Error(w,"session request in progress",409);return}
  if method=="initialize"{g.mu.Unlock();http.Error(w,"session already initialized",400);return}
- lease.last=now;g.sessions[id]=lease;g.mu.Unlock()
+ lease.busy=true;g.mu.Unlock()
+ // Serialize each legacy session, including termination, while allowing
+ // independent sessions and stateless calls to execute concurrently.
  g.sdk.ServeHTTP(w,r)
- if r.Method=="DELETE"{g.mu.Lock();delete(g.sessions,id);g.mu.Unlock()}
+ g.finishLease(id,lease,r.Method=="DELETE")
+}
+func(g *remoteGateway) expired(l *remoteLease,now time.Time)bool{
+ return now.Sub(l.created)>=g.limits.SessionTTL||(!l.busy&&now.Sub(l.last)>=g.limits.IdleTTL)
+}
+func closeRemoteServer(s *mcp.Server){
+ if s!=nil{for session:=range s.Sessions(){_ = session.Close()}}
+}
+func(g *remoteGateway) expire(now time.Time){
+ var closed []*mcp.Server
+ g.mu.Lock()
+ for id,l:=range g.sessions{if !l.busy&&g.expired(l,now){delete(g.sessions,id);closed=append(closed,l.server)}}
+ g.mu.Unlock()
+ for _,s:=range closed{closeRemoteServer(s)}
+}
+func(g *remoteGateway) finishLease(id string,l *remoteLease,remove bool){
+ g.mu.Lock()
+ l.busy=false;l.last=time.Now()
+ if remove||g.expired(l,l.last){delete(g.sessions,id);remove=true}
+ g.mu.Unlock()
+ if remove{closeRemoteServer(l.server)}
 }
 
 func(g *remoteGateway) admitApp(app string)(func(),bool){
