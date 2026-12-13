@@ -95,3 +95,20 @@ func TestF21ConcurrentReplayOnlyOneAdmission(t *testing.T){
  for i:=0;i<32;i++{wg.Add(1);go func(){defer wg.Done();_,e:=right.respond(req,now);results<-e==nil}()}
  wg.Wait();close(results);count:=0;for ok:=range results{if ok{count++}};if count!=1{t.Fatal("concurrent replay admitted")}
 }
+
+func TestF21RejectUntrustedExpiredAndWrongAudience(t *testing.T){
+ a,b,c:=fixtureKey(t),fixtureKey(t),fixtureKey(t);now:=time.Now().UTC()
+ pa:=fixturePeer(a,"https://a.example.com",now.Add(time.Hour))
+ pb:=fixturePeer(b,"https://b.example.com",now.Add(time.Hour))
+ pc:=fixturePeer(c,"https://c.example.com",now.Add(time.Hour))
+ left,_:=New(a,[]Peer{pb,pc},nil);right,_:=New(b,[]Peer{pa},nil);rogue,_:=New(c,[]Peer{pb},nil)
+ req,e:=rogue.challenge(pb.ID,now);if e!=nil{t.Fatal(e)}
+ if _,e=right.respond(req,now);e==nil{t.Fatal("unknown peer admitted")}
+ req,e=left.challenge(pc.ID,now);if e!=nil{t.Fatal(e)}
+ if _,e=right.respond(req,now);e==nil{t.Fatal("wrong audience admitted")}
+ req,e=left.challenge(pb.ID,now);if e!=nil{t.Fatal(e)}
+ if _,e=right.respond(req,now.Add(31*time.Second));e==nil{t.Fatal("expired challenge admitted")}
+ tampered:=req;tampered.Payload.Nonce="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ if _,e=right.respond(tampered,now);e==nil{t.Fatal("tampered challenge admitted")}
+ if _,e=right.respond(req,now);e!=nil{t.Fatal("invalid requests consumed valid challenge")}
+}
