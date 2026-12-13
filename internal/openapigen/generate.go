@@ -46,7 +46,7 @@ func readValue(d *json.Decoder,depth int,nodes *int)(any,error){
  tok,e:=d.Token();if e!=nil{return nil,bad}
  switch tok{
  case json.Delim('{'):
-  m:=object{};for d.More(){k,e:=d.Token();if e!=nil{return nil,bad};key,ok:=k.(string);if !ok||len(key)>256||key=="$ref"||key=="$dynamicRef"||key=="$recursiveRef"{return nil,bad};if _,ok=m[key];ok{return nil,bad};v,e:=readValue(d,depth+1,nodes);if e!=nil{return nil,bad};m[key]=v};end,e:=d.Token();if e!=nil||end!=json.Delim('}'){return nil,bad};return m,nil
+  m:=object{};for d.More(){k,e:=d.Token();if e!=nil{return nil,bad};key,ok:=k.(string);if !ok||len(key)>256||key=="$dynamicRef"||key=="$recursiveRef"{return nil,bad};if _,ok=m[key];ok{return nil,bad};v,e:=readValue(d,depth+1,nodes);if e!=nil{return nil,bad};m[key]=v};end,e:=d.Token();if e!=nil||end!=json.Delim('}'){return nil,bad};return m,nil
  case json.Delim('['):
   a:=[]any{};for d.More(){v,e:=readValue(d,depth+1,nodes);if e!=nil{return nil,bad};a=append(a,v)};end,e:=d.Token();if e!=nil||end!=json.Delim(']'){return nil,bad};return a,nil
  default:return tok,nil
@@ -138,7 +138,7 @@ func inputs(shared map[string]parameter,op object,vars map[string]bool)(object,[
 func Generate(raw []byte,provider string)(pack.Manifest,error){
  empty:=pack.Manifest{}
  if !providerName.MatchString(provider){return empty,bad}
- root,e:=decode(raw);if e!=nil||!version.MatchString(text(root["openapi"])){return empty,bad}
+ root,e:=decodeSpecification(raw);if e!=nil||!version.MatchString(text(root["openapi"])){return empty,bad}
  if _,ok:=root["webhooks"];ok{return empty,bad}
  server,host,e:=fixedServer(root);if e!=nil{return empty,e}
  paths,ok:=root["paths"].(object);if !ok||len(paths)==0||len(paths)>MaxOperations{return empty,bad}
@@ -165,6 +165,7 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
   }
  }
  if len(m.Operations)==0||len(pack.Validate(m))!=0{return empty,bad}
+ encoded,e:=json.Marshal(m);if e!=nil||len(encoded)>MaxInput{return empty,bad}
  sort.Slice(m.Operations,func(i,j int)bool{return m.Operations[i].Operation.Name<m.Operations[j].Operation.Name})
  return m,nil
 }
