@@ -40,7 +40,7 @@ def summarize(rows):
                 within_5m=fast, returned=returned, paid=paid, feedback=dict(feedback))
 
 
-def evidence_files(stage, binary, info, commit, target, version, source, workflow):
+def evidence_files(stage, binary, info, commit, target, version, source, workflow, timestamp, ldflags):
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     components = []
     for line in info.splitlines():
@@ -63,7 +63,8 @@ def evidence_files(stage, binary, info, commit, target, version, source, workflo
     provenance = dict(commit=commit, target=target, go=go, sha256=digest,
                       workflow=workflow, goSumSHA256=sha(source/"go.sum"), rebuild="fresh-clone",
                       sbomSHA256=sha(bom), version=version, cgo=False,
-                      flags=["-trimpath", "-buildvcs=false", "-mod=readonly", "-ldflags=-buildid="])
+                      timestamp=timestamp, clean=True, preview=True,
+                      flags=["-trimpath", "-buildvcs=false", "-mod=readonly", ldflags])
     (stage / "provenance.json").write_text(json.dumps(provenance, sort_keys=True))
 
 

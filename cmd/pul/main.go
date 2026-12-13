@@ -182,6 +182,10 @@ Live connector env examples:
   PUL_REST_ALLOWLIST comma-separated host allowlist for api.rest.*`)
 }
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "version" || os.Args[1] == "--version") {
+		printVersion()
+		return
+	}
 	if len(os.Args) < 2 {
 		usage()
 		return

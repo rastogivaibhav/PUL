@@ -1,6 +1,7 @@
 """Controlled F22 build qualification. No registry, publication or production key."""
 import argparse
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -43,6 +44,10 @@ def main():
     if run("go", "env", "GOHOSTOS", "GOHOSTARCH", cwd=root, env=env).split() != ["linux", "amd64"]:
         raise SystemExit("controlled release gate requires linux/amd64 builder")
     run("go", "mod", "verify", cwd=root, env=env)
+    timestamp = run("git", "show", "-s", "--format=%ct", args.commit, cwd=root)
+    ldflags = (f"-ldflags=-buildid= -X main.buildVersion={args.version} "
+               f"-X main.buildCommit={args.commit} -X main.buildTime={timestamp}")
+    manifest = []
     out.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(prefix="pul-release-") as work:
         work = pathlib.Path(work)
@@ -53,7 +58,7 @@ def main():
         def build(target, path, rebuild=False):
             goos, goarch = target.split("-")
             actual = dict(env, GOOS=goos, GOARCH=goarch)
-            cmd = ["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "-ldflags=-buildid=", "-o", str(path)]
+            cmd = ["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", ldflags, "-o", str(path)]
             if rebuild:
                 cmd.append("-a")
             if rebuild:
@@ -77,6 +82,12 @@ def main():
             (stage / name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(root / name, stage / name)
         shutil.copytree(root / "pul-integrations", stage / "pul-integrations")
+        for source, dest in ((root, stage), (fresh, fresh)):
+            shutil.copyfile(source/"tests/cli/f09_smoke.py", dest/"f09_smoke.py")
+            shutil.copyfile(source/"docs/F22_PREVIEW.md", dest/"INSTALL.md")
+        if (root/"LICENSE").exists():
+            shutil.copyfile(root/"LICENSE", stage/"LICENSE")
+        shutil.copyfile(root/"scripts/release/install.py", out/"install.py")
         for target in TARGETS:
             binary = host if target == "linux-amd64" else work / ("pul-" + target)
             if binary != host:
@@ -87,7 +98,7 @@ def main():
             if binary.read_bytes() != second.read_bytes():
                 raise RuntimeError("target binary rebuild mismatch: " + target)
             info = run("go", "version", "-m", str(binary), cwd=root, env=env)
-            evidence_files(stage, binary, info, args.commit, target, args.version, root, workflow)
+            evidence_files(stage, binary, info, args.commit, target, args.version, root, workflow, timestamp, ldflags)
             archive = out / ("pul-" + args.version + "-" + target + ".zip")
             proof = archive.with_suffix(".zip.sig.json")
             meta = [args.version, args.commit, target]
@@ -96,15 +107,20 @@ def main():
             run(str(rebuilt), "release", "verify", *meta, str(archive), str(proof), str(public), cwd=root, env=env)
             repeated = work / (target + "-repeated.zip")
             evidence_files(fresh, second, run("go", "version", "-m", str(second), cwd=fresh, env=env),
-                           args.commit, target, args.version, fresh, workflow)
+                           args.commit, target, args.version, fresh, workflow, timestamp, ldflags)
             run(str(rebuilt), "release", "bundle-evidence", *meta, str(second), str(fresh), str(repeated), cwd=fresh, env=env)
             if repeated.read_bytes() != archive.read_bytes():
                 raise RuntimeError("target release archive rebuild mismatch: " + target)
+            manifest.append(dict(name=archive.name, target=target,
+                                 sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+                                 provenance=json.loads((stage/"provenance.json").read_bytes())))
             if target.startswith("linux-"):
                 context = work / ("context-"+target)
                 verified_tree(archive, args.commit, args.version, rebuilt, public, proof, context, target)
                 qualify(root,work,context,target.split("-")[1],args.commit,args.version,workflow)
             if binary == host:
+                subprocess.run([sys.executable, "-B", root/"tests/cli/f22_preview.py",
+                                archive, args.version, args.commit], cwd=root, env=env, check=True)
                 # Extract only the already verified fixed executable member.
                 installed = work / "installed-pul"
                 with zipfile.ZipFile(archive) as zf, installed.open("xb") as dst:
@@ -116,6 +132,9 @@ def main():
         subprocess.run(["python3", "-B", root / "tests/cli/f22_distribution.py", out,
                         args.commit, args.version, rebuilt], cwd=root, env=env, check=True)
         subprocess.run(["docker","image","rm","pul:f22-ci"],check=True)
+    (out/"manifest.json").write_text(json.dumps(dict(version=args.version, commit=args.commit,
+        artifacts=manifest, installerSHA256=hashlib.sha256((out/"install.py").read_bytes()).hexdigest()),
+        sort_keys=True, indent=2))
     with (out/"SHA256SUMS").open("x") as checksums:
         for item in sorted(out.iterdir()):
             if item.name != "SHA256SUMS":
