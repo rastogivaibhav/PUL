@@ -24,3 +24,31 @@ func TestF19ScopedSignedExport(t *testing.T){
  if w=h.call("GET",path,"","");w.Code!=401{t.Fatal("anonymous signed export")}
  if h.c.calls.Load()!=1{t.Fatal("export dispatched provider")}
 }
+
+func TestF19PersistedExecutionAttestation(t *testing.T){
+ for _,mode:=range []string{"sqlite","file"}{t.Run(mode,func(t *testing.T){
+  h:=f07Setup(t,mode);pub,priv,err:=ed25519.GenerateKey(rand.Reader);if err!=nil{t.Fatal(err)}
+  signer,err:=signedevidence.NewSigner(priv);if err!=nil{t.Fatal(err)}
+  h.s.EnableEvidenceSigner(signer);h.handler=h.s.Handler()
+  r:=h.run(t,"read","attested",200)
+  path:="/v1/evidence/attestation/"+r.ReceiptID
+  w:=h.call("GET",path,"","a");if w.Code!=200{t.Fatal("execution attestation absent",w.Code)}
+  trust:=map[string]ed25519.PublicKey{signedevidence.KeyID(pub):pub}
+  if err=signedevidence.Verify(w.Body.Bytes(),trust);err!=nil{t.Fatal("attestation invalid",err)}
+  var b signedevidence.Bundle;if json.Unmarshal(w.Body.Bytes(),&b)!=nil||b.Manifest.Purpose!=signedevidence.ExecutionPurpose||len(b.Receipts)!=1{t.Fatal("not execution-time attestation")}
+  noFixtureLeak(t,w.Body.String())
+  if w=h.call("GET",path,"","b");w.Code!=404{t.Fatal("foreign attestation disclosed")}
+  _,newPriv,_:=ed25519.GenerateKey(rand.Reader);rotated,_:=signedevidence.NewSigner(newPriv);h.s.EnableEvidenceSigner(rotated)
+  if w=h.call("GET",path,"","a");w.Code!=200||signedevidence.Verify(w.Body.Bytes(),trust)!=nil{t.Fatal("rotation changed historical proof")}
+  rec,ok:=h.st.GetReceipt(r.ReceiptID);if !ok{t.Fatal("receipt missing")}
+  rec.ProviderEffect="attempted_unknown";if err=h.st.SaveReceipt(rec);err!=nil{t.Fatal(err)}
+  if w=h.call("GET",path,"","a");w.Code!=409{t.Fatal("tampered state returned as matching attestation")}
+  pending:=h.run(t,"write","approval-attested",202)
+  if w=h.call("GET","/v1/evidence/attestation/"+pending.ReceiptID,"","a");w.Code!=200{t.Fatal("pending attestation absent")}
+  if w=h.call("POST","/v1/approvals/"+pending.ApprovalID+"/approve","{}","admin");w.Code!=200{t.Fatal("approval failed",w.Code)}
+  if w=h.call("GET","/v1/evidence/attestation/"+pending.ReceiptID,"","a");w.Code!=200{t.Fatal("approved terminal attestation absent")}
+  newPub:=newPriv.Public().(ed25519.PublicKey);trust[signedevidence.KeyID(newPub)]=newPub
+  if err=signedevidence.Verify(w.Body.Bytes(),trust);err!=nil{t.Fatal("terminal proof invalid",err)}
+  if json.Unmarshal(w.Body.Bytes(),&b)!=nil||b.Receipts[0].Receipt.Status!="completed"||b.Receipts[0].Receipt.ApprovalStatus!="approved"{t.Fatal("terminal proof not bound")}
+ })}
+}
