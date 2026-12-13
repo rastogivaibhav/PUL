@@ -442,7 +442,7 @@ func (s *Server) executeWithIdempotency(ctx context.Context, req model.Execution
  defer func(){s.telemetry.RecordContext(ctx,req.Caller.App,result.ReceiptID,"execution",string(result.Status),started,time.Now())}()
 	receiptID := ""
 	if req.IdempotencyKey != "" {
-		receiptID = fmt.Sprintf("rec_%d", time.Now().UnixNano())
+		receiptID = executionReceiptIDs.next(time.Now().UnixNano())
 		requestHash := model.RequestFingerprint(req)
 		rec, exists, err := s.st.ReserveIdempotency(req.Caller.App, req.IdempotencyKey, receiptID, req.Operation, requestHash)
 		if err != nil {
@@ -496,7 +496,7 @@ func (s *Server) authorizeExecution(r *http.Request, appID string) (bool, string
 func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest, forcedApprovalStatus string, started time.Time, existingReceiptID string) (model.ExecutionResult, int) {
 	receiptID := existingReceiptID
 	if receiptID == "" {
-		receiptID = fmt.Sprintf("rec_%d", time.Now().UnixNano())
+		receiptID = executionReceiptIDs.next(time.Now().UnixNano())
 	}
 	op, ok := findOp(s.reg.Operations(), req.Operation)
 	if !ok {
