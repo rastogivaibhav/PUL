@@ -36,7 +36,7 @@ func (l RemoteLimits) validated()(RemoteLimits,error){
  if l.MaxSessions<1||l.MaxSessions>512||l.MaxPerApp<1||l.MaxPerApp>l.MaxSessions||l.MaxConcurrent<1||l.MaxConcurrent>128||l.RequestsPerSecond<1||l.RequestsPerSecond>256||l.IdleTTL<time.Second||l.IdleTTL>5*time.Minute||l.SessionTTL<l.IdleTTL||l.SessionTTL>time.Hour{return l,errors.New("invalid remote limits")}
  return l,nil
 }
-type remoteLease struct{principal,app string;created,last time.Time;busy bool;server *mcp.Server}
+type remoteLease struct{principal,app string;created,last,credentialExpiry time.Time;busy bool;server *mcp.Server;timer *time.Timer;timerGeneration uint64}
 type remoteBucket struct{window time.Time;requests,inflight int}
 type remoteGateway struct {
  endpoint,host string
@@ -150,25 +150,27 @@ func(g *remoteGateway) authorized(w http.ResponseWriter,r *http.Request){
   if len(g.sessions)>=g.limits.MaxSessions||n>=g.limits.MaxPerApp{g.mu.Unlock();w.Header().Set("Retry-After","1");http.Error(w,"session limit",429);return}
   id=model.GenerateToken()
   a,ok:=info.Extra["adapter"].(*Adapter);if !ok{g.mu.Unlock();http.Error(w,"authentication unavailable",401);return}
-  lease:=&remoteLease{principal:info.UserID,app:app,created:now,last:now,busy:true,server:a.serverForSession(id,true)}
+  lease:=&remoteLease{principal:info.UserID,app:app,created:now,last:now,credentialExpiry:info.Expiration,busy:true,server:a.serverForSession(id,true)}
   g.sessions[id]=lease
   g.mu.Unlock()
+  remove:=true;defer func(){g.finishLease(id,lease,remove)}()
   g.sdk.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),remoteServerKey{},lease.server)))
-  g.finishLease(id,lease,w.Header().Get("Mcp-Session-Id")!=id)
+  remove=w.Header().Get("Mcp-Session-Id")!=id
   return
  }
  lease,ok:=g.sessions[id]
  if !ok||lease.principal!=info.UserID||lease.app!=app||g.expired(lease,now){g.mu.Unlock();http.Error(w,"session unavailable",404);return}
  if lease.busy{g.mu.Unlock();w.Header().Set("Retry-After","1");http.Error(w,"session request in progress",409);return}
  if method=="initialize"{g.mu.Unlock();http.Error(w,"session already initialized",400);return}
- lease.busy=true;g.mu.Unlock()
+ lease.busy=true;g.stopLeaseTimerLocked(lease);g.mu.Unlock()
  // Serialize each legacy session, including termination, while allowing
  // independent sessions and stateless calls to execute concurrently.
+ remove:=true;defer func(){g.finishLease(id,lease,remove)}()
  g.sdk.ServeHTTP(w,r)
- g.finishLease(id,lease,r.Method=="DELETE")
+ remove=r.Method=="DELETE"
 }
 func(g *remoteGateway) expired(l *remoteLease,now time.Time)bool{
- return now.Sub(l.created)>=g.limits.SessionTTL||(!l.busy&&now.Sub(l.last)>=g.limits.IdleTTL)
+ return (!l.credentialExpiry.IsZero()&&!now.Before(l.credentialExpiry))||now.Sub(l.created)>=g.limits.SessionTTL||(!l.busy&&now.Sub(l.last)>=g.limits.IdleTTL)
 }
 func closeRemoteServer(s *mcp.Server){
  if s!=nil{for session:=range s.Sessions(){_ = session.Close()}}
@@ -176,14 +178,14 @@ func closeRemoteServer(s *mcp.Server){
 func(g *remoteGateway) expire(now time.Time){
  var closed []*mcp.Server
  g.mu.Lock()
- for id,l:=range g.sessions{if !l.busy&&g.expired(l,now){delete(g.sessions,id);closed=append(closed,l.server)}}
+ for id,l:=range g.sessions{if !l.busy&&g.expired(l,now){g.stopLeaseTimerLocked(l);delete(g.sessions,id);closed=append(closed,l.server)}}
  g.mu.Unlock()
  for _,s:=range closed{closeRemoteServer(s)}
 }
 func(g *remoteGateway) finishLease(id string,l *remoteLease,remove bool){
  g.mu.Lock()
  l.busy=false;l.last=time.Now()
- if remove||g.expired(l,l.last){delete(g.sessions,id);remove=true}
+ if remove||g.expired(l,l.last){g.stopLeaseTimerLocked(l);delete(g.sessions,id);remove=true}else{g.scheduleLeaseLocked(id,l)}
  g.mu.Unlock()
  if remove{closeRemoteServer(l.server)}
 }
@@ -195,4 +197,26 @@ func(g *remoteGateway) admitApp(app string)(func(),bool){
  if bucket.requests>=g.limits.AppRequestsPerSecond||bucket.inflight>=g.limits.MaxAppConcurrent{return nil,false}
  bucket.requests++;bucket.inflight++
  return func(){g.mu.Lock();g.buckets[index].inflight--;g.mu.Unlock()},true
+}
+
+func(g *remoteGateway) stopLeaseTimerLocked(l *remoteLease){
+ l.timerGeneration++
+ if l.timer!=nil{l.timer.Stop();l.timer=nil}
+}
+// One timer per bounded lease; generation prevents stopped timer callbacks
+// from racing a subsequent admission. No idle client traffic is required.
+func(g *remoteGateway) scheduleLeaseLocked(id string,l *remoteLease){
+ g.stopLeaseTimerLocked(l)
+ deadline:=l.created.Add(g.limits.SessionTTL)
+ if idle:=l.last.Add(g.limits.IdleTTL);idle.Before(deadline){deadline=idle}
+ if !l.credentialExpiry.IsZero()&&l.credentialExpiry.Before(deadline){deadline=l.credentialExpiry}
+ generation:=l.timerGeneration
+ l.timer=time.AfterFunc(time.Until(deadline),func(){
+  g.mu.Lock()
+  current,ok:=g.sessions[id]
+  if !ok||current!=l||l.busy||generation!=l.timerGeneration{g.mu.Unlock();return}
+  if !g.expired(l,time.Now()){g.scheduleLeaseLocked(id,l);g.mu.Unlock();return}
+  g.stopLeaseTimerLocked(l);delete(g.sessions,id);g.mu.Unlock()
+  closeRemoteServer(l.server)
+ })
 }

@@ -93,7 +93,7 @@ func TestF18LeaseTimerAbsoluteExpiry(t *testing.T){
  g.sessions["lease"]=l;g.finishLease("lease",l,false)
  deadline:=time.Now().Add(time.Second)
  for{g.mu.Lock();_,present:=g.sessions["lease"];g.mu.Unlock();if !present{break};if time.Now().After(deadline){t.Fatal("absolute lease not cleaned without traffic")};time.Sleep(10*time.Millisecond)}
- now=time.Now();l=&remoteLease{created:now,last:now,busy:true,credentialExpiry:now.Add(40*time.Millisecond)};g.sessions["lease"]=l;g.finishLease("lease",l,false)
+ now=time.Now();l=&remoteLease{created:now,last:now,busy:true,credentialExpiry:now.Add(40*time.Millisecond)};g.mu.Lock();g.sessions["lease"]=l;g.mu.Unlock();g.finishLease("lease",l,false)
  deadline=time.Now().Add(time.Second)
  for{g.mu.Lock();_,present:=g.sessions["lease"];g.mu.Unlock();if !present{break};if time.Now().After(deadline){t.Fatal("OAuth expiry not cleaned without traffic")};time.Sleep(10*time.Millisecond)}
 }
