@@ -1,5 +1,4 @@
 """Local image lifecycle. No registry or real signing material."""
-from pathlib import Path
 import os
 import subprocess
 import sys

@@ -1,5 +1,6 @@
 """Controlled F22 build qualification. No registry, publication or production key."""
 import argparse
+import hashlib
 import os
 import pathlib
 import re
@@ -115,6 +116,10 @@ def main():
         subprocess.run(["python3", "-B", root / "tests/cli/f22_distribution.py", out,
                         args.commit, args.version, rebuilt], cwd=root, env=env, check=True)
         subprocess.run(["docker","image","rm","pul:f22-ci"],check=True)
+    with (out/"SHA256SUMS").open("x") as checksums:
+        for item in sorted(out.iterdir()):
+            if item.name != "SHA256SUMS":
+                checksums.write(hashlib.sha256(item.read_bytes()).hexdigest()+"  "+item.name+"\n")
     if run("git", "status", "--porcelain", "--untracked-files=all", cwd=root):
         raise RuntimeError("build changed source checkout")
     print("F22 controlled build qualification complete; signatures are CI fixtures only")

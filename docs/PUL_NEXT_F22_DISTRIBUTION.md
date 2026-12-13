@@ -1,5 +1,7 @@
 # Distribution and developer pilots
 
+Start with the [native exercise](F22_START.md) and [offline signing, image and cohort procedures](F22_OPERATIONS.md). The earlier seven-field schema below is retained for historical test context only. Use the current cohort schema for all pilot work.
+
 F22 is a draft. There is no public package, production signing key or published pilot result. The verified F21 base is `aacafcf47111db6a3d99296ebe5f362ce37c17f3` ([acceptance](https://github.com/rastogivaibhav/PUL/actions/runs/49147767034), [regression](https://github.com/rastogivaibhav/PUL/actions/runs/49147767074)).
 
 ## Five-minute offline exercise
@@ -73,7 +75,7 @@ Invite developers individually. Explain the exercise, the seven-day observation 
 Use JSON booleans for installed, activated, returned and paid. Ask which step took longest and whether the developer would use PUL for a second integration. Record only the selected category. Exclude names, contact details, identifiers and free text. Deduplicate manually before export. Process one JSON object per line locally.
 
 ```sh
-python3 scripts/release/distribution.py < "$PRIVATE_OBSERVATIONS"
+python3 scripts/release/cohort.py < "$PRIVATE_OBSERVATIONS"
 ```
 
 Activation rate divides completions by all consenting participants, including failed installs. The five-minute count includes completions up to 300 seconds. Report repeat use only for cohorts with a full seven-day window. An empty cohort has an undefined activation rate. Payment count excludes verbal interest, trials and CI activity. Reconcile payments separately against billing records before making commercial claims. Suppress small cohort breakdowns that could identify participants.

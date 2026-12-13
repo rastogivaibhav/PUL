@@ -106,7 +106,4 @@ def package(archive, commit, version, verifier, key, signature, output, revision
 
 
 if __name__ == "__main__":
-    try:
-        print(json.dumps(summarize(json.loads(line) for line in sys.stdin), sort_keys=True))
-    except ValueError:
-        sys.exit("Invalid pilot input. Check consent and schema.")
+    sys.exit("Use cohort.py with the consent and withdrawal schema in docs/F22_OPERATIONS.md")
