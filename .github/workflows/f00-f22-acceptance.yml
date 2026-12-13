@@ -171,6 +171,8 @@ jobs:
       - run: go build -o ${{ matrix.binary }} ./cmd/pul
       - run: python tests/cli/f09_smoke.py ${{ matrix.binary }}
       - run: python -B tests/cli/f22_native.py ${{ matrix.binary }}
+      - name: Offline SDK and Go-free consumer lifecycle
+        run: python -B tests/cli/f22_first_use.py ${{ matrix.binary }}
       - run: go test -count=1 -v ./internal/server -run '^TestF12Stdio'
         env:
           PUL_REQUIRE_F12_BINARY: 'true'
@@ -480,7 +482,7 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
         with:
           go-version-file: go.mod
-      - run: go test -race -count=1 -v ./internal/release ./cmd/pul -run '^TestF22'
+      - run: go test -race -count=1 -v ./internal/release ./cmd/pul ./internal/server -run '^TestF22'
       - name: Controlled release builds and signature verification
         run: |
           sudo apt-get update -qq

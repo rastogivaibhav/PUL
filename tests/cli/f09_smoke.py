@@ -84,7 +84,8 @@ with tempfile.TemporaryDirectory(prefix="pul-f09-") as work:
                                     role="app", expected=3))
             assert denied["providerEffect"] == "not_attempted"
             if "--sdk" in sys.argv:
-                sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]/"sdk/python"))
+                if pathlib.Path(__file__).resolve().parent.name == "cli":
+                    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]/"sdk/python"))
                 from pul_client import Client
                 client = Client(env["PUL_URL"], "app_smoke", (root/"app.token").read_text().strip())
                 result = client.execute("economics.ons.datasets", "", {}, "f22-first-operation")

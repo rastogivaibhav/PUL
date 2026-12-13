@@ -120,4 +120,6 @@ if __name__ == "__main__":
     else:
         exe = install(Path(e["VERIFIER"]),Path(e["PUBLIC"]),e["PIN"],e["VERSION"],
                       e["COMMIT"],Path(e["ARCHIVE"]),Path(e["PROOF"]),Path(e["PREFIX"]))
-        subprocess.run([sys.executable,"-B",ROOT/"tests/cli/f09_smoke.py",exe,"--sdk"],check=True)
+        bundled = Path(__file__).with_name("f09_smoke.py")
+        smoke = bundled if bundled.is_file() else ROOT/"tests/cli/f09_smoke.py"
+        subprocess.run([sys.executable,"-I","-B",smoke,exe,"--sdk"],check=True)
