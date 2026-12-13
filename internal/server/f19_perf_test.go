@@ -6,6 +6,7 @@ import(
  "crypto/rand"
  "encoding/json"
  "fmt"
+ "errors"
  "net/http"
  "net/http/httptest"
  "runtime"
@@ -45,6 +46,7 @@ func TestF19PerformanceSQLite(t *testing.T){
 }
 func f19SQLitePerf(t *testing.T,signed bool){
  h:=f07Setup(t,"sqlite")
+ h.s.st=&f19DiagnosticStore{StoreAPI:h.st,t:t}
  if signed{_,priv,err:=ed25519.GenerateKey(rand.Reader);if err!=nil{t.Fatal(err)};signer,err:=signedevidence.NewSigner(priv);if err!=nil{t.Fatal(err)};h.s.EnableEvidenceSigner(signer)}
  // 4 workers, two app scopes, unique idempotency reservations. No HTTP
  // rate-limit bypass in production: this measures the internal durable path.
@@ -52,7 +54,7 @@ func f19SQLitePerf(t *testing.T,signed bool){
  durations:=make([]time.Duration,workers*each);var before runtime.MemStats;runtime.ReadMemStats(&before);started:=time.Now()
  var wg sync.WaitGroup
  for worker:=0;worker<workers;worker++{wg.Add(1);go func(i int){defer wg.Done();app:="a";if i%2==1{app="b"}
-  for n:=0;n<each;n++{begin:=time.Now();res,code:=h.s.executeWithIdempotency(context.Background(),model.ExecutionRequest{Operation:"test.evidence.read",Caller:model.Caller{App:app},Input:map[string]any{"value":"fixture"},IdempotencyKey:fmt.Sprintf("perf-%d-%d",i,n)},begin);durations[i*each+n]=time.Since(begin);if code!=200||res.Status!=model.ExecCompleted{t.Errorf("durable workload failed: %d",code)}}
+  for n:=0;n<each;n++{begin:=time.Now();res,code:=h.s.executeWithIdempotency(context.Background(),model.ExecutionRequest{Operation:"test.evidence.read",Caller:model.Caller{App:app},Input:map[string]any{"value":"fixture"},IdempotencyKey:fmt.Sprintf("perf-%d-%d",i,n)},begin);durations[i*each+n]=time.Since(begin);if code!=200||res.Status!=model.ExecCompleted{t.Errorf("durable workload failed: status=%d phase=%s",code,f19FailurePhase(res.Error))}}
  }(worker)}
  wg.Wait();elapsed:=time.Since(started)
  if h.c.calls.Load()!=workers*each{t.Fatal("incorrect dispatch count")}
@@ -100,4 +102,19 @@ func f19RemotePerf(t *testing.T,version string){
  wg.Wait();if h.calls.Load()!=2*each{t.Fatal("incorrect remote dispatch count")}
  f19Report(t,"remote_mcp_"+version,durations,time.Since(started),before)
  for _,app:=range []string{"a","b"}{events:=h.s.telemetry.Snapshot(app,time.Now());links:=map[string]bool{};n:=0;for _,event:=range events{if event.Stage=="execution"{n++;if event.MCPLink==""{t.Fatal("missing native MCP correlation")};links[event.MCPLink]=true}};if n!=each{t.Fatal("missing execution telemetry")};if version=="2025-11-25"&&len(links)!=1||version=="2026-07-28"&&len(links)!=each{t.Fatal("incorrect session or per-request correlation")}}
+}
+
+// Test-only storage diagnostics. Never print SQL, paths, request data,
+// idempotency keys, receipt contents or driver error strings.
+type f19DiagnosticStore struct{StoreAPI;t *testing.T}
+func(d *f19DiagnosticStore)report(phase string,e error){
+ if e==nil{return};var coded interface{Code()int};code:=0;if errors.As(e,&coded){code=coded.Code()}
+ d.t.Errorf("F19 durable storage failure: phase=%s sqlite_extended_code=%d",phase,code)
+}
+func(d *f19DiagnosticStore)ReserveIdempotency(app,key,id,op,hash string)(model.Receipt,bool,error){
+ r,ok,e:=d.StoreAPI.ReserveIdempotency(app,key,id,op,hash);d.report("reservation",e);return r,ok,e
+}
+func(d *f19DiagnosticStore)SaveReceipt(r model.Receipt)error{e:=d.StoreAPI.SaveReceipt(r);d.report("receipt_write",e);return e}
+func f19FailurePhase(message string)string{
+ switch message{case "execution reservation failed":return "reservation";case "dispatch intent persistence failed":return "dispatch_intent";case "execution evidence persistence failed":return "terminal_evidence";default:return "other"}
 }
