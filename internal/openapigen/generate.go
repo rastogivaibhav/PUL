@@ -157,7 +157,7 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
    if seen[name]||len(m.Operations)>=MaxOperations{return empty,bad};seen[name]=true
    if _,ok:=op["responses"].(object);!ok{return empty,bad}
    input,required,e:=inputs(shared,op,vars);if e!=nil{return empty,e}
-   risk:=model.RiskExternalWrite;if method=="get"||method=="head"||method=="options"{risk=model.RiskRead}
+   risk:=model.RiskExternalWrite;if method=="get"||method=="head"||method=="options"{risk=model.RiskRead};if method=="delete"{risk=model.RiskDestructive}
    // No imported text, security scheme, credential or maturity assertion
    // can authorize execution. Security metadata remains review-required.
    def:=model.Operation{Name:name,Domain:"api",Provider:provider,Verb:verb,Risk:risk,ApprovalDefault:model.ApprovalRequired,Description:"Imported OpenAPI operation; review required",InputSchema:input,RequiredInput:required,Maturity:pack.MaturityCatalogImported,ExecutionMode:"catalog_only",Retry:"never",AllowedHosts:[]string{host}}

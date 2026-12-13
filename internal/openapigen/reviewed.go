@@ -4,6 +4,7 @@ import(
  "bytes"
  "context"
  "encoding/json"
+ "encoding/base64"
  "errors"
  "io"
  "net/http"
@@ -24,12 +25,14 @@ func ReviewDigest(m pack.Manifest)string{return model.Digest([]any{"pul-reviewed
 type Reviewed struct{provider,digest,token string;ops []pack.OperationSpec;client *http.Client}
 func Review(raw []byte,provider,expected string)(*Reviewed,error){
  m,e:=Generate(raw,provider);if e!=nil||!connector.ValidReviewDigest(expected)||ReviewDigest(m)!=expected{return nil,reviewError}
+ root,e:=decodeSpecification(raw);if e!=nil||!bearerCompatible(root){return nil,reviewError}
  p:=&Reviewed{provider:provider,digest:expected}
  for _,spec:=range m.Operations{
   // Conservative initial execution subset. No GET body, no ambiguous
   // generated tool name, no automatic auth scheme interpretation.
   if len(spec.Operation.Name)>100||len(strings.NewReplacer("_","_u",".","_d","-","_h").Replace(spec.Operation.Name))+7>128{return nil,reviewError}
   props,_:=spec.Operation.InputSchema["properties"].(map[string]any)
+  for _,location:=range []string{"path","query"}{group,_:=props[location].(map[string]any);fields,_:=group["properties"].(map[string]any);for key:=range fields{if credentialParam(key){return nil,reviewError}}}
   if _,ok:=props["body"];ok&&(spec.Rest.Method=="GET"||spec.Rest.Method=="HEAD"||spec.Rest.Method=="OPTIONS"){return nil,reviewError}
   spec.Operation.ReviewDigest=expected;spec.Operation.Version="legacy-v1";spec.Operation.ExecutionMode="native";spec.Operation.Maturity=pack.MaturityAuthBound;spec.Operation.AuthSchemes=[]string{"operator_bound_bearer"}
   p.ops=append(p.ops,spec)
@@ -67,5 +70,42 @@ func(p *Reviewed)Execute(ctx context.Context,req model.ExecutionRequest)(map[str
  raw,e:=outbound.ReadBounded(resp.Body,64<<10);if e!=nil{return nil,e}
  if resp.StatusCode<200||resp.StatusCode>=300{return nil,connector.HTTPError("reviewed",resp.StatusCode)}
  if resp.StatusCode!=204&&selected.Rest.Method!="HEAD"&&!json.Valid(raw){return nil,errors.New("invalid reviewed provider JSON")}
+ if !safeProviderBody(raw,p.token){return nil,errors.New("reviewed provider response withheld")}
  return map[string]any{"statusCode":resp.StatusCode,"body":string(raw)},nil
+}
+
+func credentialParam(key string)bool{
+ switch strings.NewReplacer("_","","-","",".","").Replace(strings.ToLower(key)){
+ case "authorization","proxyauthorization","token","accesstoken","refreshtoken","apikey","clientsecret","password","secret","credential","bearertoken","cookie","sessiontoken":return true
+ }
+ return false
+}
+func bearerCompatible(root object)bool{
+ components,_:=root["components"].(object);schemes,_:=components["securitySchemes"].(object)
+ check:=func(raw any)bool{
+  a,ok:=raw.([]any);if !ok||len(a)!=1{return false}
+  requirement,ok:=a[0].(object);if !ok||len(requirement)!=1{return false}
+  for name,v:=range requirement{
+   scopes,ok:=v.([]any);if !ok||len(scopes)!=0{return false}
+   scheme,ok:=schemes[name].(object);if !ok||!only(scheme,"type","scheme","bearerFormat","description")||scheme["type"]!="http"||scheme["scheme"]!="bearer"{return false}
+  };return true
+ }
+ if v,ok:=root["security"];ok&&!check(v){return false}
+ paths,_:=root["paths"].(object)
+ for _,item:=range paths{p,_:=item.(object);for _,method:=range []string{"get","post","put","patch","delete","head","options"}{op,_:=p[method].(object);if v,ok:=op["security"];ok&&!check(v){return false}}}
+ return true
+}
+func safeProviderBody(raw []byte,token string)bool{
+ if len(raw)==0{return true}
+ variants:=[]string{token,url.QueryEscape(token),base64.StdEncoding.EncodeToString([]byte(token)),base64.RawStdEncoding.EncodeToString([]byte(token)),base64.RawURLEncoding.EncodeToString([]byte(token))}
+ safe:=func(s string)bool{for _,v:=range variants{if strings.Contains(s,v){return false}};return true}
+ if !safe(string(raw)){return false}
+ var value any;d:=json.NewDecoder(bytes.NewReader(raw));d.UseNumber();if d.Decode(&value)!=nil{return false}
+ count:=0
+ var walk func(any,int)bool
+ walk=func(v any,depth int)bool{
+  count++;if depth>32||count>20000{return false}
+  switch x:=v.(type){case string:return safe(x);case map[string]any:for k,v:=range x{if !safe(k)||!walk(v,depth+1){return false}};case []any:for _,v:=range x{if !walk(v,depth+1){return false}}}
+  return true
+ };return walk(value,0)
 }
