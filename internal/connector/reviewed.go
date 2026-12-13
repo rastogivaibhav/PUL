@@ -59,3 +59,24 @@ func reviewValue(sc map[string]any,v any,depth int,count *int)bool{
  }
  return false
 }
+
+// ReviewedExample is a synthetic shape example, never imported example data
+// or a policy resource. It conveys syntax, not permission to execute.
+func ReviewedExample(op model.Operation)(map[string]any,bool){
+ v,ok:=reviewExample(op.InputSchema,0);if !ok{return nil,false}
+ m,ok:=v.(map[string]any);return m,ok&&ValidateReviewedInput(op,m)==nil
+}
+func reviewExample(sc map[string]any,depth int)(any,bool){
+ if depth>12{return nil,false}
+ switch sc["type"]{
+ case "string":return "example",true
+ case "integer","number":return float64(1),true
+ case "boolean":return true,true
+ case "array":return []any{},true
+ case "object":
+  props,ok:=sc["properties"].(map[string]any);if !ok{return nil,false}
+  var keys []string;switch a:=sc["required"].(type){case []string:keys=a;case []any:for _,v:=range a{k,ok:=v.(string);if !ok{return nil,false};keys=append(keys,k)};default:return nil,false}
+  out:=map[string]any{};for _,k:=range keys{child,ok:=props[k].(map[string]any);if !ok{return nil,false};v,ok:=reviewExample(child,depth+1);if !ok{return nil,false};out[k]=v};return out,true
+ }
+ return nil,false
+}

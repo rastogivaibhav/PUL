@@ -25,7 +25,7 @@ func decodeSpecification(raw []byte)(object,error){
   b,err:=json.Marshal(v);if err!=nil||len(b)>MaxInput{return nil,bad};root,e=decode(b)
  }
  if e!=nil{return nil,bad}
- count:=0;v,e:=expand(root,root,map[string]bool{},0,&count);if e!=nil{return nil,bad}
+ count,budget:=0,MaxInput;v,e:=expand(root,root,map[string]bool{},0,&count,&budget);if e!=nil{return nil,bad}
  m,ok:=v.(object);if !ok{return nil,bad};encoded,e:=json.Marshal(m);if e!=nil||len(encoded)>MaxInput{return nil,bad};return m,nil
 }
 func yamlValue(n *yaml.Node,depth int,count *int)(any,error){
@@ -51,8 +51,8 @@ func yamlValue(n *yaml.Node,depth int,count *int)(any,error){
 }
 // Only exact document-local components are resolved. Never open a file or
 // URL. Bound both expansion depth and total nodes; reject cycles and siblings.
-func expand(root object,v any,stack map[string]bool,depth int,count *int)(any,error){
- *count++;if depth>24||*count>100000{return nil,bad}
+func expand(root object,v any,stack map[string]bool,depth int,count,budget *int)(any,error){
+ *count++;*budget-=8;if depth>24||*count>100000||*budget<0{return nil,bad}
  switch x:=v.(type){
  case object:
   if ref,ok:=x["$ref"];ok{
@@ -60,11 +60,13 @@ func expand(root object,v any,stack map[string]bool,depth int,count *int)(any,er
    parts:=strings.Split(s,"/");if len(parts)!=4||parts[0]!="#"||parts[1]!="components"||!componentName.MatchString(parts[3]){return nil,bad}
    switch parts[2]{case "schemas","parameters","requestBodies","responses":default:return nil,bad}
    comp,ok:=root["components"].(object);if !ok{return nil,bad};group,ok:=comp[parts[2]].(object);if !ok{return nil,bad};target,ok:=group[parts[3]];if !ok{return nil,bad}
-   stack[s]=true;out,e:=expand(root,target,stack,depth+1,count);delete(stack,s);return out,e
+   stack[s]=true;out,e:=expand(root,target,stack,depth+1,count,budget);delete(stack,s);return out,e
   }
-  out:=object{};for k,item:=range x{if k=="$dynamicRef"||k=="$recursiveRef"{return nil,bad};v,e:=expand(root,item,stack,depth+1,count);if e!=nil{return nil,bad};out[k]=v};return out,nil
+  out:=object{};for k,item:=range x{*budget-=len(k)*6;if *budget<0{return nil,bad};if k=="$dynamicRef"||k=="$recursiveRef"{return nil,bad};v,e:=expand(root,item,stack,depth+1,count,budget);if e!=nil{return nil,bad};out[k]=v};return out,nil
  case []any:
-  out:=[]any{};for _,item:=range x{v,e:=expand(root,item,stack,depth+1,count);if e!=nil{return nil,bad};out=append(out,v)};return out,nil
+  out:=[]any{};for _,item:=range x{v,e:=expand(root,item,stack,depth+1,count,budget);if e!=nil{return nil,bad};out=append(out,v)};return out,nil
+ case string:*budget-=len(x)*6;if *budget<0{return nil,bad};return x,nil
+ case json.Number:*budget-=len(x);if *budget<0{return nil,bad};return x,nil
  default:return v,nil
  }
 }

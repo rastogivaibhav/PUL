@@ -42,6 +42,7 @@ var examples=map[string]map[string]any{
  "api.rest.post":{"url":"https://example.com/","body":map[string]any{"example":true}},
 }
 func Example(op model.Operation)(map[string]any,bool){
+ if op.ReviewDigest!=""&&op.ExecutionMode=="native"{return connector.ReviewedExample(op)}
  example,ok:=examples[op.Name];if !ok||op.ExecutionMode!="native"||op.InputSchema==nil{return nil,false}
  raw,_:=json.Marshal(example);var out map[string]any;if json.Unmarshal(raw,&out)!=nil||connector.ValidateInput(op,out)!=nil{return nil,false};return out,true
 }
@@ -55,8 +56,8 @@ func Visible(app model.App,op model.Operation,ops []model.Operation,connection s
  for _,rule:=range app.PolicyRules{
   if rule.Operation!=op.Name||rule.Effect=="deny"{continue}
   conn:=rule.Connection;if connection!=""{if conn!=""&&conn!=connection{continue};conn=connection}
-  in:=map[string]any{};for k,v:=range sample{in[k]=v}
-  for k,v:=range rule.Resources{switch k{case "repository":owner,repo,_:=strings.Cut(v,"/");in["owner"]=owner;in["repo"]=repo;case "channel":in["channel"]=v;case "message":in["message_id"]=v}}
+  in:=map[string]any{};raw,_:=json.Marshal(sample);_ = json.Unmarshal(raw,&in)
+  for k,v:=range rule.Resources{switch k{case "repository":owner,repo,_:=strings.Cut(v,"/");in["owner"]=owner;in["repo"]=repo;case "channel":in["channel"]=v;case "message":in["message_id"]=v;default:if op.ReviewDigest!=""&&strings.HasPrefix(k,"path."){path,ok:=in["path"].(map[string]any);if !ok{path=map[string]any{};in["path"]=path};path[strings.TrimPrefix(k,"path.")]=v}}}
   if policy.EvaluateRequest(app,op,model.ExecutionRequest{Connection:conn,Input:in},ops).Decision=="allow"{return true}
  };return false
 }
