@@ -24,6 +24,7 @@ func cleanMCPEnvironment(env []string)bool{
  return true
 }
 func mcpCmd(args []string){
+ if len(args)>0&&args[0]=="remote"{mcpRemoteCmd(args[1:]);return}
  if len(args)==0||args[0]!="serve"{cliFailure("usage: pul mcp serve --app <id> --token-file <private-file>",2)}
  fs:=flag.NewFlagSet("mcp serve",flag.ContinueOnError);fs.SetOutput(io.Discard)
  app:=fs.String("app","","application identity")

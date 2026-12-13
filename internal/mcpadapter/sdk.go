@@ -14,13 +14,16 @@ const discoverTool="pul_discover"
 
 // SDK owns framing, negotiation, JSON-RPC dispatch and cancellation. Middleware
 // refreshes the scoped registry on each list; no stale static tool registration.
-func (a *Adapter) Server() *mcp.Server {
- s:=mcp.NewServer(&mcp.Implementation{Name:"pul",Version:"v1-dev"},&mcp.ServerOptions{
+func (a *Adapter) Server() *mcp.Server {return a.serverForSession("",false)}
+func (a *Adapter) serverForSession(id string,legacy bool) *mcp.Server {
+ options:=&mcp.ServerOptions{
   Logger:slog.New(slog.NewTextHandler(io.Discard,nil)),
   SupportedProtocolVersions:[]string{"2026-07-28","2025-11-25"},
   Capabilities:&mcp.ServerCapabilities{Tools:&mcp.ToolCapabilities{}},
   SetCacheable:func(_ context.Context,_ mcp.Request,c *mcp.Cacheable){c.TTLMs=0;c.CacheScope="private"},
- })
+ }
+ if legacy{options.SupportedProtocolVersions=[]string{"2025-11-25"};options.GetSessionID=func()string{return id}}
+ s:=mcp.NewServer(&mcp.Implementation{Name:"pul",Version:"v1-dev"},options)
  s.AddReceivingMiddleware(func(next mcp.MethodHandler)mcp.MethodHandler{
   return func(ctx context.Context,method string,req mcp.Request)(mcp.Result,error){
    switch method{
