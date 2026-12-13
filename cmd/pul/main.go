@@ -91,7 +91,7 @@ Commands:
   pul start [addr]
   pul status
   pul federation keygen <new-private-file> <new-public-file>
-  pul federation identity | discover <peer-id> | revoke <peer-id>
+  pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id>
   pul evidence keygen <new-private-file> <new-public-file>
   pul evidence verify <bundle> <trusted-public-file> [additional-public-files]
   pul evidence verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]
@@ -287,6 +287,7 @@ func startCmd() {
   if ip==nil||!ip.IsLoopback(){cliFailure("federation requires a loopback runtime administration listener",2)}
   fed,err=prepareFederation(path,reg.Operations(),secrets);if err!=nil{cliFailure("federation configuration unavailable or invalid",3)}
   defer fed.close();srv.EnableFederation(fed.node)
+  if fed.execution{handler,e:=srv.EnableFederationExecution(fed.authority);if e!=nil{cliFailure("federation execution configuration unavailable or invalid",3)};fed.server.Handler=handler}
  }
  stop:=make(chan struct{});var once sync.Once
  srv.EnableShutdown(func(){once.Do(func(){close(stop)})})

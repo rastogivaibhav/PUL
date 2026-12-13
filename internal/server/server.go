@@ -49,7 +49,8 @@ type StoreAPI interface {
 
 type Server struct {
  federation *federation.Node
- federationDeliver func(context.Context,string,federation.SignedDelegation,json.RawMessage)error // internal controlled transport; production unset
+ federationDeliver func(context.Context,string,federation.SignedDelegation,json.RawMessage)error // configured only at startup
+ federationExecution bool
  fixtures *fixtures.Catalog
  recordings *recording.Store
  evidenceSigner *signedevidence.Signer
@@ -79,6 +80,7 @@ func (s *Server) Handler() http.Handler {
  if s.federation!=nil{
   mux.HandleFunc("GET /v1/federation/identity",s.federationControl)
   mux.HandleFunc("POST /v1/federation/peers/{id}/{action}",s.federationControl)
+  if s.federationExecution{mux.HandleFunc("GET /v1/federation/executions/{id}/status",s.reconcileFederation)}
  }
  mux.HandleFunc("GET /v1/doctor",s.doctor)
  mux.HandleFunc("POST /v1/runtime/stop",s.stopRuntime)

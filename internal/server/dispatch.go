@@ -79,7 +79,7 @@ func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req mo
  return result,code
 }
 func(s *Server) captureObservation(req model.ExecutionRequest,op model.Operation,id,binding,kind string,out map[string]any){
- if s.recordings==nil{return}
+ if s.recordings==nil||len(req.FederationProof)!=0{return}
  s.appMutation.Lock();defer s.appMutation.Unlock()
  app,ok:=s.st.GetApp(req.Caller.App)
  if !ok||!s.recordings.Allows(app,op,req){return}

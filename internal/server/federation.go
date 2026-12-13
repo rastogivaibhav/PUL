@@ -13,7 +13,7 @@ func(s *Server)federationControl(w http.ResponseWriter,r *http.Request){
   write(w,401,map[string]string{"error":"local operator authorization required"});return
  }
  if r.URL.RawQuery!=""{write(w,400,map[string]string{"error":"invalid federation request"});return}
- if r.Method=="GET"{write(w,200,map[string]string{"id":s.federation.ID(),"profile":"discovery-only-v1"});return}
+ if r.Method=="GET"{profile:="discovery-only-v1";if s.federationExecution{profile="governed-execution-v1"};write(w,200,map[string]string{"id":s.federation.ID(),"profile":profile});return}
  id,action:=r.PathValue("id"),r.PathValue("action")
  if !federation.ValidID(id)||action!="discover"&&action!="revoke"{write(w,404,map[string]string{"error":"unknown federation action"});return}
  var body map[string]any

@@ -30,7 +30,7 @@ func(c *federationOutbound)Health(context.Context)error{return errors.New("feder
 func(c *federationOutbound)Execute(context.Context,model.ExecutionRequest)(map[string]any,error){return nil,errors.New("federated execution requires durable runtime admission")}
 
 func(s *Server)resolveFederationOutbound(req model.ExecutionRequest,op model.Operation,app model.App)(connector.Connector,string,error){
- if s.federation==nil||s.federationDeliver==nil||s.evidenceSigner==nil||federationApp(app.ID)||len(req.FederationProof)!=0||req.Mode!="live"||req.Environment!=app.Environment||req.IdempotencyKey==""{return nil,"",errors.New("federated execution unavailable")}
+ if s.federation==nil||s.federationDeliver==nil||s.evidenceSigner==nil||app.TokenHash==""||federationApp(app.ID)||len(req.FederationProof)!=0||req.Mode!="live"||req.Environment!=app.Environment||req.IdempotencyKey==""{return nil,"",errors.New("federated execution unavailable")}
  route,binding,e:=s.federation.OutboundRoute(app.ID,req.Connection,app.Environment,op,time.Now())
  if e!=nil{return nil,"",e}
  return &federationOutbound{route,op},binding,nil

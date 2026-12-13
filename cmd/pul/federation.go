@@ -15,6 +15,7 @@ import(
  "net/http"
  "os"
  "path/filepath"
+ "regexp"
  "time"
  "github.com/vaibhav/pul/internal/federation"
  "github.com/vaibhav/pul/internal/model"
@@ -27,12 +28,16 @@ type federationConfig struct{
  PeersFile string `json:"peersFile"`
  TLSCert string `json:"tlsCert"`
  TLSKey string `json:"tlsKey"`
+ InboundRoutesFile string `json:"inboundRoutesFile,omitempty"`
+ OutboundRoutesFile string `json:"outboundRoutesFile,omitempty"`
 }
 type federationService struct{
  node *federation.Node
  server *http.Server
  listener net.Listener
  cert *remoteCertificate
+ authority string
+ execution bool
 }
 var invalidFederation=errors.New("invalid federation configuration")
 func prepareFederation(path string,ops []model.Operation,vault secret.Store)(*federationService,error){
@@ -54,11 +59,18 @@ func prepareFederation(path string,ops []model.Operation,vault secret.Store)(*fe
  peersRaw,e:=readRemotePrivateFile(c.PeersFile,federation.MaxMessage);if e!=nil{return nil,invalidFederation}
  peers,e:=federation.ParsePeers(peersRaw);if e!=nil{return nil,invalidFederation}
  node,e:=federation.New(ed25519.PrivateKey(key),peers,ops);if e!=nil||node.UseRevocations(vault)!=nil{return nil,invalidFederation}
+ execution:=c.InboundRoutesFile!=""||c.OutboundRoutesFile!=""
+ if execution{
+  var in []federation.DelegationRoute;var out []federation.OutboundRoute
+  if c.InboundRoutesFile!=""{if !filepath.IsAbs(c.InboundRoutesFile){return nil,invalidFederation};raw,e:=readRemotePrivateFile(c.InboundRoutesFile,federation.MaxMessage);if e!=nil{return nil,invalidFederation};in,e=federation.ParseInboundRoutes(raw);if e!=nil{return nil,invalidFederation}}
+  if c.OutboundRoutesFile!=""{if !filepath.IsAbs(c.OutboundRoutesFile){return nil,invalidFederation};raw,e:=readRemotePrivateFile(c.OutboundRoutesFile,federation.MaxMessage);if e!=nil{return nil,invalidFederation};out,e=federation.ParseOutboundRoutes(raw);if e!=nil{return nil,invalidFederation}}
+  if len(in)+len(out)==0||node.InstallRoutes(vault,in,time.Now())!=nil||node.InstallOutboundRoutes(vault,out,ops,time.Now())!=nil{return nil,invalidFederation}
+ }
  cert,e:=newRemoteCertificate(c.TLSCert,c.TLSKey,c.Authority);if e!=nil{return nil,invalidFederation}
  listener,e:=net.Listen("tcp",c.Listen);if e!=nil{return nil,invalidFederation}
  bounded:=newRemoteListener(listener,64)
  srv:=&http.Server{Handler:node.Handler(c.Authority),ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:15*time.Second,IdleTimeout:15*time.Second,MaxHeaderBytes:16<<10,TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12,GetCertificate:cert.get}}
- return &federationService{node:node,server:srv,listener:bounded,cert:cert},nil
+ return &federationService{node:node,server:srv,listener:bounded,cert:cert,authority:c.Authority,execution:execution},nil
 }
 func(s *federationService)start(ctx context.Context)<-chan error{
  result:=make(chan error,1)
@@ -74,8 +86,10 @@ func federationKeygen(args []string){
  if e=writeEvidenceFile(args[1],pub,0644);e!=nil{cliFailure("federation public identity creation failed; private key retained",7)}
  fmt.Println(federation.Identity(pub))
 }
+var receiptIDPatternCLI=regexp.MustCompile("^rec_[0-9]{1,20}$")
 func federationCmd(args []string){
+ if len(args)==2&&args[0]=="status"&&receiptIDPatternCLI.MatchString(args[1]){get("/v1/federation/executions/"+args[1]+"/status");return}
  if len(args)==1&&args[0]=="identity"{get("/v1/federation/identity");return}
  if len(args)==2&&(args[0]=="discover"||args[0]=="revoke")&&federation.ValidID(args[1]){post("/v1/federation/peers/"+args[1]+"/"+args[0],map[string]any{});return}
- cliFailure("usage: pul federation identity | discover <peer-id> | revoke <peer-id>",2)
+ cliFailure("usage: pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id>",2)
 }

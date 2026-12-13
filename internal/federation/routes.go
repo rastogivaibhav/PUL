@@ -103,3 +103,18 @@ func(n *Node)authorizedRequest(signed SignedDelegation,raw json.RawMessage,op mo
  proof,e:=json.Marshal(signed);if e!=nil||len(proof)>MaxMessage{return model.ExecutionRequest{},bad}
  req.FederationProof=proof;return req,nil
 }
+
+func ParseInboundRoutes(raw []byte)([]DelegationRoute,error){
+ rows,e:=decodeCanonical[[]DelegationRoute](raw);if e!=nil||rows==nil||len(rows)>maxRoutePins{return nil,bad};return rows,nil
+}
+func ParseOutboundRoutes(raw []byte)([]OutboundRoute,error){
+ rows,e:=decodeCanonical[[]OutboundRoute](raw);if e!=nil||rows==nil||len(rows)>maxRoutePins{return nil,bad};return rows,nil
+}
+// ExecutionRoutes returns startup snapshots only; never enables dispatch.
+func(n *Node)ExecutionRoutes()([]DelegationRoute,[]OutboundRoute,bool){
+ n.mu.Lock();defer n.mu.Unlock()
+ if n.routes==nil||n.outboundRoutes==nil||n.revocations==nil||len(n.routes)+len(n.outboundRoutes)==0{return nil,nil,false}
+ in:=make([]DelegationRoute,0,len(n.routes));out:=make([]OutboundRoute,0,len(n.outboundRoutes))
+ for r:=range n.routes{in=append(in,r)};for _,r:=range n.outboundRoutes{out=append(out,r)}
+ return in,out,true
+}
