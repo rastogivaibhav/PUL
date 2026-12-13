@@ -6,6 +6,7 @@ import (
  "net/http/httptest"
  "strings"
  "sync"
+ "sync/atomic"
  "testing"
  "time"
  "github.com/vaibhav/pul/internal/model"
@@ -84,4 +85,43 @@ func TestF18HardeningFloodAndTermination(t *testing.T){
  if w=call("DELETE","",id,nil);w.Code!=404{t.Fatal("closed session accepted",w.Code)}
  w=call("POST",init,"",nil);id=w.Header().Get("Mcp-Session-Id");if w.Code!=200||id==""{t.Fatal("quota not released",w.Code)}
  if w=call("POST",`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`,id,map[string]string{"MCP-Protocol-Version":"2026-07-28"});w.Code!=400{t.Fatal("legacy session entered stateless path",w.Code)}
+}
+
+func TestF18LeaseTimerAbsoluteExpiry(t *testing.T){
+ g:=&remoteGateway{limits:RemoteLimits{IdleTTL:time.Second,SessionTTL:80*time.Millisecond},sessions:map[string]*remoteLease{}}
+ now:=time.Now();l:=&remoteLease{created:now,last:now,busy:true}
+ g.sessions["lease"]=l;g.finishLease("lease",l,false)
+ deadline:=time.Now().Add(time.Second)
+ for{g.mu.Lock();_,present:=g.sessions["lease"];g.mu.Unlock();if !present{break};if time.Now().After(deadline){t.Fatal("absolute lease not cleaned without traffic")};time.Sleep(10*time.Millisecond)}
+ now=time.Now();l=&remoteLease{created:now,last:now,busy:true,credentialExpiry:now.Add(40*time.Millisecond)};g.sessions["lease"]=l;g.finishLease("lease",l,false)
+ deadline=time.Now().Add(time.Second)
+ for{g.mu.Lock();_,present:=g.sessions["lease"];g.mu.Unlock();if !present{break};if time.Now().After(deadline){t.Fatal("OAuth expiry not cleaned without traffic")};time.Sleep(10*time.Millisecond)}
+}
+func TestF18ConcurrentSessionTermination(t *testing.T){
+ token:=model.GenerateToken();var count,blockAt atomic.Int32
+ entered:=make(chan struct{});release:=make(chan struct{});var once sync.Once
+ unblock:=func(){once.Do(func(){close(release)})};defer unblock()
+ backend:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  if r.Header.Get("Authorization")!="Bearer "+token{w.WriteHeader(401);return}
+  n:=count.Add(1);if n==blockAt.Load(){close(entered);select{case <-release:case <-r.Context().Done():return}}
+  w.Write([]byte("[]"))
+ }));defer backend.Close();defer unblock()
+ h,err:=NewRemoteHandler(backend.URL,"mcp.example.com",RemoteLimits{MaxSessions:2,MaxPerApp:1,MaxConcurrent:8,RequestsPerSecond:100,AppRequestsPerSecond:100});if err!=nil{t.Fatal(err)}
+ init:=`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}`
+ call:=func(method,body,id string)*httptest.ResponseRecorder{
+  r:=httptest.NewRequest(method,"https://mcp.example.com/mcp/a",strings.NewReader(body));r.Header.Set("Authorization","Bearer "+token);r.Header.Set("Accept","application/json, text/event-stream");r.Header.Set("Content-Type","application/json");if id!=""{r.Header.Set("Mcp-Session-Id",id)}
+  w:=httptest.NewRecorder();h.ServeHTTP(w,r);return w
+ }
+ w:=call("POST",init,"");id:=w.Header().Get("Mcp-Session-Id");if w.Code!=200||id==""{t.Fatal("initialize failed")}
+ if w=call("POST",`{"jsonrpc":"2.0","method":"notifications/initialized"}`,id);w.Code!=202{t.Fatal("notification failed")}
+ blockAt.Store(count.Load()+2) // request authentication, then SDK tool discovery
+ finished:=make(chan int,1)
+ go func(){finished<-call("POST",`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`,id).Code}()
+ select{case <-entered:case <-time.After(3*time.Second):t.Fatal("tool did not enter backend")}
+ if w=call("DELETE","",id);w.Code!=409{t.Fatal("concurrent termination not serialized",w.Code)}
+ if w=call("POST",init,"");w.Code!=429{t.Fatal("busy lease did not retain quota",w.Code)}
+ unblock()
+ select{case status:=<-finished:if status!=200{t.Fatal("inflight request failed",status)};case <-time.After(3*time.Second):t.Fatal("inflight request not completed")}
+ if w=call("DELETE","",id);w.Code!=204{t.Fatal("termination failed")}
+ if w=call("DELETE","",id);w.Code!=404{t.Fatal("terminated session resurrected")}
 }
