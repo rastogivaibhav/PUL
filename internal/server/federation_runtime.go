@@ -58,3 +58,14 @@ func(s *Server)reconcileFederation(w http.ResponseWriter,r *http.Request){
  if e!=nil{write(w,503,map[string]string{"error":"remote observation unavailable; do not retransmit execution"});return}
  write(w,200,map[string]any{"sourceReceipt":rec.ID,"sourceStatus":rec.ExecutionStatus,"sourceEffect":rec.ProviderEffect,"remote":observation})
 }
+
+ // Historical envelope export is local, scoped, read-only and independent of
+ // current peer trust. Verification still requires external keys and heads.
+ func(s *Server)exportFederationEnvelope(w http.ResponseWriter,r *http.Request){
+  app,ok:=s.receiptScope(w,r);if !ok{return}
+  id:=r.PathValue("id");rec,found:=s.st.GetReceipt(id)
+  if !executionID.MatchString(id)||!found||app!=""&&app!=rec.App||len(rec.FederationEnvelope)==0||rec.FederationDigest!=model.Digest(rec.FederationEnvelope){write(w,404,map[string]string{"error":"federated execution unavailable"});return}
+  proof,e:=federation.ParseSignedDelegation(rec.FederationEnvelope)
+  if e!=nil||proof.Payload.Route.SourceApp!=rec.App||proof.Payload.Route.Operation!=rec.Operation{write(w,409,map[string]string{"error":"stored delegation unavailable"});return}
+  w.Header().Set("Cache-Control","no-store");write(w,200,proof)
+ }

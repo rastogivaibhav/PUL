@@ -20,6 +20,7 @@ import(
  "github.com/vaibhav/pul/internal/federation"
  "github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/secret"
+ "github.com/vaibhav/pul/internal/signedevidence"
 )
 type federationConfig struct{
  Listen string `json:"listen"`
@@ -88,8 +89,29 @@ func federationKeygen(args []string){
 }
 var receiptIDPatternCLI=regexp.MustCompile("^rec_[0-9]{1,20}$")
 func federationCmd(args []string){
- if len(args)==2&&args[0]=="status"&&receiptIDPatternCLI.MatchString(args[1]){get("/v1/federation/executions/"+args[1]+"/status");return}
+ if len(args)==2&&(args[0]=="status"||args[0]=="envelope")&&receiptIDPatternCLI.MatchString(args[1]){get("/v1/federation/executions/"+args[1]+"/"+args[0]);return}
  if len(args)==1&&args[0]=="identity"{get("/v1/federation/identity");return}
  if len(args)==2&&(args[0]=="discover"||args[0]=="revoke")&&federation.ValidID(args[1]){post("/v1/federation/peers/"+args[1]+"/"+args[0],map[string]any{});return}
- cliFailure("usage: pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id>",2)
+ cliFailure("usage: pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id> | envelope <receipt-id>",2)
+}
+
+func federationVerify(args []string){
+ if len(args)!=9{cliFailure("usage: pul federation verify <envelope> <source-history> <destination-history> <source-runtime-pub> <destination-runtime-pub> <source-evidence-pub> <destination-evidence-pub> <source-head> <destination-head>",2)}
+ raw,e:=readRemoteRegularFile(args[0],federation.MaxMessage,false);if e!=nil{cliFailure("delegation envelope unavailable",3)}
+ // The HTTP/CLI representation may contain formatting whitespace.
+ var compact bytes.Buffer;if json.Compact(&compact,raw)!=nil{cliFailure("invalid delegation envelope",3)}
+ proof,e:=federation.ParseSignedDelegation(compact.Bytes());if e!=nil{cliFailure("invalid delegation envelope",3)}
+ readHistory:=func(path string)signedevidence.History{
+  raw,e:=readRemoteRegularFile(path,signedevidence.MaxHistory*signedevidence.MaxProofBytes+1024,false);if e!=nil{cliFailure("history unavailable",3)}
+  h,e:=signedevidence.ParseHistory(raw);if e!=nil{cliFailure("invalid history",3)};return h
+ }
+ public:=func(path string)ed25519.PublicKey{
+  b,e:=readRemoteRegularFile(path,128,false);if e!=nil{cliFailure("public key unavailable",3)}
+  p,e:=base64.RawStdEncoding.Strict().DecodeString(string(b));if e!=nil||len(p)!=ed25519.PublicKeySize{cliFailure("invalid trusted public key",3)};return ed25519.PublicKey(p)
+ }
+ source,destination:=readHistory(args[1]),readHistory(args[2])
+ trust:=federation.EvidenceTrust{SourceRuntime:public(args[3]),DestinationRuntime:public(args[4]),SourceEvidence:public(args[5]),DestinationEvidence:public(args[6])}
+ linked,e:=federation.VerifyLinkedEvidence(proof,source,destination,trust,args[7],args[8]);if e!=nil{cliFailure("linked evidence integrity or trust verification failed",5)}
+ out:=struct{Evidence federation.LinkedEvidence `json:"evidence"`;Limit string `json:"limit"`}{linked,"verified signatures and linkage; not proof of actual external provider effect"}
+ _=json.NewEncoder(os.Stdout).Encode(out)
 }

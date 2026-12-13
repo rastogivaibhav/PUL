@@ -91,7 +91,8 @@ Commands:
   pul start [addr]
   pul status
   pul federation keygen <new-private-file> <new-public-file>
-  pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id>
+  pul federation identity | discover <peer-id> | revoke <peer-id> | status <receipt-id> | envelope <receipt-id>
+  pul federation verify <envelope> <source-history> <destination-history> <source-runtime-pub> <destination-runtime-pub> <source-evidence-pub> <destination-evidence-pub> <source-head> <destination-head>
   pul evidence keygen <new-private-file> <new-public-file>
   pul evidence verify <bundle> <trusted-public-file> [additional-public-files]
   pul evidence verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]
@@ -185,6 +186,7 @@ func main() {
 	// MCP never loads the general operator or application credential environment.
  if os.Args[1]=="mcp"{mcpCmd(os.Args[2:]);return}
  if len(os.Args)>=3&&os.Args[1]=="federation"&&os.Args[2]=="keygen"{federationKeygen(os.Args[3:]);return}
+ if len(os.Args)>=3&&os.Args[1]=="federation"&&os.Args[2]=="verify"{federationVerify(os.Args[3:]);return}
  if os.Args[1]=="openapi"{openapiCmd(os.Args[2:]);return}
  if os.Args[1]=="evidence"{evidenceCmd(os.Args[2:]);return}
  if os.Args[1]=="recording"{recordingCmd(os.Args[2:]);return}

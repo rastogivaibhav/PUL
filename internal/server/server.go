@@ -82,6 +82,7 @@ func (s *Server) Handler() http.Handler {
   mux.HandleFunc("POST /v1/federation/peers/{id}/{action}",s.federationControl)
   if s.federationExecution{mux.HandleFunc("GET /v1/federation/executions/{id}/status",s.reconcileFederation)}
  }
+ mux.HandleFunc("GET /v1/federation/executions/{id}/envelope",s.exportFederationEnvelope)
  mux.HandleFunc("GET /v1/doctor",s.doctor)
  mux.HandleFunc("POST /v1/runtime/stop",s.stopRuntime)
  mux.HandleFunc("POST /v1/config/validate",s.validateConfig)
