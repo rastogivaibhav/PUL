@@ -5,6 +5,7 @@ import(
  "crypto/ed25519"
  "crypto/rand"
  "testing"
+ "sync"
  "github.com/vaibhav/pul/internal/connections"
  "github.com/vaibhav/pul/internal/connector"
  "github.com/vaibhav/pul/internal/model"
@@ -32,7 +33,15 @@ func TestF20ReviewedConnectionGovernance(t *testing.T){
  if h.calls.Load()!=1{t.Fatal("wrong dispatch count")}
  rec,ok:=h.st.GetReceipt(p.ReceiptID);if !ok||signedevidence.Verify(rec.ExecutionAttestation,map[string]ed25519.PublicKey{signedevidence.KeyID(pub):pub})!=nil{t.Fatal("signed reviewed receipt absent")}
  p=h.run(t,op.Name,c.ID,"second",map[string]any{},202)
- if _,e=h.broker.Revoke(c.ID);e!=nil{t.Fatal(e)}
- if w:=h.decide(p.ApprovalID,"approve","{}","admin");w.Code!=409||h.calls.Load()!=1{t.Fatal("revoked connection dispatched")}
+ if _,e=h.broker.Rotate(context.Background(),c.ID,"fixture-rotated",nil);e!=nil{t.Fatal(e)}
+ if w:=h.decide(p.ApprovalID,"approve","{}","admin");w.Code!=409||h.calls.Load()!=1{t.Fatal("rotated connection approved stale request")}
+ p=h.run(t,op.Name,c.ID,"third",map[string]any{},202)
+ var wg sync.WaitGroup;var approvalCode,revokeCode int;wg.Add(2)
+ go func(){defer wg.Done();approvalCode=h.decide(p.ApprovalID,"approve","{}","admin").Code}()
+ go func(){defer wg.Done();revokeCode=h.call("/v1/connections/"+c.ID+"/revoke","","admin").Code}()
+ wg.Wait();if revokeCode!=200||approvalCode!=200&&approvalCode!=409{t.Fatal("unexpected concurrent decision")}
+ want:=int32(1);if approvalCode==200{want++};if h.calls.Load()!=want{t.Fatal("concurrent revocation lost dispatch boundary")}
+ if w:=h.decide(p.ApprovalID,"approve","{}","admin");w.Code!=409||h.calls.Load()!=want{t.Fatal("revoked approval replayed")}
+ h.run(t,op.Name,c.ID,"fourth",map[string]any{},403);if h.calls.Load()!=want{t.Fatal("new request used revoked connection")}
  _,_=json.Marshal(rec)
 }

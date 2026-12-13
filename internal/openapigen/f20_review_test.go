@@ -53,7 +53,7 @@ func TestF20ProviderCannotEchoBoundBearer(t *testing.T){
  raw:=[]byte(fixture);m,_:=Generate(raw,"fixture");p,e:=Review(raw,"fixture",ReviewDigest(m));if e!=nil{t.Fatal(e)}
  c:=p.Scoped("fixture-provider-secret")
  req:=model.ExecutionRequest{Operation:"api.fixture.getitem",Input:map[string]any{"path":map[string]any{"id":"example"}}}
- for _,body:=range []string{`{"echo":"fixture-provider-secret"}`,`{"echo":"fixture-provider-\u0073ecret"}`,`{"fixture-provider-secret":true}`}{
+ for _,body:=range []string{`{"echo":"fixture-provider-secret"}`,`{"echo":"fixture-provider-\u0073ecret"}`,`{"fixture-provider-secret":true}`,`{"echo":"fixture-provider-\u0073ecret","echo":"safe"}`,`{"echo":"Zml4dHVyZS1wcm92aWRlci1zZWNyZXQ="}`}{
   c.client=&http.Client{Transport:roundTripFunc(func(*http.Request)(*http.Response,error){return &http.Response{StatusCode:200,Body:io.NopCloser(strings.NewReader(body))},nil})}
   if out,e:=c.Execute(context.Background(),req);e==nil||out!=nil||strings.Contains(e.Error(),"fixture-provider-secret"){t.Fatal("credential echo escaped")}
  }
