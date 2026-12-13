@@ -421,4 +421,4 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -race -count=1 -v ./internal/signedevidence ./internal/server -run '^TestF19'
+      - run: go test -race -count=1 -v ./internal/signedevidence ./internal/telemetry ./internal/server ./cmd/pul -run '^TestF19'

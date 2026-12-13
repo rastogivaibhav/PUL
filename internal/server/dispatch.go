@@ -51,7 +51,11 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  return s.invokeConnector(ctx,c,req,op,dec,id,started,approval,binding)
 }
 func(s *Server) invokeConnector(ctx context.Context,c connector.Connector,req model.ExecutionRequest,op model.Operation,dec model.PolicyDecision,id string,started time.Time,approval,binding string)(model.ExecutionResult,int){
+ connectorStarted:=time.Now()
  out,err:=c.Execute(ctx,req)
+ outcome:="completed";if err!=nil{outcome="uncertain"}
+ if out["mode"]=="dry_run"||out["mode"]=="catalog_only"||out["mode"]=="synthetic_sandbox"||out["mode"]=="mock"||out["mode"]=="replay"{outcome="simulated"}
+ s.telemetry.Record(req.Caller.App,id,"connector",outcome,connectorStarted,time.Now())
  if err!=nil {
   if errors.Is(err,connector.ErrCredentialsMissing){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","credential_missing",nil,started,approval,424)}
   // The generic connector contract cannot prove whether the provider acted.

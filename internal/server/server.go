@@ -19,6 +19,7 @@ import (
 	"github.com/vaibhav/pul/internal/connections"
 	"github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/signedevidence"
+ "github.com/vaibhav/pul/internal/telemetry"
  "github.com/vaibhav/pul/internal/fixtures"
  "github.com/vaibhav/pul/internal/recording"
 	"github.com/vaibhav/pul/internal/policy"
@@ -49,6 +50,7 @@ type Server struct {
  fixtures *fixtures.Catalog
  recordings *recording.Store
  evidenceSigner *signedevidence.Signer
+ telemetry *telemetry.Buffer
 	st  StoreAPI
 	reg *connector.Registry
 	connections *connections.Manager
@@ -61,7 +63,7 @@ type Server struct {
 	requests int
 }
 
-func New(st StoreAPI, reg *connector.Registry) *Server { return &Server{st: st, reg: reg,approvalBuild:approvalBuildIdentity} }
+func New(st StoreAPI, reg *connector.Registry) *Server { return &Server{st: st, reg: reg,approvalBuild:approvalBuildIdentity,telemetry:telemetry.New(1024,15*time.Minute)} }
 // NewWithConnections enables named-credential enforcement in the actual runtime.
 // New remains available for fixture and legacy embedding compatibility.
 func NewWithConnections(st StoreAPI,reg *connector.Registry,manager *connections.Manager)*Server{
@@ -103,6 +105,7 @@ func (s *Server) Handler() http.Handler {
  mux.HandleFunc("POST /v1/receipts/prune",s.pruneReceipts)
  mux.HandleFunc("GET /v1/diagnostics",s.diagnostics)
  mux.HandleFunc("GET /v1/evidence/signed",s.signedEvidence)
+ mux.HandleFunc("GET /v1/telemetry",s.exportTelemetry)
 	mux.HandleFunc("GET /v1/receipts/", s.getReceipt)
 	mux.HandleFunc("GET /v1/approvals", s.listApprovals)
 	mux.HandleFunc("POST /v1/approvals/", s.decideApproval)
@@ -432,7 +435,8 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 	write(w, code, res)
 }
 
-func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (model.ExecutionResult, int) {
+func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (result model.ExecutionResult, code int) {
+ defer func(){s.telemetry.Record(req.Caller.App,result.ReceiptID,"execution",string(result.Status),started,time.Now())}()
 	receiptID := ""
 	if req.IdempotencyKey != "" {
 		receiptID = fmt.Sprintf("rec_%d", time.Now().UnixNano())
@@ -499,7 +503,9 @@ func (s *Server) executeInternal(ctx context.Context, req model.ExecutionRequest
 	if !ok {
 		return s.finish(req,op,model.PolicyDecision{Decision:"deny",Reason:"unknown app"},receiptID,model.ExecFailed,"not_attempted","","unknown app",nil,started,"none",403)
 	}
-	dec := policy.EvaluateRequest(app,op,req,s.reg.Operations())
+	policyStarted:=time.Now()
+ dec := policy.EvaluateRequest(app,op,req,s.reg.Operations())
+ s.telemetry.Record(req.Caller.App,receiptID,"policy",dec.Decision,policyStarted,time.Now())
 	if dec.Decision != "allow" {
 		return s.finish(req,op,dec,receiptID,model.ExecFailed,"not_attempted","",dec.Reason,nil,started,"none",403)
 	}
