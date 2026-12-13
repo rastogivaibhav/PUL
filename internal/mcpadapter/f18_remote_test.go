@@ -45,11 +45,21 @@ func TestF18RemoteAuthAndSessionBoundary(t *testing.T) {
  mu.Lock();active["a"]=model.GenerateToken();replacement:=active["a"];mu.Unlock()
  if w:=invoke("POST","/mcp/a",a,id,"",list,true);w.Code!=401{t.Fatal("rotated token accepted",w.Code)}
  if w:=invoke("POST","/mcp/a",replacement,id,"",list,true);w.Code!=404&&w.Code!=403{t.Fatal("new token inherited old session",w.Code)}
+ w=invoke("POST","/mcp/b",b,"","",init,true);other:=w.Header().Get("Mcp-Session-Id");if w.Code!=200||other==""{t.Fatal("another app blocked",w.Code)}
  time.Sleep(1100*time.Millisecond)
- if w:=invoke("POST","/mcp/b",b,"","",init,true);w.Code!=200{t.Fatal("another app blocked",w.Code)}
+ if w:=invoke("POST","/mcp/b",b,other,"",list,true);w.Code!=404{t.Fatal("idle session still usable",w.Code)}
 }
 
 func TestF18RemoteLimitsValidation(t *testing.T){
  if _,err:=NewRemoteHandler("http://192.168.1.2:8080","mcp.example.com",RemoteLimits{});err==nil{t.Fatal("remote upstream allowed")}
  if _,err:=NewRemoteHandler("http://127.0.0.1:8080","*",RemoteLimits{});err==nil{t.Fatal("wildcard host allowed")}
+}
+
+func TestF18RemoteAdmissionBoundaries(t *testing.T){
+ l,err:=(RemoteLimits{MaxSessions:2,MaxPerApp:1,MaxConcurrent:2,RequestsPerSecond:3,MaxAppConcurrent:1,AppRequestsPerSecond:2,IdleTTL:time.Second,SessionTTL:2*time.Second}).validated();if err!=nil{t.Fatal(err)}
+ g:=&remoteGateway{limits:l}
+ release,ok:=g.admitApp("a");if !ok{t.Fatal("first request denied")}
+ if _,ok:=g.admitApp("a");ok{t.Fatal("app concurrency cap bypassed")};release()
+ release,ok=g.admitApp("a");if !ok{t.Fatal("second request denied")};release()
+ if _,ok:=g.admitApp("a");ok{t.Fatal("app rate cap bypassed")}
 }

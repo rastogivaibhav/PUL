@@ -94,6 +94,10 @@ jobs:
             exit "$result"
           fi
           echo "No matches found in fetched history using pinned scanner. No values emitted."
+      - name: Redacted PII and credential-pattern audit of reachable history
+        env:
+          PUL_AUDIT_TARGET: ${{ github.sha }}
+        run: python3 scripts/audit/public-exposure.py
   gate_2_sqlite:
     runs-on: ubuntu-latest
     timeout-minutes: 15

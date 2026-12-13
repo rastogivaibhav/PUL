@@ -5,6 +5,8 @@ import (
  "context"
  "errors"
  "io"
+ "hash/fnv"
+ "mime"
  "log/slog"
  "net"
  "net/http"
@@ -22,16 +24,20 @@ import (
 // admission or network-layer DoS guarantee.
 type RemoteLimits struct {
  MaxSessions,MaxPerApp,MaxConcurrent,RequestsPerSecond int
+ MaxAppConcurrent,AppRequestsPerSecond int
  IdleTTL,SessionTTL time.Duration
 }
 func (l RemoteLimits) validated()(RemoteLimits,error){
  if l.MaxSessions==0{l.MaxSessions=128};if l.MaxPerApp==0{l.MaxPerApp=8}
  if l.MaxConcurrent==0{l.MaxConcurrent=32};if l.RequestsPerSecond==0{l.RequestsPerSecond=64}
+ if l.MaxAppConcurrent==0{l.MaxAppConcurrent=min(8,l.MaxConcurrent)};if l.AppRequestsPerSecond==0{l.AppRequestsPerSecond=min(16,l.RequestsPerSecond)}
+ if l.MaxAppConcurrent<1||l.MaxAppConcurrent>l.MaxConcurrent||l.AppRequestsPerSecond<1||l.AppRequestsPerSecond>l.RequestsPerSecond{return l,errors.New("invalid application admission limits")}
  if l.IdleTTL==0{l.IdleTTL=2*time.Minute};if l.SessionTTL==0{l.SessionTTL=15*time.Minute}
  if l.MaxSessions<1||l.MaxSessions>512||l.MaxPerApp<1||l.MaxPerApp>l.MaxSessions||l.MaxConcurrent<1||l.MaxConcurrent>128||l.RequestsPerSecond<1||l.RequestsPerSecond>256||l.IdleTTL<time.Second||l.IdleTTL>5*time.Minute||l.SessionTTL<l.IdleTTL||l.SessionTTL>time.Hour{return l,errors.New("invalid remote limits")}
  return l,nil
 }
 type remoteLease struct{principal,app string;created,last time.Time}
+type remoteBucket struct{window time.Time;requests,inflight int}
 type remoteGateway struct {
  endpoint,host string
  limits RemoteLimits
@@ -40,6 +46,8 @@ type remoteGateway struct {
  window time.Time
  requests int
  slots chan struct{}
+ // Fixed stripes deliberately share limits on hash collisions. No attacker-controlled map growth.
+ buckets [256]remoteBucket
  sdk *mcp.StreamableHTTPHandler
  handler http.Handler
 }
@@ -85,6 +93,7 @@ func(g *remoteGateway) ServeHTTP(w http.ResponseWriter,r *http.Request){
  if len(r.Header.Values("Origin"))!=0||r.Header.Get("Sec-Fetch-Site")=="cross-site"{http.Error(w,"browser origins not supported",403);return}
  if r.Method!="POST"&&r.Method!="DELETE"{w.Header().Set("Allow","POST, DELETE");http.Error(w,"method not allowed",405);return}
  if len(r.Header.Values("Authorization"))>1||len(r.Header.Values("Mcp-Session-Id"))>1||len(r.Header.Values("MCP-Protocol-Version"))>1||r.Header.Get("X-PUL-Admin-Token")!=""||r.Header.Get("X-PUL-App-Token")!=""||r.Header.Get("X-PUL-App")!=""||r.Header.Get("Cookie")!=""{http.Error(w,"ambiguous authentication",400);return}
+ if id:=r.Header.Get("Mcp-Session-Id");id!=""&&!appToken.MatchString(id){http.Error(w,"invalid session identifier",400);return}
  if r.ContentLength>maxRequest{http.Error(w,"request too large",413);return}
  g.mu.Lock();now:=time.Now();if now.Sub(g.window)>=time.Second{g.window=now;g.requests=0}
  if g.requests>=g.limits.RequestsPerSecond{g.mu.Unlock();w.Header().Set("Retry-After","1");http.Error(w,"admission limit",429);return};g.requests++;g.mu.Unlock()
@@ -95,9 +104,11 @@ func(g *remoteGateway) ServeHTTP(w http.ResponseWriter,r *http.Request){
 func(g *remoteGateway) authorized(w http.ResponseWriter,r *http.Request){
  info:=auth.TokenInfoFromContext(r.Context());if info==nil{http.Error(w,"authentication required",401);return}
  app:=remoteApp(r);id:=r.Header.Get("Mcp-Session-Id")
+ release,ok:=g.admitApp(app);if !ok{w.Header().Set("Retry-After","1");http.Error(w,"application admission limit",429);return};defer release()
  if version:=r.Header.Get("MCP-Protocol-Version");version!=""&&version!="2025-11-25"{http.Error(w,"unsupported protocol revision",400);return}
  method:=""
  if r.Method=="POST"{
+  media,_,err:=mime.ParseMediaType(r.Header.Get("Content-Type"));if err!=nil||media!="application/json"{http.Error(w,"JSON content type required",415);return}
   raw,err:=io.ReadAll(http.MaxBytesReader(w,r.Body,maxRequest));if err!=nil{http.Error(w,"invalid or oversized request",413);return}
   _=r.Body.Close();obj,err:=strictObject(raw);if err!=nil{http.Error(w,"invalid JSON request",400);return}
   method,_=obj["method"].(string);if obj["jsonrpc"]!="2.0"{http.Error(w,"invalid protocol",400);return}
@@ -126,4 +137,13 @@ func(g *remoteGateway) authorized(w http.ResponseWriter,r *http.Request){
  lease.last=now;g.sessions[id]=lease;g.mu.Unlock()
  g.sdk.ServeHTTP(w,r)
  if r.Method=="DELETE"{g.mu.Lock();delete(g.sessions,id);g.mu.Unlock()}
+}
+
+func(g *remoteGateway) admitApp(app string)(func(),bool){
+ h:=fnv.New32a();_,_=h.Write([]byte(app));index:=h.Sum32()%uint32(len(g.buckets))
+ g.mu.Lock();defer g.mu.Unlock();bucket:=&g.buckets[index];now:=time.Now()
+ if now.Sub(bucket.window)>=time.Second{bucket.window=now;bucket.requests=0}
+ if bucket.requests>=g.limits.AppRequestsPerSecond||bucket.inflight>=g.limits.MaxAppConcurrent{return nil,false}
+ bucket.requests++;bucket.inflight++
+ return func(){g.mu.Lock();g.buckets[index].inflight--;g.mu.Unlock()},true
 }
