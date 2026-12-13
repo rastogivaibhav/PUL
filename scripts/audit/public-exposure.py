@@ -65,6 +65,14 @@ def audit():
     for row in git("rev-list", "--objects", *revisions, "--").splitlines():
         oid, _, path = row.partition(b" ")
         history[oid] = path
+    # Emit only the ordinal of a candidate in the sorted target blob paths.
+    # Do not print matched values, locations, or URL authorities.
+    entries = sorted(row.split(b"\t",1)[1] for row in tree.split(b"\x00") if row and row.split(b"\t",1)[0].split()[1]==b"blob")
+    for index, path in enumerate(entries):
+        data = git("show", target+":"+os.fsdecode(path))
+        hits = URL_CREDENTIAL.findall(data)
+        if hits:
+            print(f"credential_url_review_ordinal={index} candidate_count={len(set(hits))}")
     # Check types/sizes in one batch; scan unique reachable blobs, not patch text.
     info = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
                           input=b"\n".join(history)+b"\n", stdout=subprocess.PIPE,
