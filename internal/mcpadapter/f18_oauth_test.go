@@ -29,6 +29,7 @@ func TestF18OAuthResourceBoundary(t *testing.T){
   if _,_,err:=verifier.verify(context.Background(),"a","fixture-oauth-access");err==nil{t.Fatal("missing claim accepted",key)}
   claims[key]=old
  }
+ claims["Active"]=true;if _,_,err:=verifier.verify(context.Background(),"a","fixture-oauth-access");err==nil{t.Fatal("case-aliased claims accepted")};delete(claims,"Active")
  claims["aud"]=[]string{"https://mcp.example.com/mcp/b"};if _,_,err:=verifier.verify(context.Background(),"a","fixture-oauth-access");err==nil{t.Fatal("wrong audience accepted")}
  claims["aud"]=[]string{"https://mcp.example.com/mcp/a"};claims["active"]=false
  if _,_,err:=verifier.verify(context.Background(),"a","fixture-oauth-access");err==nil{t.Fatal("revoked OAuth token accepted")}

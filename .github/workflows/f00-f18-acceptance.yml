@@ -1,7 +1,7 @@
 name: F00-F18 consolidated acceptance
 on:
   push:
-    branches: [feature/pul-next-F18-remote-mcp]
+    branches: [main, feature/pul-next-F18-remote-mcp]
   workflow_dispatch:
 permissions:
   contents: read

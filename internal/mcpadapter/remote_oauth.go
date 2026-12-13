@@ -46,7 +46,8 @@ func oauthURL(raw string)(string,error){
 // ParseRemoteOAuthConfig rejects duplicate/unknown keys before configuration.
 func ParseRemoteOAuthConfig(raw []byte)(*RemoteOAuthConfig,error){
  if len(raw)>64<<10{return nil,errors.New("OAuth configuration too large")}
- if _,err:=strictObject(raw);err!=nil{return nil,errors.New("invalid OAuth configuration")}
+ obj,err:=strictObject(raw);if err!=nil||!exactOAuthKeys(obj,[]string{"issuer","introspectionUrl","clientId","clientSecret","bindings"}){return nil,errors.New("invalid OAuth configuration")}
+ bindings,ok:=obj["bindings"].(map[string]any);if !ok{return nil,errors.New("invalid OAuth bindings")};for _,value:=range bindings{binding,ok:=value.(map[string]any);if !ok||!exactOAuthKeys(binding,[]string{"subject","clientId","appToken"}){return nil,errors.New("invalid OAuth binding")}}
  var c RemoteOAuthConfig
  d:=json.NewDecoder(strings.NewReader(string(raw)));d.DisallowUnknownFields()
  if err:=d.Decode(&c);err!=nil{return nil,errors.New("invalid OAuth configuration")}
@@ -84,7 +85,7 @@ func(o *oauthVerifier) verify(ctx context.Context,app,token string)(OAuthBinding
  resp,err:=o.client.Do(req);if err!=nil{return OAuthBinding{},time.Time{},denied};defer resp.Body.Close()
  media,_,err:=mime.ParseMediaType(resp.Header.Get("Content-Type"));if err!=nil||media!="application/json"||resp.StatusCode!=200{return OAuthBinding{},time.Time{},denied}
  raw,err:=outbound.ReadBounded(resp.Body,64<<10);if err!=nil{return OAuthBinding{},time.Time{},denied}
- if _,err:=strictObject(raw);err!=nil{return OAuthBinding{},time.Time{},denied}
+ obj,err:=strictObject(raw);if err!=nil||!rejectCaseAliases(obj,[]string{"active","iss","sub","client_id","aud","scope","exp","nbf","token_type"}){return OAuthBinding{},time.Time{},denied}
  var c struct{
   Active bool `json:"active"`
   Issuer string `json:"iss"`
@@ -105,4 +106,11 @@ func(o *oauthVerifier) verify(ctx context.Context,app,token string)(OAuthBinding
  allowed:=false;for _,s:=range strings.Fields(c.Scope){if s==oauthScope{allowed=true}}
  if !allowed{return OAuthBinding{},time.Time{},denied}
  return binding,time.Unix(c.Exp,0),nil
+}
+
+func exactOAuthKeys(obj map[string]any,keys []string)bool{
+ if len(obj)!=len(keys){return false};for _,k:=range keys{if _,ok:=obj[k];!ok{return false}};return true
+}
+func rejectCaseAliases(obj map[string]any,keys []string)bool{
+ for actual:=range obj{for _,key:=range keys{if actual!=key&&strings.EqualFold(actual,key){return false}}};return true
 }
