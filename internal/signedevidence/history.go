@@ -1,6 +1,8 @@
 package signedevidence
 
 import(
+ "bytes"
+ "io"
  "crypto/ed25519"
  "encoding/json"
  "errors"
@@ -33,4 +35,15 @@ func VerifyHistory(h History,trust map[string]ed25519.PublicKey,expectedHead str
  checked,e:=InspectHistory(h.Proofs);if e!=nil||!digestPattern.MatchString(expectedHead)||checked.Head!=expectedHead||h.Head!=expectedHead{return errors.New("history or checkpoint mismatch")}
  for _,raw:=range checked.Proofs{if Verify(raw,trust)!=nil{return errors.New("untrusted transition proof")}}
  return nil
+}
+
+func ParseHistory(raw []byte)(History,error){
+ bad:=errors.New("invalid evidence history envelope")
+ if len(raw)==0||len(raw)>MaxHistory*MaxProofBytes+1024{return History{},bad}
+ var h History;d:=json.NewDecoder(bytes.NewReader(raw));d.DisallowUnknownFields()
+ if d.Decode(&h)!=nil||d.Decode(new(any))!=io.EOF{return History{},bad}
+ checked,e:=InspectHistory(h.Proofs);if e!=nil||h.Head!=checked.Head{return History{},bad}
+ canonical,e:=json.Marshal(checked);var compact bytes.Buffer
+ if e!=nil||json.Compact(&compact,raw)!=nil||!bytes.Equal(compact.Bytes(),canonical){return History{},bad}
+ return checked,nil
 }

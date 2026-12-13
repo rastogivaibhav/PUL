@@ -77,7 +77,10 @@ func canonical(v any,domain string)([]byte,error){
  b,e:=json.Marshal(v);if e!=nil{return nil,e}
  return append([]byte(domain+"\x00"),b...),nil
 }
-func(s *Signer) sign(v any,domain string)(string,error){
+func(s *Signer) sign(v any,domain string)(signature string,err error){
+ // A buggy injected provider must not escape the evidence boundary or hold
+ // the governance lock on a panic. Never emit the provider panic value.
+ defer func(){if recover()!=nil{signature="";err=errors.New("evidence signing failed")}}()
  b,e:=canonical(v,domain);if e!=nil{return "",e};raw,e:=s.key.Sign(rand.Reader,b,crypto.Hash(0));if e!=nil||!ed25519.Verify(s.pub,b,raw){return "",errors.New("evidence signing failed")};return base64.RawStdEncoding.EncodeToString(raw),nil
 }
 func(s *Signer) Sign(rows []Receipt)(Bundle,error){return s.SignScoped(rows,"operator",false)}

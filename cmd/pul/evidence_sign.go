@@ -3,7 +3,6 @@ import(
  "crypto/ed25519"
  "crypto/rand"
  "encoding/base64"
- "encoding/json"
  "fmt"
  "os"
  "github.com/vaibhav/pul/internal/signedevidence"
@@ -17,7 +16,7 @@ func evidenceCmd(args []string){
  }
  if len(args)>=4&&args[0]=="verify-history"{
   raw,e:=readRemoteRegularFile(args[1],signedevidence.MaxHistory*signedevidence.MaxProofBytes+1024,false);if e!=nil{cliFailure("history unavailable",3)}
-  var h signedevidence.History;if json.Unmarshal(raw,&h)!=nil{cliFailure("invalid history",3)}
+  h,e:=signedevidence.ParseHistory(raw);if e!=nil{cliFailure("invalid history",3)}
   trust:=loadEvidenceTrust(args[3:]);if signedevidence.VerifyHistory(h,trust,args[2])!=nil{cliFailure("history or external checkpoint verification failed",5)}
   fmt.Println("verified retained proof history against independently supplied checkpoint");return
  }
@@ -27,7 +26,7 @@ func evidenceCmd(args []string){
   if signedevidence.Verify(raw,trust)!=nil{cliFailure("evidence integrity or trust verification failed",5)}
   fmt.Println("verified signed evidence; not proof of external provider effect");return
  }
- cliFailure("usage: pul evidence keygen <new-private-file> <new-public-file> | verify <bundle> <trusted-public-file> [additional-public-files]",2)
+ cliFailure("usage: pul evidence keygen <new-private-file> <new-public-file> | verify <bundle> <trusted-public-file> [additional-public-files] | verify-history <history> <pinned-head> <trusted-public-file> [additional-public-files]",2)
 }
 func writeEvidenceFile(path string,raw []byte,mode os.FileMode)error{
  f,e:=os.OpenFile(path,os.O_WRONLY|os.O_CREATE|os.O_EXCL,mode);if e!=nil{return e}
