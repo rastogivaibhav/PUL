@@ -11,6 +11,7 @@ import (
 
  "github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/policy"
+ "github.com/vaibhav/pul/internal/telemetry"
 )
 
 const approvalTTL=15*time.Minute
@@ -93,6 +94,7 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  }
  c,version,err:=s.resolveConnector(r.Context(),req,op,app)
  if err!=nil||version!=a.ConnectionVersion{stop("cancelled",model.ExecCancelled,"connection changed or unavailable",409);return}
+ if len(req.FederationProof)>0&&!s.validFederationRequest(req,true){stop("cancelled",model.ExecCancelled,"federation admission changed",409);return}
  if !time.Now().Before(a.ExpiresAt){stop("expired",model.ExecExpired,"approval expired",409);return}
  next.Status="approved"
  rec:=s.buildReceipt(a.ReceiptID,req,op,dec,model.ExecInProgress,"","",now,"approved")
@@ -104,7 +106,8 @@ func(s *Server) decideApproval(w http.ResponseWriter,r *http.Request){
  s.appMutation.Unlock()
  if err!=nil{write(w,409,map[string]string{"error":"approval claim failed; no dispatch"});return}
  s.telemetry.Record(a.App,a.ReceiptID,"approval","approved",now,time.Now())
- res,code:=s.invokeConnector(r.Context(),c,req,op,dec,a.ReceiptID,now,"approved",version)
+ ctx:=r.Context();if len(req.FederationProof)>0{ctx=telemetry.WithFederationCorrelation(ctx,model.Digest(req.FederationProof))}
+ res,code:=s.invokeConnector(ctx,c,req,op,dec,a.ReceiptID,now,"approved",version)
  if final,ok:=s.st.GetReceipt(a.ReceiptID);ok{
   if res.Status==model.ExecCompleted||res.Status==model.ExecSimulated{next.Status="executed"}else if res.Status==model.ExecUncertain{next.Status="uncertain"}else{next.Status="failed_after_approval"}
   if err:=s.st.UpdateApprovalAndReceipt(next,final);err!=nil{res=uncertain(a.ReceiptID,req.Mode);code=503}

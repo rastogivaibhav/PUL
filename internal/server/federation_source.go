@@ -11,6 +11,7 @@ import (
  "github.com/vaibhav/pul/internal/federation"
  "github.com/vaibhav/pul/internal/model"
  "github.com/vaibhav/pul/internal/policy"
+ "github.com/vaibhav/pul/internal/telemetry"
 )
 
 // The source uses the ordinary local operation contract and policy engine,
@@ -69,6 +70,8 @@ func(s *Server)invokeFederated(ctx context.Context,c *federationOutbound,req mod
  if e!=nil{return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","federated source admission unavailable",nil,started,approval,409)}
  // Deliberately no production transport wiring yet. Even a positive transport
  // return cannot assert the external effect before authenticated reconciliation.
+ encoded,_:=json.Marshal(proof)
+ ctx=telemetry.WithFederationCorrelation(ctx,model.Digest(json.RawMessage(encoded)))
  sent:=time.Now()
  _=s.federationDeliver(ctx,c.route.To,proof,raw)
  s.telemetry.RecordContext(ctx,req.Caller.App,id,"connector","uncertain",sent,time.Now())

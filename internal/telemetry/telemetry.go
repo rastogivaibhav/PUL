@@ -18,11 +18,20 @@ type mcpCorrelationKey struct{}
 const MCPHeader="X-PUL-MCP-Correlation"
 // This is advisory telemetry, never an authentication or authorization input.
 func WithMCPCorrelation(ctx context.Context,raw string)context.Context{if !mcpID.MatchString(raw){return ctx};return context.WithValue(ctx,mcpCorrelationKey{},raw)}
+type federationCorrelationKey struct{}
+var federationDigest=regexp.MustCompile("^sha256:[a-f0-9]{64}$")
+// Only internally validated delegation digests become advisory cross-runtime links.
+func WithFederationCorrelation(ctx context.Context,digest string)context.Context{
+ if !federationDigest.MatchString(digest){return ctx}
+ sum:=sha256.Sum256([]byte("pul-federation-telemetry-v1\x00"+digest))
+ return context.WithValue(ctx,federationCorrelationKey{},hex.EncodeToString(sum[:16]))
+}
 var receiptID=regexp.MustCompile("^rec_[0-9]{1,20}$")
 type Event struct{
  TraceID string `json:"traceId"`
  SpanID string `json:"spanId"`
  MCPLink string `json:"mcpLink,omitempty"`
+ FederationLink string `json:"federationLink,omitempty"`
  Stage string `json:"stage"`
  Outcome string `json:"outcome"`
  Start time.Time `json:"start"`
@@ -46,6 +55,7 @@ func(b *Buffer) RecordContext(ctx context.Context,app,id,stage,outcome string,st
  span:=sha256.Sum256([]byte(fmt.Sprintf("%x:%d",b.nonce,b.seq)))
  e:=Event{TraceID:hex.EncodeToString(trace[:16]),SpanID:hex.EncodeToString(span[:8]),Stage:stage,Outcome:outcome,Start:start.UTC(),End:end.UTC(),principal:p}
  if raw,ok:=ctx.Value(mcpCorrelationKey{}).(string);ok&&mcpID.MatchString(raw){link:=b.pseudonym("mcp",p,raw);e.MCPLink=hex.EncodeToString(link[:16])}
+ if link,ok:=ctx.Value(federationCorrelationKey{}).(string);ok&&mcpID.MatchString(link){e.FederationLink=link}
  count,oldest:=0,-1;for i,event:=range b.events{if event.principal==p{count++;if oldest<0{oldest=i}}}
  perApp:=max(1,b.capacity*3/4)
  if count>=perApp||len(b.events)==b.capacity{if oldest<0{return};copy(b.events[oldest:],b.events[oldest+1:]);b.events[len(b.events)-1]=e}else{b.events=append(b.events,e)}
@@ -63,7 +73,7 @@ func(b *Buffer) Snapshot(app string,now time.Time)[]Event{
 func ns(t time.Time)string{return strconv.FormatInt(t.UnixNano(),10)}
 func attr(key,value string)map[string]any{return map[string]any{"key":key,"value":map[string]any{"stringValue":value}}}
 func metricAttrs(e Event)[]map[string]any{return []map[string]any{attr("pul.stage",e.Stage),attr("pul.outcome",e.Outcome)}}
-func attrs(e Event)[]map[string]any{out:=metricAttrs(e);if e.MCPLink!=""{out=append(out,attr("pul.mcp.link",e.MCPLink))};return out}
+func attrs(e Event)[]map[string]any{out:=metricAttrs(e);if e.MCPLink!=""{out=append(out,attr("pul.mcp.link",e.MCPLink))};if e.FederationLink!=""{out=append(out,attr("pul.federation.link",e.FederationLink))};return out}
 // Each signal is an OTLP/HTTP JSON export request object. Export is pull-only,
 // with no collector, background network I/O or untrusted context propagation.
 func Export(events []Event)map[string]any{

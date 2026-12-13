@@ -464,3 +464,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race -count=1 -v ./internal/federation ./internal/server ./cmd/pul -run '^TestF21'
+
+      - name: Measure controlled federated execution
+        run: |
+          go test -c -o /tmp/pul-f21-perf ./internal/federation
+          /usr/bin/time -v /tmp/pul-f21-perf -test.run '^TestF21TLSGovernedRuntimesAndReconciliation$' -test.v -test.count=1

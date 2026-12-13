@@ -451,6 +451,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request) {
 func (s *Server) executeWithIdempotency(ctx context.Context, req model.ExecutionRequest, started time.Time) (result model.ExecutionResult, code int) {
  defer func(){s.telemetry.RecordContext(ctx,req.Caller.App,result.ReceiptID,"execution",string(result.Status),started,time.Now())}()
  if !s.validFederationRequest(req,false){return model.ExecutionResult{Status:model.ExecFailed,ProviderEffect:"not_attempted",Error:"federation admission unavailable"},403}
+ if federation.IsOutboundConnection(req.Connection)&&req.Environment==""{if app,ok:=s.st.GetApp(req.Caller.App);ok{req.Environment=app.Environment}}
 	receiptID := ""
 	if req.IdempotencyKey != "" {
 		receiptID = executionReceiptIDs.next(time.Now().UnixNano())

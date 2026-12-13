@@ -8,6 +8,7 @@ import (
 
  "github.com/vaibhav/pul/internal/federation"
  "github.com/vaibhav/pul/internal/model"
+ "github.com/vaibhav/pul/internal/telemetry"
 )
 
 // Reserve a namespace for peer-only principals even when federation is
@@ -38,5 +39,5 @@ func(s *Server)acceptFederated(ctx context.Context,signed federation.SignedDeleg
  if s.federation==nil||s.connections==nil{return denied,403}
  op,ok:=findOp(s.reg.Operations(),signed.Payload.Route.Operation);if !ok{return denied,403}
  req,e:=s.federation.PrepareAuthorizedDelegation(signed,raw,op,time.Now());if e!=nil||!federationApp(req.Caller.App){return denied,403}
- return s.executeWithIdempotency(ctx,req,time.Now())
+ return s.executeWithIdempotency(telemetry.WithFederationCorrelation(ctx,model.Digest(req.FederationProof)),req,time.Now())
 }

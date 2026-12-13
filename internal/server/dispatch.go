@@ -44,6 +44,7 @@ func(s *Server) dispatch(ctx context.Context,req model.ExecutionRequest,op model
  if dec.Decision!="allow"||dec.ApprovalRequired{s.appMutation.Unlock();return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","policy changed; resubmit request",nil,started,approval,403)}
  c,binding,err:=s.resolveConnector(ctx,req,op,app)
  if err!=nil{s.appMutation.Unlock();if errors.Is(err,connections.ErrReauth){return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","reauth_required",nil,started,approval,409)};return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","connection unavailable or not authorized",nil,started,approval,403)}
+ if len(req.FederationProof)>0&&!s.validFederationRequest(req,true){s.appMutation.Unlock();return s.finish(req,op,dec,id,model.ExecFailed,"not_attempted","","federation admission changed",nil,started,approval,403)}
  rec:=s.buildReceipt(id,req,op,dec,model.ExecInProgress,"","",started,approval)
  rec.PolicyVersion=policy.Version(app);rec.ProviderEffect="attempted_unknown"
  s.attestReceipt(&rec)
