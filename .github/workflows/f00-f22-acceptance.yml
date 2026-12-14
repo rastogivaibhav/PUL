@@ -503,3 +503,40 @@ jobs:
             ${{ runner.temp }}/pul-f22-dist/manifest.json
             ${{ runner.temp }}/pul-f22-dist/licensing.json
             ${{ runner.temp }}/pul-f22-dist/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f22-native-fixture-zips-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 3
+          path: ${{ runner.temp }}/pul-f22-dist/pul-0.0.0-f22-ci-*.zip
+  gate_15_native_zip:
+    needs: gate_14_distribution
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+          - os: macos-15-intel
+            target: darwin-amd64
+          - os: macos-15
+            target: darwin-arm64
+          - os: windows-2025
+            target: windows-amd64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f22-native-fixture-zips-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pul-zips
+      - name: Install exact packaged fixture without Go or checkout in runtime PATH
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python -B tests/cli/f22_preview.py "$RUNNER_TEMP/pul-zips/pul-0.0.0-f22-ci-$TARGET.zip" 0.0.0-f22-ci "$GITHUB_SHA"
