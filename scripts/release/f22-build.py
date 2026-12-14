@@ -83,10 +83,13 @@ def main():
         run(str(host), "release", "keygen", str(private), str(public), cwd=root, env=env)
         stage = work / "stage"
         stage.mkdir()
-        for name in ("README.md", "THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE"):
+        for name in ("README.md", "THIRD_PARTY_NOTICES.md"):
             (stage / name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(root / name, stage / name)
-        shutil.copytree(root / "pul-integrations", stage / "pul-integrations")
+        if (root / "pul-integrations").is_dir():
+            shutil.copytree(root / "pul-integrations", stage / "pul-integrations")
+            (stage / "third_party/aci").mkdir(parents=True)
+            shutil.copyfile(root / "third_party/aci/LICENSE", stage / "third_party/aci/LICENSE")
         for source, dest in ((root, stage), (fresh, fresh)):
             shutil.copyfile(source/"tests/cli/f09_smoke.py", dest/"f09_smoke.py")
             shutil.copyfile(source/"docs/F22_PREVIEW.md", dest/"INSTALL.md")

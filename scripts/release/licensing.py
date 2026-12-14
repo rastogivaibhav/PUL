@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from review_lock import review
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,20 +31,21 @@ def inventory(scan_modules):
         raise ValueError("review changes to the PUL MIT licence")
     add("PUL including docs, examples, fixtures, schemas, tools and SDKs",
         "aa68894, 1a08341 and subsequent history", "Vaibhav Rastogi", "MIT",
-        "source and binary", "include LICENSE", "none", "blocked",
-        "Confirm recovered archive, contributor and employment rights before binary release",
+        "source and binary", "include LICENSE", "none", "approved",
+        "Owner confirmed complete rights and authorised public release on 2026-12-14; third-party obligations remain separate",
         ["docs/PUL_NEXT_F00_BASELINE.md", "docs/RECOVERY-2026-12-09.md", *first])
     aci = [p for p in tracked if p.startswith("pul-integrations/")]
-    if not aci or hashlib.sha256((ROOT/"third_party/aci/LICENSE").read_bytes()).hexdigest() != (
-            "62668700014f302a0a3b4e5f59cfa7f19fc2c0adcbb373ce7d9f58a2bb268298"):
-        raise ValueError("missing ACI materials")
-    if "Apache License" not in (ROOT/"third_party/aci/LICENSE").read_text() or \
-            "ACI" not in (ROOT/"THIRD_PARTY_NOTICES.md").read_text():
-        raise ValueError("missing attribution")
-    add("ACI catalogue", "aipotheosis-labs/aci", "Aipotheosis Labs (Aipolabs Ltd)",
-        "Apache-2.0", "transformed manifests", "retain licence and change notices",
-        "none identified", "review", "Verify original revision and upstream NOTICE",
-        ["THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE", *aci])
+    if aci:
+        if hashlib.sha256((ROOT/"third_party/aci/LICENSE").read_bytes()).hexdigest() != (
+                "62668700014f302a0a3b4e5f59cfa7f19fc2c0adcbb373ce7d9f58a2bb268298"):
+            raise ValueError("missing ACI materials")
+        if "Apache License" not in (ROOT/"third_party/aci/LICENSE").read_text() or \
+                "ACI" not in (ROOT/"THIRD_PARTY_NOTICES.md").read_text():
+            raise ValueError("missing attribution")
+        add("ACI catalogue", "aipotheosis-labs/aci", "Aipotheosis Labs (Aipolabs Ltd)",
+            "Apache-2.0", "transformed manifests", "retain licence and change notices",
+            "none identified", "review", "Verify original revision and upstream NOTICE",
+            ["THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE", *aci])
     for name in tracked:
         if name.startswith("third_party/") and name != "third_party/aci/LICENSE":
             raise ValueError("unreviewed third-party path " + name)
@@ -82,10 +84,11 @@ def inventory(scan_modules):
                         kinds.add("BSD-like")
                     if "Apache License" in text and "Version 2.0" in text:
                         kinds.add("Apache-2.0-like")
+        decision, action = review(module,version) if scan_modules else ("blocked","Exact notice evidence required")
         add(module+"@"+version, module, sorted(holders) or "see upstream",
             sorted(kinds) or "NOASSERTION", "potentially linked",
-            "review and bundle required texts", "unknown", "blocked",
-            "Review module and nested notices against linked SBOM", evidence)
+            "review and bundle required texts", "see reviewed scope", decision,
+            action, evidence)
     return rows
 
 
@@ -96,5 +99,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     rows = inventory(args.modules)
     print(json.dumps(rows, indent=2))
-    if args.strict and (not args.modules or any(r["compatibility"] != "approved" for r in rows)):
+    if args.strict and (not args.modules or any(r["compatibility"] != "approved" for r in rows if r["distribution"] != "outside native ZIP")):
         raise SystemExit("D01 blocked: unresolved licensing evidence")

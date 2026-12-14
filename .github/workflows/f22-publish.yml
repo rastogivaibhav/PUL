@@ -1,0 +1,181 @@
+name: F22 protected native preview publication
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Exact reviewed main commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pul-public-preview-v0.22.0-preview.1
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    if: github.repository == 'rastogivaibhav/PUL' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    uses: ./.github/workflows/f00-f22-acceptance.yml
+  build:
+    needs: acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Strict rights, security and regression gates
+        run: |
+          set -euo pipefail
+          test ! -e pul-integrations
+          test ! -e docs/integration-packs
+          go mod download
+          go mod verify
+          python3 -B scripts/release/licensing.py --modules --strict
+          go vet ./...
+          go test -race -count=1 ./...
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user-static python3-cryptography
+          python3 -B tests/cli/f22_trust.py
+      - name: Build exact public preview and stage explicit public assets
+        run: |
+          python3 -B scripts/release/f22-build.py --out "$RUNNER_TEMP/built" --commit "$GITHUB_SHA" --version 0.22.0-preview.1
+          python3 -B scripts/release/prepare_public.py "$RUNNER_TEMP/built" "$RUNNER_TEMP/public" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-preview-candidate
+          path: ${{ runner.temp }}/public/*
+          if-no-files-found: error
+          retention-days: 3
+  native:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+          - os: macos-15-intel
+            target: darwin-amd64
+          - os: macos-15
+            target: darwin-arm64
+          - os: windows-2025
+            target: windows-amd64
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-preview-candidate
+          path: ${{ runner.temp }}/public
+      - name: Test exact release version on clean native runner
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cmp scripts/release/install.py "$RUNNER_TEMP/public/install.py"
+          python -B tests/cli/f22_preview.py "$RUNNER_TEMP/public/pul-0.22.0-preview.1-$TARGET.zip" 0.22.0-preview.1 "$GITHUB_SHA"
+  publish:
+    needs: [build, native]
+    if: github.repository == 'rastogivaibhav/PUL' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: pul-public-release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Verify independent review and immutability settings, fail closed
+        env:
+          GH_TOKEN: ${{ secrets.PUL_RELEASE_SETTINGS_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh api "repos/$GITHUB_REPOSITORY/environments/pul-public-release" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers|length)>0) and (.deployment_branch_policy.custom_branch_policies == true)'
+          gh api "repos/$GITHUB_REPOSITORY/environments/pul-public-release/deployment-branch-policies" | jq -e '.total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
+          gh api "repos/$GITHUB_REPOSITORY/immutable-releases" | jq -e '.enabled == true'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-preview-candidate
+          path: ${{ runner.temp }}/public
+      - name: Validate release asset allowlist and manifest identity
+        working-directory: ${{ runner.temp }}/public
+        run: |
+          set -euo pipefail
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 18
+          sha256sum --check --strict SHA256SUMS
+          jq -e --arg sha "$GITHUB_SHA" '.commit == $sha and .version == "0.22.0-preview.1" and (.artifacts|length)==5' manifest.json
+          for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
+            for suffix in zip sbom.cdx.json provenance.json; do
+              test -f "pul-0.22.0-preview.1-$target.$suffix"
+            done
+          done
+          test -f install.py
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: ${{ runner.temp }}/public/*
+      - name: Attest, stage draft, verify draft bytes and publish immutable preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.22.0-preview.1
+          cd "$RUNNER_TEMP/public"
+          for f in *; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/f22-publish.yml" --source-digest "$GITHUB_SHA" --source-ref refs/heads/main --deny-self-hosted-runners
+          done
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          set +e
+          git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag"
+          result=$?
+          set -e
+          test "$result" -eq 2
+          test "$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v0.22.0-preview.1") | .id' | wc -l)" -eq 0
+          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "PUL $tag" --notes "Independent native PUL preview. Verify SHA256SUMS and GitHub attestations against the exact source commit $GITHUB_SHA. Installation instructions, SBOM and notices are included in each ZIP. No ACI catalogue."
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish,assets | jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish==$sha and (.assets|length)==18'
+          mkdir "$RUNNER_TEMP/draft"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/draft"
+          diff -qr "$RUNNER_TEMP/public" "$RUNNER_TEMP/draft"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isImmutable,isPrerelease | jq -e '(.isDraft|not) and .isImmutable and .isPrerelease'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+  anonymous:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-preview-candidate
+          path: ${{ runner.temp }}/expected
+      - name: Anonymous download of every published asset and exact standalone installation
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN
+          cd "$RUNNER_TEMP"
+          mkdir anonymous
+          cd anonymous
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v0.22.0-preview.1"
+          for path in "$RUNNER_TEMP/expected/"*; do
+            name="$(basename "$path")"
+            curl -fsSL --max-time 90 "$base/$name" -o "$name"
+            cmp "$path" "$name"
+          done
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 18
+          sha256sum --check --strict SHA256SUMS
+          pin="$(sha256sum "$RUNNER_TEMP/expected/pul-0.22.0-preview.1-linux-amd64.zip" | cut -d' ' -f1)"
+          python3 -I -B install.py pul-0.22.0-preview.1-linux-amd64.zip "$pin" 0.22.0-preview.1 "$GITHUB_SHA" preview
+          python3 -I -B install.py uninstall preview

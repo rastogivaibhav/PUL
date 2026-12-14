@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -62,7 +63,8 @@ def install(folder, archive, pin, version, commit):
                 require(item.compress_type == zipfile.ZIP_STORED and
                         (name in {exe, "release.json", "README.md", "THIRD_PARTY_NOTICES.md",
                                   "third_party/aci/LICENSE", "LICENSE", "sbom.cdx.json",
-                                  "provenance.json", "f09_smoke.py", "INSTALL.md"} or
+                                  "provenance.json", "f09_smoke.py", "INSTALL.md",
+                                  "LINKED-LICENSES.txt", "linked-licenses.json"} or
                          re.fullmatch(r"pul-integrations/[a-z0-9_]{1,80}/pul\.manifest\.json", name)),
                         "unexpected member")
                 dest = stage/name
@@ -74,6 +76,10 @@ def install(folder, archive, pin, version, commit):
         require(all(proof[k] == v for k, v in identity.items()) and
                 proof["sha256"] == digest((stage/exe).read_bytes()) and
                 proof["sbomSHA256"] == digest((stage/"sbom.cdx.json").read_bytes()), "invalid proof")
+        notices = (stage/"LINKED-LICENSES.txt").read_bytes()
+        notice_inventory = (stage/"linked-licenses.json").read_bytes()
+        require(proof["noticesSHA256"] == digest(notices) and
+                proof["licenceInventorySHA256"] == digest(notice_inventory), "invalid licence evidence")
         (stage/exe).chmod(0o755)
         actual = subprocess.check_output([stage/exe, "version"], timeout=10)
         require(json.loads(actual) == dict(identity, clean=True, preview=True,
@@ -103,7 +109,11 @@ if __name__ == "__main__":
     require(len(args) == 5 or (len(args) == 2 and args[0] == "uninstall"),
             "expected ZIP SHA256 VERSION COMMIT PREFIX or uninstall PREFIX")
     prefix = Path(args[-1])
-    require(prefix.name not in {"", ".", ".."} and not prefix.is_reserved(), "invalid prefix")
+    reserved = False
+    if os.name == "nt":
+        check = getattr(os.path, "isreserved", None)
+        reserved = check(prefix.name) if check else prefix.is_reserved()
+    require(prefix.name not in {"", ".", ".."} and not reserved, "invalid prefix")
     prefix = prefix.parent.resolve(strict=True)/prefix.name
     check_prefix(prefix)
     if len(args) == 2:

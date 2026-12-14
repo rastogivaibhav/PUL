@@ -2,7 +2,7 @@
 
 ## ACI integration catalogue source
 
-The broad `pul-integrations/` catalogue in this package was imported and transformed into PUL-native manifests from the ACI source artefact supplied for this project. ACI is licensed under the Apache License 2.0.
+The historical `pul-integrations/` catalogue (not included in this experimental core-only tree or its native packages) was imported and transformed into PUL-native manifests from the ACI source artefact supplied for this project. ACI is licensed under the Apache License 2.0.
 
 - Upstream project: ACI by aipotheosis-labs
 - Licence copy: `third_party/aci/LICENSE`

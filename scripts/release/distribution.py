@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from package_notices import collect as collect_notices
 
 
 def summarize(rows):
@@ -60,7 +61,9 @@ def evidence_files(stage, binary, info, commit, target, version, source, workflo
     bom.write_text(json.dumps(dict(bomFormat="CycloneDX", specVersion="1.6", version=1,
                                    metadata=dict(component=app), components=components),
                               sort_keys=True))
+    notice_digest, inventory_digest = collect_notices(stage, source, components)
     provenance = dict(commit=commit, target=target, go=go, sha256=digest,
+                      noticesSHA256=notice_digest, licenceInventorySHA256=inventory_digest,
                       workflow=workflow, goSumSHA256=sha(source/"go.sum"), rebuild="fresh-clone",
                       sbomSHA256=sha(bom), version=version, cgo=False,
                       timestamp=timestamp, clean=True, preview=True,

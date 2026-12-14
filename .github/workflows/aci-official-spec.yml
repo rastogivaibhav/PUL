@@ -1,0 +1,40 @@
+name: F20 official provider specification comparison
+on:
+  push:
+    branches: [experiment/aci-free-distribution]
+permissions:
+  contents: read
+jobs:
+  official_spec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prove catalogue absence and fetch pinned official specification
+        run: |
+          set -euo pipefail
+          test ! -e pul-integrations
+          test ! -e docs/integration-packs
+          git show f36ba8a0bd4ab956526739ecd3b9db70a2e5cd2b:pul-integrations/github/pul.manifest.json > "$RUNNER_TEMP/old-github.json"
+          curl --fail --silent --show-error --location --max-time 90 --max-filesize 20000000 'https://raw.githubusercontent.com/github/rest-api-description/0c949b6ae5e662b4f8bbb697f0a73bb543e400fc/descriptions/api.github.com/api.github.com.2022-11-28.json' -o "$RUNNER_TEMP/official-github.json"
+          git show f36ba8a0bd4ab956526739ecd3b9db70a2e5cd2b:pul-integrations/stripe/pul.manifest.json > "$RUNNER_TEMP/old-stripe.json"
+          curl --fail --silent --show-error --location --max-time 90 --max-filesize 20000000 'https://raw.githubusercontent.com/stripe/openapi/7d19ec6c85c678e9f812b7188cea3fc5fe79970e/openapi/spec3.json' -o "$RUNNER_TEMP/official-stripe.json"
+          sha256sum "$RUNNER_TEMP/official-github.json" "$RUNNER_TEMP/official-stripe.json"
+          go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+          python3 -B scripts/ci/aci-official-openapi.py "$RUNNER_TEMP/official-github.json" "$RUNNER_TEMP/old-github.json" "$RUNNER_TEMP/pul" "$RUNNER_TEMP/official-comparison.json" github
+          python3 -B scripts/ci/aci-official-openapi.py "$RUNNER_TEMP/official-stripe.json" "$RUNNER_TEMP/old-stripe.json" "$RUNNER_TEMP/pul" "$RUNNER_TEMP/stripe-comparison.json" stripe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: f20-official-provider-comparison
+          path: |
+            ${{ runner.temp }}/official-comparison.json
+            ${{ runner.temp }}/stripe-comparison.json
+          if-no-files-found: error

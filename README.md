@@ -8,7 +8,7 @@ PUL is a local runtime for applications and agents. The app sends a proposed ope
 
 [PR #26](https://github.com/rastogivaibhav/PUL/pull/26) introduces the F22 source preview. Use the full commit ID from a passing run when evaluating it. Stable binaries, nightly downloads, public packages and registry images are unpublished.
 
-PUL's first-party code is available under the [MIT License](LICENSE). The ACI-derived integration catalogue retains its [Apache-2.0 licence](third_party/aci/LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution. Dependencies retain their own terms.
+PUL's first-party code is available under the [MIT License](LICENSE). The ACI-derived catalogue is absent from this experimental core-only tree; historical attribution remains in [Apache-2.0 licence](third_party/aci/LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution. Dependencies retain their own terms.
 
 **Start with the [first governed operation](docs/F22_START.md).** An operator with a trusted build can run the offline exercise without provider credentials. A visitor with only this public repository currently needs a source build. The Go compiler is a build dependency. The installed runtime runs independently.
 

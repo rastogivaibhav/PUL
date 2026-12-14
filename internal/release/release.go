@@ -48,12 +48,14 @@ func valid(m Metadata)bool{
 }
 func binaryName(m Metadata)string{if m.Target=="windows-amd64"{return "pul.exe"};return "pul"}
 func AllowedDocument(name string)bool{
- switch name{case "f09_smoke.py","INSTALL.md","LICENSE":return true}
+ switch name{case "f09_smoke.py","INSTALL.md","LICENSE","LINKED-LICENSES.txt","linked-licenses.json":return true}
  switch name{case "sbom.cdx.json","provenance.json","README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE":return true}
  return cataloguePath.MatchString(name)
 }
 func required(seen map[string]bool,m Metadata)bool{
- for _,name:=range []string{"release.json",binaryName(m),"README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE"}{if !seen[name]{return false}}
+ for _,name:=range []string{"release.json",binaryName(m),"README.md","THIRD_PARTY_NOTICES.md"}{if !seen[name]{return false}}
+ for name:=range seen{if cataloguePath.MatchString(name)&&!seen["third_party/aci/LICENSE"]{return false}}
+ if seen["provenance.json"]||seen["sbom.cdx.json"]{for _,name:=range []string{"provenance.json","sbom.cdx.json","LINKED-LICENSES.txt","linked-licenses.json","LICENSE"}{if !seen[name]{return false}}}
  return true
 }
 func Bundle(m Metadata,binary []byte,docs map[string][]byte)([]byte,error){
