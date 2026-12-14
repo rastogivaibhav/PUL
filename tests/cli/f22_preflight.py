@@ -55,6 +55,12 @@ for row in manifest["artifacts"]:
         assert sorted((c["name"],c["version"]) for c in licences["components"]) == sorted((c["name"],c["version"]) for c in bom["components"])
         for component in licences["components"]:
             assert component["files"]
+            if component["name"] == "go.yaml.in/yaml/v3":
+                supplement = [f for f in component["files"] if f["path"] == "PUL-supplemental/Apache-2.0.txt"]
+                assert len(supplement) == 1
+                f = supplement[0]
+                assert corpus[f["offset"]:f["offset"]+f["bytes"]] == (root/"third_party/apache/LICENSE-2.0.txt").read_bytes()
+                assert {"LICENSE", "NOTICE"} <= {f["path"] for f in component["files"]}
             for f in component["files"]:
                 assert f["offset"] >= 0 and f["bytes"] >= 0 and f["offset"] + f["bytes"] <= len(corpus)
                 assert sha(corpus[f["offset"]:f["offset"]+f["bytes"]]) == f["sha256"]

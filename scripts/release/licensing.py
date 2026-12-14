@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 from review_lock import review
+from package_notices import APACHE_PATH, apache_terms
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -46,8 +47,12 @@ def inventory(scan_modules):
             "Apache-2.0", "transformed manifests", "retain licence and change notices",
             "none identified", "review", "Verify original revision and upstream NOTICE",
             ["THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE", *aci])
+    apache_terms(ROOT)
+    add("Apache-2.0 licence supplement", "SPDX license-list-data v3.28.0", "Apache Software Foundation",
+        "Apache-2.0 licence text", "native ZIP notice corpus", "retain verbatim terms", "none",
+        "approved", "Include with YAML licence and NOTICE", [APACHE_PATH])
     for name in tracked:
-        if name.startswith("third_party/") and name != "third_party/aci/LICENSE":
+        if name.startswith("third_party/") and name not in {"third_party/aci/LICENSE", APACHE_PATH}:
             raise ValueError("unreviewed third-party path " + name)
         if name.endswith("/package-lock.json"):
             for package, meta in json.loads((ROOT/name).read_text())["packages"].items():
