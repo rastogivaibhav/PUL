@@ -1,0 +1,91 @@
+name: F22 Modernc dependency qualification
+on:
+  push:
+    branches: [fix/f22-modernc-upgrade]
+permissions:
+  contents: read
+concurrency:
+  group: pul-modernc-upgrade
+  cancel-in-progress: true
+jobs:
+  resolve_and_qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GOTOOLCHAIN: local
+      GOENV: 'off'
+      GOWORK: 'off'
+      CGO_ENABLED: '0'
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Resolve exact dependency pair and record checksum-verified graph
+        run: |
+          set -euo pipefail
+          test "$(go env GOVERSION)" = go1.26.12
+          mkdir "$RUNNER_TEMP/modernc-resolution"
+          cp go.mod "$RUNNER_TEMP/original.go.mod"
+          cp go.sum "$RUNNER_TEMP/original.go.sum"
+          go list -m -json all > "$RUNNER_TEMP/modernc-resolution/before.jsonl"
+          go get modernc.org/sqlite@v1.64.0 modernc.org/libc@v1.80.1
+          go mod tidy
+          go mod download
+          go mod verify
+          test "$(go list -m -f '{{.Version}}' modernc.org/sqlite)" = v1.64.0
+          test "$(go list -m -f '{{.Version}}' modernc.org/libc)" = v1.80.1
+          test "$(go env GOVERSION)" = go1.26.12
+          test "$(go list -m -f '{{.GoVersion}}')" = 1.26.12
+          go list -m -json all > "$RUNNER_TEMP/modernc-resolution/after.jsonl"
+          go mod graph > "$RUNNER_TEMP/modernc-resolution/graph.txt"
+          go mod download -json modernc.org/sqlite@v1.64.0 modernc.org/libc@v1.80.1 > "$RUNNER_TEMP/modernc-resolution/download.jsonl"
+          cp go.mod go.sum "$RUNNER_TEMP/modernc-resolution/"
+          git diff -- go.mod go.sum > "$RUNNER_TEMP/modernc-resolution/module.diff"
+          sqlite_dir="$(go list -m -f '{{.Dir}}' modernc.org/sqlite)"
+          libc_dir="$(go list -m -f '{{.Dir}}' modernc.org/libc)"
+          for module in sqlite libc; do
+            if [ "$module" = sqlite ]; then dir="$sqlite_dir"; else dir="$libc_dir"; fi
+            dest="$RUNNER_TEMP/modernc-resolution/$module"
+            mkdir "$dest"
+            for file in LICENSE LICENSE-3RD-PARTY.md LICENSE-SQLITE SBOM.md sbom.cdx.json sbom.spdx.json go.mod; do
+              if [ -f "$dir/$file" ]; then cp "$dir/$file" "$dest/$file"; fi
+            done
+          done
+          (cd "$RUNNER_TEMP/modernc-resolution" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/resolution.sha256"
+          cp "$RUNNER_TEMP/resolution.sha256" "$RUNNER_TEMP/modernc-resolution/SHA256SUMS"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: modernc-resolved-locks
+          path: ${{ runner.temp }}/modernc-resolution
+          if-no-files-found: error
+      - name: Cross-version database upgrade and rollback
+        run: |
+          set -euo pipefail
+          go test -mod=readonly -c -o "$RUNNER_TEMP/new-db" ./internal/sqlstore
+          cp "$RUNNER_TEMP/original.go.mod" go.mod
+          cp "$RUNNER_TEMP/original.go.sum" go.sum
+          go test -mod=readonly -c -o "$RUNNER_TEMP/old-db" ./internal/sqlstore
+          cp "$RUNNER_TEMP/modernc-resolution/go.mod" go.mod
+          cp "$RUNNER_TEMP/modernc-resolution/go.sum" go.sum
+          mkdir "$RUNNER_TEMP/upgrade-db"
+          export PUL_UPGRADE_FIXTURE="$RUNNER_TEMP/upgrade-db"
+          PUL_UPGRADE_MODE=seed "$RUNNER_TEMP/old-db" -test.v -test.run '^TestDependencyUpgradeDatabase$' -test.count=1
+          PUL_UPGRADE_MODE=upgrade "$RUNNER_TEMP/new-db" -test.v -test.run '^TestDependencyUpgradeDatabase$' -test.count=1
+          PUL_UPGRADE_MODE=rollback "$RUNNER_TEMP/old-db" -test.v -test.run '^TestDependencyUpgradeDatabase$' -test.count=1
+      - name: Candidate regression and vet
+        run: |
+          go vet -mod=readonly ./...
+          go test -mod=readonly -count=1 ./...
+      - name: Five-platform linked licence evidence
+        run: python3 -B scripts/release/linked-licences.py "$RUNNER_TEMP/upgrade-licences"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: modernc-upgrade-licence-evidence
+          path: ${{ runner.temp }}/upgrade-licences
+          if-no-files-found: error
