@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
         with:
           go-version-file: go.mod
@@ -31,11 +32,10 @@ jobs:
           set -euo pipefail
           test "$(go env GOVERSION)" = go1.26.12
           mkdir "$RUNNER_TEMP/modernc-resolution"
-          cp go.mod "$RUNNER_TEMP/original.go.mod"
-          cp go.sum "$RUNNER_TEMP/original.go.sum"
-          go list -m -json all > "$RUNNER_TEMP/modernc-resolution/before.jsonl"
-          go get modernc.org/sqlite@v1.64.0 modernc.org/libc@v1.80.1
-          go mod tidy
+          git show 52f06bcae7fb9095dda7a7ba7d758a2e0475c607:go.mod > "$RUNNER_TEMP/original.go.mod"
+          git show 52f06bcae7fb9095dda7a7ba7d758a2e0475c607:go.sum > "$RUNNER_TEMP/original.go.sum"
+          go mod tidy -diff
+          printf '%s  %s\n' '4cff93a6c660436bd421abe8716045d57947375f5c8d511113ea2d00db7bcc1b' go.mod '5b6c7f08472ff497ac4e6d94baf165dcb8d38db47c40a6e3ff2ae40e6eb22e86' go.sum | sha256sum --check
           go mod download
           go mod verify
           test "$(go list -m -f '{{.Version}}' modernc.org/sqlite)" = v1.64.0
@@ -46,7 +46,7 @@ jobs:
           go mod graph > "$RUNNER_TEMP/modernc-resolution/graph.txt"
           go mod download -json modernc.org/sqlite@v1.64.0 modernc.org/libc@v1.80.1 > "$RUNNER_TEMP/modernc-resolution/download.jsonl"
           cp go.mod go.sum "$RUNNER_TEMP/modernc-resolution/"
-          git diff -- go.mod go.sum > "$RUNNER_TEMP/modernc-resolution/module.diff"
+          git diff 52f06bcae7fb9095dda7a7ba7d758a2e0475c607 -- go.mod go.sum > "$RUNNER_TEMP/modernc-resolution/module.diff"
           sqlite_dir="$(go list -m -f '{{.Dir}}' modernc.org/sqlite)"
           libc_dir="$(go list -m -f '{{.Dir}}' modernc.org/libc)"
           for module in sqlite libc; do

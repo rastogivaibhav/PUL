@@ -1,7 +1,7 @@
 name: F00-F22 consolidated acceptance
 on:
   push:
-    branches: [main, feature/pul-next-F22-distribution, experiment/aci-free-distribution, fix/f22-final-rights, fix/f22-source-notices]
+    branches: [main, feature/pul-next-F22-distribution, experiment/aci-free-distribution, fix/f22-final-rights, fix/f22-source-notices, fix/f22-modernc-upgrade]
   workflow_dispatch:
   workflow_call:
 concurrency:
