@@ -98,7 +98,7 @@ func reviewExample(sc map[string]any,depth int)(any,bool){
   if raw,exists:=sc["enum"];exists{
    a,ok:=raw.([]any);if !ok{return nil,false};for _,v:=range a{if s,ok:=v.(string);ok&&reviewString(sc,s){return s,true}};return nil,false
   }
-  low,high,ok:=stringBounds(sc);if !ok{return nil,false};n:=7;if n<low{n=low};if n>high{n=high};s:=strings.Repeat("x",n);return s,reviewString(sc,s)
+  if reviewString(sc,"example"){return "example",true};low,high,ok:=stringBounds(sc);if !ok{return nil,false};n:=7;if n<low{n=low};if n>high{n=high};s:=strings.Repeat("x",n);return s,reviewString(sc,s)
  case "integer","number":return float64(1),true
  case "boolean":return true,true
  case "array":return []any{},true
