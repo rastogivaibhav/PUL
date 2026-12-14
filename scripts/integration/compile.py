@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline large-specification compiler. Produces catalogue candidates, never authority."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -131,7 +132,11 @@ def compile_source(source,digest,provider,binary,out):
     doc=load(source,digest)
     items=list(operations(doc))
     rows=[]
-    names=set()
+    names=Counter()
+    for _,item,method in items:
+        op=item[method]
+        if isinstance(op,dict) and isinstance(op.get('operationId'),str):
+            names[re.sub(r'[^A-Za-z0-9_]','_',op['operationId']).lower()]+=1
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage=Path(tmp)/"result"
         stage.mkdir()
@@ -142,9 +147,8 @@ def compile_source(source,digest,provider,binary,out):
                 projection,old_id,norm,omitted=project(doc,path,item,method)
                 row.update(operationId=old_id,normalizedId=norm,omittedMetadata=omitted)
                 name=norm.lower()
-                if name in names:
+                if names[name]!=1:
                     raise ValueError("normalized operation ID collision")
-                names.add(name)
                 pin=hashlib.sha256(projection).hexdigest()
                 row["projectionSHA256"]=pin
                 with tempfile.TemporaryDirectory() as work:
