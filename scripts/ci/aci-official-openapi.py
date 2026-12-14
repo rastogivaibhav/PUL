@@ -1,4 +1,4 @@
-"""Measure F20 coverage against the official GitHub REST OpenAPI description.
+"""Measure F20 coverage against the official provider OpenAPI description.
 No provider requests, no credentials, no installation. Projection is not full response equivalence.
 """
 import copy
@@ -11,7 +11,8 @@ import subprocess
 import sys
 import tempfile
 
-source, baseline, binary, output = map(Path, sys.argv[1:])
+source, baseline, binary, output = map(Path, sys.argv[1:5])
+provider = sys.argv[5]
 raw = source.read_bytes()
 spec = json.loads(raw)
 old = json.loads(baseline.read_bytes())
@@ -38,12 +39,12 @@ def resolve(value, stack=()):
         return resolve(target,stack+(ref,))
     return {k:resolve(v,stack) for k,v in value.items()}
 
-report = {"source_sha256":hashlib.sha256(raw).hexdigest(),"source_bytes":len(raw),"catalogue_count":len(old["operations"]),"rows":[]}
+report = {"provider":provider,"source_sha256":hashlib.sha256(raw).hexdigest(),"source_bytes":len(raw),"catalogue_count":len(old["operations"]),"rows":[]}
 with tempfile.TemporaryDirectory() as tmp:
     work=Path(tmp)
     def invoke(*args):
         return subprocess.run([binary.resolve(),*map(str,args)],cwd=work,env=env,text=True,capture_output=True,timeout=20)
-    full=invoke("openapi","validate",source.resolve(),"--provider","github")
+    full=invoke("openapi","validate",source.resolve(),"--provider",provider)
     report["raw_spec_validation_exit"]=full.returncode
     for n,record in enumerate(old["operations"]):
         rest=record.get("rest") or {}
@@ -75,7 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
             p=work/f"{n}.json"
             p.write_text(json.dumps(projection,sort_keys=True))
             dest=work/f"{n}.manifest.json"
-            gen=invoke("openapi","generate",p,"--provider","github","--out",dest)
+            gen=invoke("openapi","generate",p,"--provider",provider,"--out",dest)
             if gen.returncode:
                 row.update(result="projection_rejected",generate_exit=gen.returncode)
                 continue
@@ -87,7 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
             row["result"]="request_projection_generated"
             row["generated_operation"]=actual["operation"]["name"]
             row["generated_schema"]=actual["operation"]["inputSchema"]
-            review=invoke("openapi","review",p,"--provider","github")
+            review=invoke("openapi","review",p,"--provider",provider)
             row["review_exit"]=review.returncode
         except (KeyError,ValueError,RecursionError) as exc:
             row.update(result="unsupported_projection",reason=type(exc).__name__)
