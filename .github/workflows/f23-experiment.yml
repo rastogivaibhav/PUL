@@ -1,0 +1,21 @@
+name: F23 experimental integration compiler
+on:
+  push:
+    branches: [experiment/f23-integration-compiler]
+permissions:
+  contents: read
+jobs:
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+      - run: python3 -B tests/cli/f23_compiler.py "$RUNNER_TEMP/pul"
+      - run: go test -race -count=1 ./internal/openapigen ./internal/pack ./internal/server ./cmd/pul -run '^TestF20'
