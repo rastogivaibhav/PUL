@@ -33,7 +33,13 @@ func ValidateReviewedInput(op model.Operation,input map[string]any)error{
  raw,e:=json.Marshal(input);if e!=nil||len(raw)>1<<20{return invalidReviewed}
  count:=0;if !reviewValue(op.InputSchema,input,0,&count){return invalidReviewed}
  if path,ok:=input["path"].(map[string]any);ok{for _,v:=range path{if _,ok:=ReviewedPathValue(v);!ok{return invalidReviewed}}}
- if q,ok:=input["query"].(map[string]any);ok{for _,v:=range q{if _,ok:=ReviewedScalar(v);!ok{return invalidReviewed}}}
+ if q,ok:=input["query"].(map[string]any);ok{for k,v:=range q{
+  if a,ok:=v.([]any);ok{
+   props,_:=op.InputSchema["properties"].(map[string]any);group,_:=props["query"].(map[string]any);fields,_:=group["properties"].(map[string]any);sc,_:=fields[k].(map[string]any)
+   if k!="expand"||sc["pulQueryEncoding"]!="bracket-array"{return invalidReviewed}
+   for _,x:=range a{if _,ok:=ReviewedScalar(x);!ok{return invalidReviewed}}
+  }else if _,ok:=ReviewedScalar(v);!ok{return invalidReviewed}
+ }}
  return nil
 }
 func reviewValue(sc map[string]any,v any,depth int,count *int)bool{

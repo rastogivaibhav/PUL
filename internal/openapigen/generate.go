@@ -114,22 +114,29 @@ func schema(raw any,depth int)(object,error){
  return out,nil
 }
 type parameter struct{location,name string;required bool;schema object}
-func parameters(raw any)(map[string]parameter,error){
+func parameters(raw any,stripe bool)(map[string]parameter,error){
  out:=map[string]parameter{};if raw==nil{return out,nil}
  a,ok:=raw.([]any);if !ok||len(a)>64{return nil,bad}
  for _,v:=range a{
-  m,ok:=v.(object);if !ok||!only(m,"name","in","required","schema","description","example","examples","deprecated"){return nil,bad}
+  m,ok:=v.(object);if !ok||!only(m,"name","in","required","schema","description","example","examples","deprecated","style","explode"){return nil,bad}
   name,location:=text(m["name"]),text(m["in"]);if !paramName.MatchString(name)||location!="path"&&location!="query"{return nil,bad}
   required:=false;if v,ok:=m["required"];ok{var good bool;required,good=v.(bool);if !good{return nil,bad}}
   if location=="path"&&!required{return nil,bad}
-  sc,e:=schema(m["schema"],0);if e!=nil||sc["type"]=="object"||sc["type"]=="array"{return nil,bad}
+  sc,e:=schema(m["schema"],0);if e!=nil||sc["type"]=="object"{return nil,bad}
+  style:="";if raw,ok:=m["style"];ok{var good bool;style,good=raw.(string);if !good||style==""{return nil,bad}}
+  explode:=false;if raw,ok:=m["explode"];ok{var good bool;explode,good=raw.(bool);if !good{return nil,bad}}
+  if sc["type"]=="array"{
+   // Stripe documents expand[]=value; never infer a generic deepObject array encoding.
+   item,ok:=sc["items"].(object);if !stripe||location!="query"||name!="expand"||style!="deepObject"||!explode||!ok||item["type"]!="string"{return nil,bad}
+   sc["pulQueryEncoding"]="bracket-array"
+  }else if style!=""&&(location=="path"&&style!="simple"||location=="query"&&style!="form"){return nil,bad}
   k:=location+":"+name;if _,ok:=out[k];ok{return nil,bad};out[k]=parameter{location,name,required,sc}
  }
  return out,nil
 }
-func inputs(shared map[string]parameter,op object,vars map[string]bool)(object,[]string,error){
+func inputs(shared map[string]parameter,op object,vars map[string]bool,stripe bool)(object,[]string,error){
  params:=map[string]parameter{};for k,p:=range shared{params[k]=p}
- local,e:=parameters(op["parameters"]);if e!=nil{return nil,nil,e};for k,p:=range local{params[k]=p}
+ local,e:=parameters(op["parameters"],stripe);if e!=nil{return nil,nil,e};for k,p:=range local{params[k]=p}
  props:=object{};required:=[]string{}
  for _,location:=range []string{"path","query"}{
   fields:=object{};req:=[]string{}
@@ -142,15 +149,22 @@ func inputs(shared map[string]parameter,op object,vars map[string]bool)(object,[
   content,ok:=body["content"].(object);if !ok||len(content)!=1{return nil,nil,bad}
   media,ok:=content["application/json"].(object)
   form:=false;if !ok{media,ok=content["application/x-www-form-urlencoded"].(object);form=ok}
-  if !ok||!only(media,"schema","example","examples"){return nil,nil,bad}
+  if !ok||!only(media,"schema","example","examples","encoding"){return nil,nil,bad}
+  if raw,ok:=media["encoding"];ok{encoding,ok:=raw.(object);if !form||!ok||len(encoding)!=0{return nil,nil,bad}}
   sc,e:=schema(media["schema"],0);if e!=nil{return nil,nil,e}
   if form{
    if sc["type"]!="object"{return nil,nil,bad}
    fields,ok:=sc["properties"].(object);if !ok{return nil,nil,bad}
    for _,raw:=range fields{field,ok:=raw.(object);if !ok{return nil,nil,bad};switch field["type"]{case "string","integer","number","boolean":default:return nil,nil,bad}}
   }
-  props["body"]=sc
-  if v,ok:=body["required"];ok{b,ok:=v.(bool);if !ok{return nil,nil,bad};if b{required=append(required,"body")}}
+  requiredBody:=false
+  if v,ok:=body["required"];ok{b,ok:=v.(bool);if !ok{return nil,nil,bad};requiredBody=b}
+  fields,_:=sc["properties"].(object)
+  // Stripe includes optional, strictly empty form bodies even for GET.
+  // No caller-supplied body is allowed in this case.
+  if !(stripe&&form&&!requiredBody&&sc["type"]=="object"&&len(fields)==0){
+   props["body"]=sc;if requiredBody{required=append(required,"body")}
+  }
  }
  sort.Strings(required);return object{"type":"object","properties":props,"required":required,"additionalProperties":false},required,nil
 }
@@ -163,6 +177,7 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
  root,e:=decodeSpecification(raw);if e!=nil||!version.MatchString(text(root["openapi"])){return empty,bad}
  if _,ok:=root["webhooks"];ok{return empty,bad}
  server,host,e:=fixedServer(root);if e!=nil{return empty,e}
+ stripe:=provider=="stripe"&&server=="https://api.stripe.com"
  paths,ok:=root["paths"].(object);if !ok||len(paths)==0||len(paths)>MaxOperations{return empty,bad}
  m:=pack.Manifest{SchemaVersion:"pul.integration-pack/v1",Provider:provider,DisplayName:provider,Version:sourceDigest(raw),Maturity:pack.MaturityCatalogImported,Operations:[]pack.OperationSpec{}}
  seen:=map[string]bool{}
@@ -170,7 +185,7 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
   vars,e:=safePath(p,true);if e!=nil{return empty,e}
   item,ok:=paths[p].(object);if !ok{return empty,bad}
   if !only(item,"parameters","summary","description","get","post","put","patch","delete","head","options"){return empty,bad}
-  shared,e:=parameters(item["parameters"]);if e!=nil{return empty,e}
+  shared,e:=parameters(item["parameters"],stripe);if e!=nil{return empty,e}
   for _,method:=range []string{"get","post","put","patch","delete","head","options"}{
    raw,ok:=item[method];if !ok{continue}
    op,ok:=raw.(object);if !ok||!only(op,"operationId","summary","description","parameters","requestBody","responses","security","tags","deprecated","externalDocs"){return empty,bad}
@@ -178,7 +193,7 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
    verb:=strings.ToLower(id);name:="api."+provider+"."+verb
    if seen[name]||len(m.Operations)>=MaxOperations{return empty,bad};seen[name]=true
    if _,ok:=op["responses"].(object);!ok{return empty,bad}
-   input,required,e:=inputs(shared,op,vars);if e!=nil{return empty,e}
+   input,required,e:=inputs(shared,op,vars,stripe);if e!=nil{return empty,e}
    risk:=model.RiskExternalWrite;if method=="get"||method=="head"||method=="options"{risk=model.RiskRead};if method=="delete"{risk=model.RiskDestructive}
    // No imported text, security scheme, credential or maturity assertion
    // can authorize execution. Security metadata remains review-required.

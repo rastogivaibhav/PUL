@@ -60,7 +60,12 @@ func(p *Reviewed)Execute(ctx context.Context,req model.ExecutionRequest)(map[str
  if params,ok:=req.Input["path"].(map[string]any);ok{for k,v:=range params{value,ok:=connector.ReviewedPathValue(v);if !ok{return nil,reviewError};path=strings.ReplaceAll(path,"{"+k+"}",value)}}
  if _,e:=safePath(path,false);e!=nil{return nil,reviewError}
  u,e:=url.Parse(selected.Rest.ServerURL+path);if e!=nil{return nil,reviewError}
- q:=url.Values{};if params,ok:=req.Input["query"].(map[string]any);ok{for k,v:=range params{value,ok:=connector.ReviewedScalar(v);if !ok{return nil,reviewError};q.Set(k,value)}};u.RawQuery=q.Encode()
+ q:=url.Values{};if params,ok:=req.Input["query"].(map[string]any);ok{for k,v:=range params{
+  if a,ok:=v.([]any);ok{
+   if p.provider!="stripe"||selected.Rest.ServerURL!="https://api.stripe.com"||k!="expand"{return nil,reviewError}
+   for _,x:=range a{value,ok:=connector.ReviewedScalar(x);if !ok{return nil,reviewError};q.Add(k+"[]",value)}
+  }else{value,ok:=connector.ReviewedScalar(v);if !ok{return nil,reviewError};q.Set(k,value)}
+ }};u.RawQuery=q.Encode()
  if len(u.String())>8192||outbound.Allowed(u.String(),selected.Operation.AllowedHosts)!=nil{return nil,reviewError}
  var body io.Reader
  contentType:="application/json"
