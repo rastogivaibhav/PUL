@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from review_lock import review
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -83,10 +84,11 @@ def inventory(scan_modules):
                         kinds.add("BSD-like")
                     if "Apache License" in text and "Version 2.0" in text:
                         kinds.add("Apache-2.0-like")
+        decision, action = review(module,version) if scan_modules else ("blocked","Exact notice evidence required")
         add(module+"@"+version, module, sorted(holders) or "see upstream",
             sorted(kinds) or "NOASSERTION", "potentially linked",
-            "review and bundle required texts", "unknown", "blocked",
-            "Review module and nested notices against linked SBOM", evidence)
+            "review and bundle required texts", "see reviewed scope", decision,
+            action, evidence)
     return rows
 
 
@@ -97,5 +99,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     rows = inventory(args.modules)
     print(json.dumps(rows, indent=2))
-    if args.strict and (not args.modules or any(r["compatibility"] != "approved" for r in rows)):
+    if args.strict and (not args.modules or any(r["compatibility"] != "approved" for r in rows if r["distribution"] != "outside native ZIP")):
         raise SystemExit("D01 blocked: unresolved licensing evidence")

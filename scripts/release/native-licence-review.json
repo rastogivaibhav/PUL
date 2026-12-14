@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "scope": "native binary and notice corpus only",
+  "evidenceRun": 49240877897,
+  "evidenceArtifact": 16729973677,
+  "evidenceCommit": "b9cdbc2a753d24e3d351ab3f0c680ac47a4fe9de",
+  "components": {
+    "github.com/dustin/go-humanize@v1.0.1": {
+      "noticeSetSHA256": "f9a378c84f23df70001e93ebb255ac953fd1a120aad7b335cfd0c1c66bb0ee44",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/google/jsonschema-go@v0.4.3": {
+      "noticeSetSHA256": "71e4a77ae69fa42da550413d726b8e9d82515758eb371490bd8da5b5d444d036",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/google/uuid@v1.6.0": {
+      "noticeSetSHA256": "e601a0d3fda03bd13643045f347ea472fc80c43fe81b5f3ba058ce365a6958a1",
+      "licence": "BSD-3-Clause",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/mattn/go-isatty@v0.0.20": {
+      "noticeSetSHA256": "a5b5b4de945fc4d9dbeb0c21d0c676a1a4dfaa9cdd3c2512e7bbe1d3147c9c3b",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/modelcontextprotocol/go-sdk@v1.9.1": {
+      "noticeSetSHA256": "297f4db954333d07edb6b18e10e934513b4064a7e5b86f37bbd54e8dd51b4711",
+      "licence": "MIT/Apache-2.0/CC-BY-4.0",
+      "decision": "blocked",
+      "reason": "Mixed code licences; confirm no CC-BY documentation embedded in linked packages and retain applicable notices."
+    },
+    "github.com/ncruces/go-strftime@v0.1.9": {
+      "noticeSetSHA256": "31ba896a39ec2552c59c81a647641ac735225f2e7e63f20e4590d6cfbcbcf0f9",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec": {
+      "noticeSetSHA256": "84c453a24e8a5628ce529dc3b9a5d73fb9ee8b90338ff9b57db54415be589f68",
+      "licence": "BSD-3-Clause",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/segmentio/asm@v1.1.3": {
+      "noticeSetSHA256": "70590210add482a4ad89ca4b239862fc55cf6f7b93b42d8d105b565fe598c153",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/segmentio/encoding@v0.5.4": {
+      "noticeSetSHA256": "a985fe6ace4177049ef643d52fd55f4fe15f5b94ebd2dd3f35df01a817b4699e",
+      "licence": "MIT/Apache-2.0",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "github.com/yosida95/uritemplate/v3@v3.0.2": {
+      "noticeSetSHA256": "effffd16a060e692ce040c7bf55e44eb0b94cd258b1da2bf4cf9f8f93966607c",
+      "licence": "BSD-3-Clause",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "go.yaml.in/yaml/v3@v3.0.4": {
+      "noticeSetSHA256": "38e7d87e44256dfb09a0f2bda0e62c60e769e484bc06945466c636ca1a0e4d1a",
+      "licence": "MIT/Apache-2.0",
+      "decision": "blocked",
+      "reason": "MIT and Apache notice present; explicitly include full Apache-2.0 terms and preserve upstream notices."
+    },
+    "golang.org/x/exp@v0.0.0-20250620022241-b7579e27df2b": {
+      "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",
+      "licence": "BSD-3-Clause+PATENTS",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "golang.org/x/oauth2@v0.35.0": {
+      "noticeSetSHA256": "b521f0f4cb7c70cdb0c6a8c46b69a7ff56b4efde89af2ff0db0aa408eae6da47",
+      "licence": "BSD-3-Clause",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "golang.org/x/sync@v0.20.0": {
+      "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",
+      "licence": "BSD-3-Clause+PATENTS",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "golang.org/x/sys@v0.44.0": {
+      "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",
+      "licence": "BSD-3-Clause+PATENTS",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "golang.org/x/time@v0.15.0": {
+      "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",
+      "licence": "BSD-3-Clause+PATENTS",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "modernc.org/libc@v1.66.3": {
+      "noticeSetSHA256": "9a013a1cdef89075f8170460098b1e5f84fa37ea27b7bfec45f9b03ebfc70261",
+      "licence": "BSD/MIT/GPL-testdata",
+      "decision": "blocked",
+      "reason": "Musl and other source-file attributions; prove GPLv2 test fixture exclusion and collect applicable source-level notices."
+    },
+    "modernc.org/mathutil@v1.7.1": {
+      "noticeSetSHA256": "bf2bddd3656e208f6acf1f6f888b6895859c4d1b7b46301b898ba05a9801d11b",
+      "licence": "BSD-3-Clause",
+      "decision": "approved",
+      "reason": "Reviewed collected licence texts: binary redistribution permitted with retained copyright, conditions, disclaimers and applicable patent/notice material. Native binary scope only; verify exact notice set and final archive."
+    },
+    "modernc.org/memory@v1.11.0": {
+      "noticeSetSHA256": "30b3e7eb2278f35904d61587b88c4a123616226b4354cc490c135d0f7ed3778e",
+      "licence": "BSD/logo",
+      "decision": "blocked",
+      "reason": "Review linked files and confirm separately licensed logo not embedded."
+    },
+    "modernc.org/sqlite@v1.38.2": {
+      "noticeSetSHA256": "4af3f2991954042a3934aaea04ff8cf78577f77c408d8b2c60ed952d2b633f6f",
+      "licence": "BSD-3-Clause/embedded-SQLite",
+      "decision": "blocked",
+      "reason": "Review generated SQLite source and upstream embedded third-party notices."
+    },
+    "Go@go1.26.12": {
+      "noticeSetSHA256": "fb428c120bf8290aab508f9bcc90ca91198af9d9d4b5fce57718e0d7aaef11d5",
+      "licence": "BSD/third-party/PATENTS",
+      "decision": "blocked",
+      "reason": "Confirm actual toolchain/stdlib linked source notice scope, including build-only and optional crypto material."
+    }
+  }
+}
