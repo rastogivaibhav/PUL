@@ -30,8 +30,8 @@ def inventory(scan_modules):
         raise ValueError("review changes to the PUL MIT licence")
     add("PUL including docs, examples, fixtures, schemas, tools and SDKs",
         "aa68894, 1a08341 and subsequent history", "Vaibhav Rastogi", "MIT",
-        "source and binary", "include LICENSE", "none", "blocked",
-        "Confirm recovered archive, contributor and employment rights before binary release",
+        "source and binary", "include LICENSE", "none", "approved",
+        "Owner confirmed complete rights and authorised public release on 2026-12-14; third-party obligations remain separate",
         ["docs/PUL_NEXT_F00_BASELINE.md", "docs/RECOVERY-2026-12-09.md", *first])
     aci = [p for p in tracked if p.startswith("pul-integrations/")]
     if aci:
