@@ -59,7 +59,10 @@ def lifecycle(archive, commit, version, verifier, key, signature, work):
         installed = subprocess.check_output(["dpkg-query", "--root=" + str(root),
                                              "-W", "-f=${Version}", "pul"], text=True)
         assert installed == f"{version}-{revision}" and exe.is_file()
-        assert list((root / "usr/share/pul/pul-integrations").glob("*/pul.manifest.json"))
+        expected = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/"pul-integrations").glob("*/pul.manifest.json"))
+        share = root / "usr/share/pul"
+        assert sorted(p.relative_to(share).as_posix() for p in (share/"pul-integrations").glob("*/pul.manifest.json")) == expected
+        assert (share/"third_party/aci/LICENSE").is_file() == bool(expected)
         subprocess.run([sys.executable, ROOT / "tests/cli/f09_smoke.py", exe],
                        check=True, timeout=240)
         if revision == 1 and not (work / "pul-2.deb").exists():

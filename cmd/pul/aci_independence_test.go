@@ -2,6 +2,7 @@ package main
 
 import (
  "context"
+ "os"
  "path/filepath"
  "reflect"
  "testing"
@@ -15,6 +16,15 @@ import (
 func TestACIIndependence(t *testing.T) {
  dir, err := filepath.Abs("../../pul-integrations")
  if err != nil { t.Fatal(err) }
+ if _,err:=os.Stat(dir);os.IsNotExist(err){
+  t.Setenv("PUL_PACKS_DIR","")
+  bare:=registry(secret.EnvStore{Prefix:"PUL_ACI_TEST_"})
+  if len(bare.Providers())!=9{t.Fatal("unexpected native provider count")}
+  t.Setenv("PUL_PACKS_DIR",dir)
+  missing:=registry(secret.EnvStore{Prefix:"PUL_ACI_TEST_"})
+  if !reflect.DeepEqual(bare.Operations(),missing.Operations()){t.Fatal("missing catalogue changed native registry")}
+  return
+ }
  manifests, err := pack.LoadDir(dir)
  if err != nil || len(manifests)==0 { t.Fatalf("baseline manifests unavailable: %v",err) }
  t.Setenv("PUL_PACKS_DIR", "")

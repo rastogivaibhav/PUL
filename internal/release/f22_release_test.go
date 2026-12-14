@@ -38,3 +38,14 @@ func TestF22DeterministicSignedRelease(t *testing.T){
  found:=false;for _,f:=range zipFile.File{if f.Name=="pul.exe"{found=true}};if !found{t.Fatal("Windows executable missing")}
  var envelope Envelope;if json.Unmarshal(signed,&envelope)!=nil||envelope.Manifest.Metadata!=meta{t.Fatal("signed metadata missing")}
 }
+
+func TestF22CatalogueFreeBundle(t *testing.T){
+ meta:=Metadata{Version:"0.1.0-rc.1",Commit:strings.Repeat("a",40),Target:"linux-amd64"}
+ docs:=map[string][]byte{"README.md":[]byte("fixture"),"THIRD_PARTY_NOTICES.md":[]byte("notice"),"LICENSE":[]byte("MIT")}
+ binary:=[]byte("core fixture")
+ raw,e:=Bundle(meta,binary,docs);if e!=nil{t.Fatal(e)}
+ pub,priv,_:=ed25519.GenerateKey(rand.Reader)
+ proof,e:=Sign(raw,meta,priv);if e!=nil||Verify(raw,proof,meta,pub)!=nil{t.Fatal("core verification failed",e)}
+ docs["pul-integrations/fixture/pul.manifest.json"]=[]byte("{}")
+ if _,e=Bundle(meta,binary,docs);e==nil{t.Fatal("unattributed imported catalogue accepted")}
+}

@@ -53,7 +53,8 @@ func AllowedDocument(name string)bool{
  return cataloguePath.MatchString(name)
 }
 func required(seen map[string]bool,m Metadata)bool{
- for _,name:=range []string{"release.json",binaryName(m),"README.md","THIRD_PARTY_NOTICES.md","third_party/aci/LICENSE"}{if !seen[name]{return false}}
+ for _,name:=range []string{"release.json",binaryName(m),"README.md","THIRD_PARTY_NOTICES.md"}{if !seen[name]{return false}}
+ for name:=range seen{if cataloguePath.MatchString(name)&&!seen["third_party/aci/LICENSE"]{return false}}
  return true
 }
 func Bundle(m Metadata,binary []byte,docs map[string][]byte)([]byte,error){

@@ -38,8 +38,12 @@ for row in manifest["artifacts"]:
     with zipfile.ZipFile(path) as z:
         assert json.loads(z.read("release.json")) == dict(commit=commit, version=manifest["version"], target=target)
         assert json.loads(z.read("provenance.json")) == row["provenance"]
-        for name in ("THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE"):
-            assert z.read(name) == (root/name).read_bytes()
+        assert z.read("THIRD_PARTY_NOTICES.md") == (root/"THIRD_PARTY_NOTICES.md").read_bytes()
+        expected = sorted(p.relative_to(root).as_posix() for p in (root/"pul-integrations").glob("*/pul.manifest.json"))
+        assert sorted(n for n in z.namelist() if n.startswith("pul-integrations/")) == expected
+        assert ("third_party/aci/LICENSE" in z.namelist()) == bool(expected)
+        if expected:
+            assert z.read("third_party/aci/LICENSE") == (root/"third_party/aci/LICENSE").read_bytes()
         assert z.read("LICENSE") == (root/"LICENSE").read_bytes()
         assert z.read("INSTALL.md") == (root/"docs/F22_PREVIEW.md").read_bytes()
         assert z.read("f09_smoke.py") == (root/"tests/cli/f09_smoke.py").read_bytes()

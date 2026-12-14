@@ -34,16 +34,17 @@ def inventory(scan_modules):
         "Confirm recovered archive, contributor and employment rights before binary release",
         ["docs/PUL_NEXT_F00_BASELINE.md", "docs/RECOVERY-2026-12-09.md", *first])
     aci = [p for p in tracked if p.startswith("pul-integrations/")]
-    if not aci or hashlib.sha256((ROOT/"third_party/aci/LICENSE").read_bytes()).hexdigest() != (
-            "62668700014f302a0a3b4e5f59cfa7f19fc2c0adcbb373ce7d9f58a2bb268298"):
-        raise ValueError("missing ACI materials")
-    if "Apache License" not in (ROOT/"third_party/aci/LICENSE").read_text() or \
-            "ACI" not in (ROOT/"THIRD_PARTY_NOTICES.md").read_text():
-        raise ValueError("missing attribution")
-    add("ACI catalogue", "aipotheosis-labs/aci", "Aipotheosis Labs (Aipolabs Ltd)",
-        "Apache-2.0", "transformed manifests", "retain licence and change notices",
-        "none identified", "review", "Verify original revision and upstream NOTICE",
-        ["THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE", *aci])
+    if aci:
+        if hashlib.sha256((ROOT/"third_party/aci/LICENSE").read_bytes()).hexdigest() != (
+                "62668700014f302a0a3b4e5f59cfa7f19fc2c0adcbb373ce7d9f58a2bb268298"):
+            raise ValueError("missing ACI materials")
+        if "Apache License" not in (ROOT/"third_party/aci/LICENSE").read_text() or \
+                "ACI" not in (ROOT/"THIRD_PARTY_NOTICES.md").read_text():
+            raise ValueError("missing attribution")
+        add("ACI catalogue", "aipotheosis-labs/aci", "Aipotheosis Labs (Aipolabs Ltd)",
+            "Apache-2.0", "transformed manifests", "retain licence and change notices",
+            "none identified", "review", "Verify original revision and upstream NOTICE",
+            ["THIRD_PARTY_NOTICES.md", "third_party/aci/LICENSE", *aci])
     for name in tracked:
         if name.startswith("third_party/") and name != "third_party/aci/LICENSE":
             raise ValueError("unreviewed third-party path " + name)
