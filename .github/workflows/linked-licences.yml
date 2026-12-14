@@ -1,7 +1,7 @@
 name: Catalogue-free linked licence evidence
 on:
   push:
-    branches: [experiment/aci-free-distribution, fix/f22-native-rights]
+    branches: [experiment/aci-free-distribution, fix/f22-native-rights, fix/f22-source-notices]
 permissions:
   contents: read
 jobs:
