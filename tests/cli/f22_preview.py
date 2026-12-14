@@ -1,4 +1,4 @@
-"""D02/D04/D06/D07. Exercise the actual Linux release ZIP without a checkout."""
+"""D02/D04/D06/D07. Exercise the actual native release ZIP without a checkout."""
 import hashlib
 import os
 from pathlib import Path
@@ -18,6 +18,11 @@ with tempfile.TemporaryDirectory() as tmp:
     pin = hashlib.sha256(package.read_bytes()).hexdigest()
     prefix = work/"preview"
     env = dict(PATH=str(work), HOME=str(work), LANG="C.UTF-8")
+    # Windows requires these OS bootstrap values even with a toolchain-free PATH.
+    if os.name == "nt":
+        for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE"):
+            if key in os.environ:
+                env[key] = os.environ[key]
 
     def invoke(*args, reject=False):
         result = subprocess.run([sys.executable, "-I", "-B", "install.py", *args],
