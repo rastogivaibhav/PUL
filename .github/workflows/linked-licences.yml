@@ -1,7 +1,7 @@
 name: Catalogue-free linked licence evidence
 on:
   push:
-    branches: [experiment/aci-free-distribution]
+    branches: [experiment/aci-free-distribution, fix/f22-native-rights]
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,32 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go mod download
+      - name: Verify YAML notice supplement using the actual pinned dependency
+        run: |
+          python3 -B - <<'PY'
+          import sys, pathlib, tempfile, hashlib, json
+          sys.path.insert(0,"scripts/release")
+          from package_notices import collect, apache_terms
+          from review_lock import review
+          root=pathlib.Path.cwd()
+          name="go.yaml.in/yaml/v3"
+          version="v3.0.4"
+          with tempfile.TemporaryDirectory() as tmp:
+              out=pathlib.Path(tmp)
+              corpus_hash, inventory_hash=collect(out,root,[dict(name=name,version=version)])
+              corpus=(out/"LINKED-LICENSES.txt").read_bytes()
+              raw=(out/"linked-licenses.json").read_bytes()
+              assert hashlib.sha256(corpus).hexdigest()==corpus_hash
+              assert hashlib.sha256(raw).hexdigest()==inventory_hash
+              files={f["path"]:f for f in json.loads(raw)["components"][0]["files"]}
+              assert {"LICENSE","NOTICE","PUL-supplemental/Apache-2.0.txt"} <= files.keys()
+              for f in files.values():
+                  assert hashlib.sha256(corpus[f["offset"]:f["offset"]+f["bytes"]]).hexdigest()==f["sha256"]
+              f=files["PUL-supplemental/Apache-2.0.txt"]
+              assert corpus[f["offset"]:f["offset"]+f["bytes"]]==apache_terms(root)
+              assert review(name,version)[0]=="approved"
+              assert review(name,"v0.0.0")[0]=="blocked"
+          PY
       - run: python3 -B scripts/release/linked-licences.py "$RUNNER_TEMP/linked-licences"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

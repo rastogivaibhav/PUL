@@ -14,6 +14,15 @@ import subprocess
 NOTICE=re.compile(r"(?i)^(licen[cs]e|notice|copying|copyright|patents)(?:$|[._-])")
 MAX_CORPUS=32<<20
 MAX_NOTICE=2<<20
+APACHE_PATH="third_party/apache/LICENSE-2.0.txt"
+APACHE_BLOB="137069b823873b8bcf42979bcf8e9371052d26a2"
+
+def apache_terms(source):
+    raw=(source/APACHE_PATH).read_bytes()
+    blob=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    if blob!=APACHE_BLOB:
+        raise ValueError("Apache-2.0 supplement differs from reviewed SPDX source")
+    return raw
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
@@ -29,6 +38,7 @@ def collect(stage,source,components):
     def append_component(name,version,base):
         base=base.resolve(strict=True)
         files=[]
+        candidates=[]
         for p in sorted(base.rglob("*")):
             if not NOTICE.match(p.name) or p.is_symlink() or not p.is_file():
                 continue
@@ -36,8 +46,13 @@ def collect(stage,source,components):
                 raise ValueError("notice escapes source tree")
             if p.stat().st_size>MAX_NOTICE:
                 raise ValueError("notice exceeds member limit")
-            raw=p.read_bytes()
-            rel=p.relative_to(base).as_posix()
+            candidates.append((p.relative_to(base).as_posix(),p.read_bytes()))
+        if name=="go.yaml.in/yaml/v3":
+            supplement="PUL-supplemental/Apache-2.0.txt"
+            if any(rel==supplement for rel,_ in candidates):
+                raise ValueError("supplement path collision")
+            candidates.append((supplement,apache_terms(source)))
+        for rel,raw in candidates:
             if any(ord(ch)<32 for ch in rel):
                 raise ValueError("invalid notice path")
             header=("\n--- "+name+"@"+version+" / "+rel+" ---\n").encode("utf-8")

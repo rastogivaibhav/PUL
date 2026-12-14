@@ -68,8 +68,8 @@
     "go.yaml.in/yaml/v3@v3.0.4": {
       "noticeSetSHA256": "38e7d87e44256dfb09a0f2bda0e62c60e769e484bc06945466c636ca1a0e4d1a",
       "licence": "MIT/Apache-2.0",
-      "decision": "blocked",
-      "reason": "MIT and Apache notice present; explicitly include full Apache-2.0 terms and preserve upstream notices."
+      "decision": "approved",
+      "reason": "Reviewed exact upstream MIT licence, Apache-2.0 copyright and NOTICE. Native scope only: package notice collector explicitly includes the full reviewed Apache-2.0 text from SPDX v3.28.0; final archive checks must pass."
     },
     "golang.org/x/exp@v0.0.0-20250620022241-b7579e27df2b": {
       "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",

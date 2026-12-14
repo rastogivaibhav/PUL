@@ -27,6 +27,31 @@ env.update(GOTOOLCHAIN="local",GOENV="off",GOWORK="off",GOFLAGS="",CGO_ENABLED="
 run("go","mod","verify",env=env)
 module_map={}
 targets={}
+source_files={}
+goroot=Path(run("go","env","GOROOT",env=env).strip()).resolve()
+REVIEW_MODULES={"github.com/modelcontextprotocol/go-sdk","modernc.org/libc","modernc.org/memory","modernc.org/sqlite"}
+SOURCE_FIELDS=("GoFiles","CgoFiles","CFiles","CXXFiles","MFiles","HFiles","FFiles","SFiles","SwigFiles","SwigCXXFiles","SysoFiles","EmbedFiles")
+MARKER=re.compile(rb"copyright|spdx-license-identifier|licen[cs]e|public domain|crlibm|go:embed",re.I)
+def capture(pkg,base,component,target):
+    folder=Path(pkg["Dir"]).resolve(strict=True)
+    if not folder.is_relative_to(base):raise ValueError("package outside source root")
+    for field in SOURCE_FIELDS:
+        for filename in pkg.get(field,[]):
+            file=(folder/filename).resolve(strict=True)
+            if not file.is_relative_to(base) or not file.is_file():raise ValueError("selected source outside root")
+            relative=file.relative_to(base).as_posix()
+            key=(component,relative)
+            if key not in source_files:
+                h=hashlib.sha256();matches=[];count=0;size=0
+                with file.open("rb") as stream:
+                    for number,line in enumerate(stream,1):
+                        size+=len(line);h.update(line)
+                        if field not in {"EmbedFiles","SysoFiles"} and MARKER.search(line):
+                            count+=1
+                            if len(matches)<100:matches.append({"line":number,"text":line[:500].decode("utf-8",errors="replace").strip()})
+                source_files[key]={"component":component,"path":relative,"sha256":h.hexdigest(),"bytes":size,"targets":set(),"kinds":set(),"marker_count":count,"markers":matches,"markers_truncated":count>len(matches)}
+            source_files[key]["targets"].add(target)
+            source_files[key]["kinds"].add(field)
 for target in TARGETS:
     osname,arch=target.split("-")
     binary=out/(target+".bin")
@@ -43,7 +68,11 @@ for target in TARGETS:
     targets[target]=linked
     for pkg in records(run("go","list","-deps","-mod=readonly","-json","./cmd/pul",env=actual)):
         m=pkg.get("Module")
-        if not m or m.get("Main") or m.get("Path") not in linked:continue
+        if not m:
+            if pkg.get("Dir") and Path(pkg["Dir"]).resolve().is_relative_to(goroot):
+                capture(pkg,goroot,"Go",target)
+            continue
+        if m.get("Main") or m.get("Path") not in linked:continue
         if m.get("Replace") or m.get("Version")!=linked[m["Path"]]:
             raise ValueError("module identity mismatch")
         key=(m["Path"],m["Version"])
@@ -54,6 +83,8 @@ for target in TARGETS:
         if row["root"]!=base:raise ValueError("inconsistent module path")
         row["packages"].add(package.relative_to(base).as_posix())
         row["targets"].add(target)
+        if m["Path"] in REVIEW_MODULES:
+            capture(pkg,base,m["Path"]+"@"+m["Version"],target)
     if not all((module,version) in module_map for module,version in linked.items()):
         raise ValueError("linked dependency missing package evidence")
 goroot=Path(run("go","env","GOROOT",env=env).strip())
@@ -82,6 +113,11 @@ for n,((module,version),row) in enumerate(sorted(module_map.items())):
         "linked_packages":sorted(row["packages"]),"notice_directory":str(n),
         "notices":collect(row["root"],dest),"decision":"pending_review"})
 report["toolchain_notices"]=collect(goroot,out/"notices"/"go")
+selected=[dict(row,targets=sorted(row["targets"]),kinds=sorted(row["kinds"])) for _,row in sorted(source_files.items())]
+assert all(any(r["component"].startswith(name+"@") for r in selected) for name in REVIEW_MODULES)
+assert any(r["component"]=="Go" for r in selected)
+(out/"selected-source-evidence.json").write_text(json.dumps({"commit":report["commit"],"go":goversion,"scope":"Go list target-selected compilation inputs; not proof of individual symbol linkage or legal approval","files":selected},sort_keys=True,indent=2))
+print(json.dumps({"selected_files":len(selected),"embedded_or_object_files":sum(bool(set(r["kinds"]) & {"EmbedFiles","SysoFiles"}) for r in selected),"truncated_marker_lists":sum(r["markers_truncated"] for r in selected)},sort_keys=True))
 (out/"linked-licences.json").write_text(json.dumps(report,sort_keys=True,indent=2))
 print(json.dumps({"linked_modules":len(report["modules"]),"targets":len(targets),
     "modules_without_notices":[r["module"] for r in report["modules"] if not r["notices"]],
