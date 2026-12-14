@@ -26,6 +26,7 @@ type RestSpec struct {
 	Method    string `json:"method"`
 	ServerURL string `json:"serverUrl"`
 	Path      string `json:"path"`
+	ContentType string `json:"contentType,omitempty"`
 }
 
 type OperationSpec struct {
