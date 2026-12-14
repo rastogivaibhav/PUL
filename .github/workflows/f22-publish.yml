@@ -157,18 +157,25 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Anonymous download and standalone installation
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-preview-candidate
+          path: ${{ runner.temp }}/expected
+      - name: Anonymous download of every published asset and exact standalone installation
         run: |
           set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN
           cd "$RUNNER_TEMP"
           mkdir anonymous
           cd anonymous
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/v0.22.0-preview.1"
-          curl -fsSL --max-time 90 "$base/SHA256SUMS" -o SHA256SUMS
-          for name in install.py manifest.json pul-0.22.0-preview.1-linux-amd64.zip; do
+          for path in "$RUNNER_TEMP/expected/"*; do
+            name="$(basename "$path")"
             curl -fsSL --max-time 90 "$base/$name" -o "$name"
-            grep "  $name$" SHA256SUMS | sha256sum --check --strict
+            cmp "$path" "$name"
           done
-          pin="$(sha256sum pul-0.22.0-preview.1-linux-amd64.zip | cut -d' ' -f1)"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 18
+          sha256sum --check --strict SHA256SUMS
+          pin="$(sha256sum "$RUNNER_TEMP/expected/pul-0.22.0-preview.1-linux-amd64.zip" | cut -d' ' -f1)"
           python3 -I -B install.py pul-0.22.0-preview.1-linux-amd64.zip "$pin" 0.22.0-preview.1 "$GITHUB_SHA" preview
           python3 -I -B install.py uninstall preview
