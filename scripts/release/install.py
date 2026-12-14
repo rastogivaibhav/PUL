@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -103,7 +104,13 @@ if __name__ == "__main__":
     require(len(args) == 5 or (len(args) == 2 and args[0] == "uninstall"),
             "expected ZIP SHA256 VERSION COMMIT PREFIX or uninstall PREFIX")
     prefix = Path(args[-1])
-    require(prefix.name not in {"", ".", ".."} and not prefix.is_reserved(), "invalid prefix")
+    # Python 3.14 removed pathlib.Path.is_reserved(); Windows retains its
+    # platform-specific reserved-name checks via os.path (legacy fallback).
+    reserved = False
+    if os.name == "nt":
+        check = getattr(os.path, "isreserved", None)
+        reserved = check(prefix.name) if check else prefix.is_reserved()
+    require(prefix.name not in {"", ".", ".."} and not reserved, "invalid prefix")
     prefix = prefix.parent.resolve(strict=True)/prefix.name
     check_prefix(prefix)
     if len(args) == 2:
