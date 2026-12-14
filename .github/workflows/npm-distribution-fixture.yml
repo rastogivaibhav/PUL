@@ -1,0 +1,83 @@
+name: PUL npm private distribution qualification
+on:
+  push:
+    branches: [feature/npm-distribution]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pul-npm-fixture
+  cancel-in-progress: true
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Authenticate the exact successful existing native fixture source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49360188409" | jq -e '.head_sha=="522d3607066e4f90fb87aa73868e2f4a794dc8fb" and .conclusion=="success" and .path==".github/workflows/f00-f22-acceptance.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16795531610" | jq -e '.name=="f22-native-fixture-zips" and .expired==false and .workflow_run.id==49360188409'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16795935688" | jq -e '.name=="f22-review-evidence-1" and .expired==false and .workflow_run.id==49360188409'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f22-native-fixture-zips
+          run-id: 49360188409
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/native
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f22-review-evidence-1
+          run-id: 49360188409
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/evidence
+      - name: Pack exact platform bytes and launcher without a registry or install scripts
+        run: |
+          node --version
+          npm --version
+          python3 -B scripts/release/npm_fixture.py --zips "$RUNNER_TEMP/native" --manifest "$RUNNER_TEMP/evidence/manifest.json" --commit 522d3607066e4f90fb87aa73868e2f4a794dc8fb --out "$RUNNER_TEMP/npm-fixture"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: npm-private-qualification
+          path: ${{ runner.temp }}/npm-fixture
+          if-no-files-found: error
+          retention-days: 3
+  native:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+          - os: macos-15-intel
+            target: darwin-amd64
+          - os: macos-15
+            target: darwin-arm64
+          - os: windows-2025
+            target: windows-amd64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: npm-private-qualification
+          path: ${{ runner.temp }}/npm-fixture
+      - name: Clean offline npm installation and native smoke
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          node --version
+          npm --version
+          python -B tests/cli/npm_fixture.py "$RUNNER_TEMP/npm-fixture" "$TARGET"
