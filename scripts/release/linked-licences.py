@@ -28,6 +28,7 @@ run("go","mod","verify",env=env)
 module_map={}
 targets={}
 source_files={}
+comment_inputs=[]
 goroot=Path(run("go","env","GOROOT",env=env).strip()).resolve()
 REVIEW_MODULES={"github.com/modelcontextprotocol/go-sdk","modernc.org/libc","modernc.org/memory","modernc.org/sqlite"}
 SOURCE_FIELDS=("GoFiles","CgoFiles","CFiles","CXXFiles","MFiles","HFiles","FFiles","SFiles","SwigFiles","SwigCXXFiles","SysoFiles","EmbedFiles")
@@ -49,6 +50,10 @@ def capture(pkg,base,component,target):
                         if field not in {"EmbedFiles","SysoFiles"} and MARKER.search(line):
                             count+=1
                             if len(matches)<100:matches.append({"line":number,"text":line[:500].decode("utf-8",errors="replace").strip()})
+                if file.suffix==".go" and component.startswith(("modernc.org/libc@","modernc.org/sqlite@")):
+                    comment_inputs.append(dict(Path=str(file),Component=component,Relative=relative,
+                        Header=component.startswith("modernc.org/libc@") and "/" in relative and
+                        relative.split("/")[0] in {"limits","pthread","sys","uuid"}))
                 source_files[key]={"component":component,"path":relative,"sha256":h.hexdigest(),"bytes":size,"targets":set(),"kinds":set(),"marker_count":count,"markers":matches,"markers_truncated":count>len(matches)}
             source_files[key]["targets"].add(target)
             source_files[key]["kinds"].add(field)
@@ -118,6 +123,9 @@ assert all(any(r["component"].startswith(name+"@") for r in selected) for name i
 assert any(r["component"]=="Go" for r in selected)
 (out/"selected-source-evidence.json").write_text(json.dumps({"commit":report["commit"],"go":goversion,"scope":"Go list target-selected compilation inputs; not proof of individual symbol linkage or legal approval","files":selected},sort_keys=True,indent=2))
 print(json.dumps({"selected_files":len(selected),"embedded_or_object_files":sum(bool(set(r["kinds"]) & {"EmbedFiles","SysoFiles"}) for r in selected),"truncated_marker_lists":sum(r["markers_truncated"] for r in selected)},sort_keys=True))
+with (out/"complete-source-comment-evidence.jsonl").open("xb") as evidence:
+    subprocess.run(["go","run",str(ROOT/"scripts/release/source-licence-evidence.go")],
+        cwd=ROOT,env=env,input=json.dumps(comment_inputs).encode(),stdout=evidence,check=True)
 (out/"linked-licences.json").write_text(json.dumps(report,sort_keys=True,indent=2))
 print(json.dumps({"linked_modules":len(report["modules"]),"targets":len(targets),
     "modules_without_notices":[r["module"] for r in report["modules"] if not r["notices"]],

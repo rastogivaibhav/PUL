@@ -56,6 +56,14 @@ for row in manifest["artifacts"]:
         assert sorted((c["name"],c["version"]) for c in licences["components"]) == sorted((c["name"],c["version"]) for c in bom["components"])
         for component in licences["components"]:
             assert component["files"]
+            if component["name"] == "Go":
+                sys.path.insert(0,str(root/"scripts/release"))
+                from source_notices import go_notices
+                goroot=Path(subprocess.check_output(["go","env","GOROOT"],text=True).strip())
+                expected_go=dict(go_notices(root,goroot,component["version"]))
+                actual_go={f["path"]:corpus[f["offset"]:f["offset"]+f["bytes"]]
+                           for f in component["files"] if f["path"].startswith("PUL-source-notices/")}
+                assert actual_go==expected_go and len(actual_go)==24
             if component["name"] == "go.yaml.in/yaml/v3":
                 supplement = [f for f in component["files"] if f["path"] == "PUL-supplemental/Apache-2.0.txt"]
                 assert len(supplement) == 1

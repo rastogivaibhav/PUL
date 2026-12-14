@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from source_notices import go_notices
 
 NOTICE=re.compile(r"(?i)^(licen[cs]e|notice|copying|copyright|patents)(?:$|[._-])")
 MAX_CORPUS=32<<20
@@ -52,6 +53,10 @@ def collect(stage,source,components):
             if any(rel==supplement for rel,_ in candidates):
                 raise ValueError("supplement path collision")
             candidates.append((supplement,apache_terms(source)))
+        if name=="Go":
+            candidates.extend(go_notices(source,base,version))
+        if len({rel for rel,_ in candidates})!=len(candidates):
+            raise ValueError("duplicate notice path")
         for rel,raw in candidates:
             if any(ord(ch)<32 for ch in rel):
                 raise ValueError("invalid notice path")
