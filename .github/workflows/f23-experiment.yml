@@ -19,3 +19,39 @@ jobs:
       - run: go build -o "$RUNNER_TEMP/pul" ./cmd/pul
       - run: python3 -B tests/cli/f23_compiler.py "$RUNNER_TEMP/pul"
       - run: go test -race -count=1 ./internal/openapigen ./internal/pack ./internal/server ./cmd/pul -run '^TestF20'
+
+  official_sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: compiler
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Retrieve exact official source snapshots
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-time 90 --max-filesize 20000000 'https://raw.githubusercontent.com/github/rest-api-description/0c949b6ae5e662b4f8bbb697f0a73bb543e400fc/descriptions/api.github.com/api.github.com.2022-11-28.json' -o "$RUNNER_TEMP/github.json"
+          curl --fail --silent --show-error --location --max-time 90 --max-filesize 20000000 'https://raw.githubusercontent.com/stripe/openapi/7d19ec6c85c678e9f812b7188cea3fc5fe79970e/openapi/spec3.json' -o "$RUNNER_TEMP/stripe.json"
+          printf '%s  %s\n' 'c484d26d9829c07f7675b248404cf5b247ead6c8d60c6986109f700df8fbc495' "$RUNNER_TEMP/github.json" '7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776' "$RUNNER_TEMP/stripe.json" | sha256sum --check
+          go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+      - name: Compile complete official specifications without provider credentials
+        run: |
+          set -euo pipefail
+          python3 -B scripts/integration/compile.py --source "$RUNNER_TEMP/github.json" --sha256 c484d26d9829c07f7675b248404cf5b247ead6c8d60c6986109f700df8fbc495 --provider github --pul "$RUNNER_TEMP/pul" --out "$RUNNER_TEMP/github-result"
+          python3 -B scripts/integration/compile.py --source "$RUNNER_TEMP/stripe.json" --sha256 7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776 --provider stripe --pul "$RUNNER_TEMP/pul" --out "$RUNNER_TEMP/stripe-result"
+      - name: Verify accounting and compare historical endpoint coverage
+        run: python3 -B scripts/integration/coverage.py "$RUNNER_TEMP/github-result/report.json" "$RUNNER_TEMP/stripe-result/report.json" "$RUNNER_TEMP/coverage.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: f23-official-source-reports
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/github-result/report.json
+            ${{ runner.temp }}/stripe-result/report.json
+            ${{ runner.temp }}/coverage.json
