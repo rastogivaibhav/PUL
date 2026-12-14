@@ -1,0 +1,44 @@
+name: ACI independence experiment
+on:
+  push:
+    branches: [experiment/aci-independence]
+permissions:
+  contents: read
+jobs:
+  original:
+    uses: ./.github/workflows/f00-f22-acceptance.yml
+  isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Inventory all tracked references outside imported catalogue
+        run: |
+          git grep -n -i -E 'pul-integrations|PUL_PACKS_DIR|aipotheosis|third_party/aci|catalog_imported' -- ':!pul-integrations/**' ':!third_party/aci/**' > "$RUNNER_TEMP/aci-references.txt" || test "$?" = 1
+          cat "$RUNNER_TEMP/aci-references.txt"
+      - name: Measure native operation and catalogue delta
+        run: go test -race -count=1 -v ./cmd/pul -run '^TestACIIndependence$' | tee "$RUNNER_TEMP/aci-delta.txt"
+      - name: Remove imported manifests from disposable checkout
+        run: |
+          test -d pul-integrations
+          mv pul-integrations "$RUNNER_TEMP/aci-catalogue"
+          test ! -e pul-integrations
+          unset PUL_PACKS_DIR PUL_REVIEWED_PACKS_FILE
+          go vet ./...
+          go test -race -count=1 -skip '^TestACIIndependence$' ./...
+          go build -o "$RUNNER_TEMP/pul" ./cmd/pul
+          python3 -B tests/cli/f09_smoke.py "$RUNNER_TEMP/pul"
+          bash scripts/ci/f20-contributor.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: aci-independence-evidence
+          path: |
+            ${{ runner.temp }}/aci-references.txt
+            ${{ runner.temp }}/aci-delta.txt
