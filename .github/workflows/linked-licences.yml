@@ -43,6 +43,36 @@ jobs:
               assert review(name,version)[0]=="approved"
               assert review(name,"v0.0.0")[0]=="blocked"
           PY
+      - name: Verify pinned Go source notices and lexical evidence extractor
+        run: |
+          python3 -B - <<'PY'
+          import json, pathlib, subprocess, sys, tempfile
+          sys.path.insert(0,"scripts/release")
+          from source_notices import go_notices
+          root=pathlib.Path.cwd()
+          goroot=pathlib.Path(subprocess.check_output(["go","env","GOROOT"],text=True).strip())
+          version=subprocess.check_output(["go","env","GOVERSION"],text=True).strip()
+          notices=dict(go_notices(root,goroot,version))
+          assert len(notices)==24
+          corpus=b"\n".join(notices.values())
+          for term in (b"Sun Microsystems",b"Stephen L. Moshier",b"fiat-crypto Authors",b"Lucent Technologies",b"public domain"):
+              assert term in corpus,term
+          try:
+              list(go_notices(root,goroot,"unreviewed"))
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("unreviewed Go version accepted")
+          with tempfile.TemporaryDirectory() as tmp:
+              p=pathlib.Path(tmp)/"fixture.go"
+              p.write_text("// Copyright example\n// Redistribution and use permitted.\npackage fixture\nconst N=1\ntype T int\nvar V=2\nfunc F(){}\nconst S=\"copyright not a comment\"\n")
+              inputs=[dict(Path=str(p),Component="fixture",Relative="fixture.go",Header=True)]
+              raw=subprocess.check_output(["go","run","scripts/release/source-licence-evidence.go"],input=json.dumps(inputs).encode())
+              row=json.loads(raw)
+              assert row["HeaderParsed"] and row["Functions"]==1 and row["Variables"]==1 and row["Types"]==1 and row["Constants"]==2
+              assert len(row["Notices"])==1 and "Redistribution and use permitted." in row["Notices"][0]["Text"]
+              assert "not a comment" not in row["Notices"][0]["Text"]
+          PY
       - run: python3 -B scripts/release/linked-licences.py "$RUNNER_TEMP/linked-licences"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
