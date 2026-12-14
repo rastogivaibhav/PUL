@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="PUL is a portable, self-hosted execution and integration runtime for agents and applications. Connect APIs, enforce policy, and retain durable execution evidence.">
+<meta name="color-scheme" content="dark light">
+<title>PUL — Govern every action. Know what happened.</title>
+<link rel="icon" href="assets/pul-mark.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Agent integration index">
+<style>
+:root{color-scheme:dark;--bg:#101c2b;--surface:#172638;--line:#344457;--ink:#f1f5f9;--muted:#b1c0cf;--accent:#43dfb5;--amber:#f0c979;--max:1180px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6}a{color:var(--accent);text-underline-offset:4px}a:focus-visible{outline:3px solid var(--accent);outline-offset:5px}a:hover{text-decoration-thickness:2px}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.12;letter-spacing:-.045em}p{color:var(--muted)}h1{font-size:clamp(2.8rem,6.4vw,5.7rem);max-width:12ch;font-weight:760}h2{font-size:clamp(2rem,3.6vw,3.2rem);max-width:23ch}h3{font-size:1.25rem;letter-spacing:-.02em}code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{overflow-wrap:anywhere}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem;line-height:1.7}header,main,footer{width:min(calc(100% - 48px),var(--max));margin:auto}.skip{position:absolute;top:-100px;left:20px;background:var(--ink);color:var(--bg);padding:12px;z-index:10}.skip:focus{top:10px}header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:9px;font-size:1.25rem;font-weight:800;color:var(--ink);text-decoration:none;letter-spacing:.02em}.brand img{width:40px;height:40px}nav{display:flex;gap:24px;align-items:center;flex-wrap:wrap}nav a{font-size:.9rem;color:var(--muted);text-decoration:none}nav a:hover{color:var(--ink)}.section{padding:76px 0;border-bottom:1px solid var(--line)}.eyebrow{font-size:.74rem;font-weight:720;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);margin-bottom:15px}.lead{font-size:1.13rem;max-width:53ch;margin-top:20px}.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:54px;padding:80px 0 58px}.hero h1 em{color:var(--accent);font-style:normal}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 16px}.button{display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:7px;background:var(--accent);color:#10251e;text-decoration:none;font-weight:750;border:1px solid var(--accent)}.button.secondary{background:transparent;color:var(--ink);border-color:var(--line)}.status{font-size:.84rem;line-height:1.55;color:var(--amber)}.panel{border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden}.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);font-size:.76rem;color:var(--muted)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px}.flow{padding:24px;display:grid;gap:12px}.node{border:1px solid var(--line);border-radius:8px;padding:12px 15px}.node strong{display:block;font-size:.96rem}.node span{display:block;font-size:.8rem;color:var(--muted)}.node.core{border-color:var(--accent);background:#14332e}.arrow{text-align:center;color:var(--muted);height:18px;line-height:18px}.receipt{padding:18px;border-top:1px solid var(--line);background:#0b1520}.receipt p{font-size:.75rem;margin-bottom:10px}.receipt pre{color:var(--accent)}.metrics{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}.metric{padding:23px 26px}.metric+.metric{border-left:1px solid var(--line)}.metric strong{font-size:clamp(1.7rem,4vw,3rem);line-height:1.2;letter-spacing:-.06em;display:block}.metric span{font-size:.87rem;color:var(--muted);display:block;margin-top:5px}.section-head{display:flex;justify-content:space-between;align-items:end;gap:30px;margin-bottom:30px}.section-head p{max-width:43ch}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:22px}.card .num{font-size:.77rem;color:var(--accent);display:block;margin-bottom:20px}.card p{font-size:.9rem;margin-top:10px}.split{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}.terminal{padding:22px;background:#0b1520;color:var(--ink)}.terminal .comment{color:var(--muted)}.terminal .pass{color:var(--accent)}.note{font-size:.9rem;margin-top:16px}.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:9px}table{width:100%;border-collapse:collapse;font-size:.88rem;text-align:left}th,td{padding:13px 17px;vertical-align:top;border-bottom:1px solid var(--line)}th{background:var(--surface);color:var(--ink);font-size:.76rem;letter-spacing:.07em;text-transform:uppercase}td{color:var(--muted)}td:first-child{font-weight:650;color:var(--ink)}tr:last-child td{border-bottom:none}.steps{display:grid;gap:0;margin:22px 0}.step{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:40px 1fr;gap:12px}.step .num{color:var(--accent);font-family:ui-monospace,monospace}.step p{font-size:.9rem;margin-top:5px}.links{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.link-card{border:1px solid var(--line);border-radius:9px;padding:20px;text-decoration:none;color:var(--ink);display:block}.link-card strong{color:var(--accent)}.link-card p{font-size:.85rem;margin-top:8px}.disclosure{margin-top:25px;border-left:3px solid var(--amber);padding:5px 0 5px 16px;color:var(--muted);font-size:.9rem}footer{padding:28px 0 42px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;color:var(--muted);font-size:.85rem}footer a{color:var(--muted)}@media(max-width:840px){.hero{grid-template-columns:1fr;gap:30px;padding-top:55px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.section-head{display:block}.section-head p{margin-top:12px}.split{grid-template-columns:1fr}.links{grid-template-columns:1fr 1fr}}@media(max-width:520px){header,main,footer{width:calc(100% - 32px)}header{display:block}nav{gap:12px;margin-top:12px}nav a{font-size:.8rem}.section{padding:48px 0}.hero{padding-top:42px}.cards,.links,.metrics{grid-template-columns:1fr}.metric+.metric{border-left:none;border-top:1px solid var(--line)}.metric{padding:18px 20px}.card{padding:18px}th,td{padding:11px}.flow{padding:16px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f7fafc;--surface:#edf3f6;--line:#c9d5df;--ink:#142536;--muted:#415569;--accent:#08775f;--amber:#8c5108}.button{background:#08775f;color:white}.node.core{background:#d6eee7}.terminal,.receipt{background:#132230;color:#f1f5f9}.terminal .comment,.receipt p{color:#bacad7}.receipt pre,.terminal .pass{color:#43dfb5}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a class="brand" href="#main"><img src="assets/pul-mark.svg" alt=""> PUL</a>
+<nav aria-label="Main navigation"><a href="#integrations">Integrations</a><a href="#start">Quickstart</a><a href="#agents">For agents</a><a href="https://github.com/rastogivaibhav/PUL">GitHub ↗</a></nav>
+</header>
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+<div>
+<div class="eyebrow">Portable Utility Layer · source preview</div>
+<h1 id="hero-title">Govern every action. <em>Know what happened.</em></h1>
+<p class="lead">A portable, self-hosted execution and integration runtime for AI agents, applications and developer tools. Connect APIs, enforce deterministic policy, and retain evidence of each governed action.</p>
+<div class="actions"><a class="button" href="#start">Try the local runtime</a><a class="button secondary" href="https://github.com/rastogivaibhav/PUL">Explore the code</a></div>
+<p class="status">MIT first-party code · Source builds available. Public binary and SDK package publication pending redistribution clearance.</p>
+</div>
+<div class="panel" aria-label="Illustrative governed operation lifecycle">
+<div class="panel-head"><span><span class="dot"></span>EXECUTION LIFECYCLE</span><span>Illustrative</span></div>
+<div class="flow">
+<div class="node"><strong>Agent or application</strong><span>MCP · REST · SDK · CLI</span></div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="node core"><strong>PUL — policy &amp; scoped connection</strong><span>Identity · resource grant · approval binding</span></div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="node"><strong>Governed dispatch or denial</strong><span>Native API · reviewed contract · trusted peer</span></div>
+</div>
+<div class="receipt"><p>EXAMPLE RECEIPT — NOT A LIVE REQUEST</p><pre>{
+  "status": "rejected",
+  "providerEffect": "not_attempted"
+}</pre><p class="note">A denied operation must not reach a provider.</p></div>
+</div>
+</section>
+<div class="metrics" aria-label="Implemented scope and measured compiler coverage">
+<div class="metric"><strong>9</strong><span>Native provider categories</span></div>
+<div class="metric"><strong>1,086</strong><span>Generated contracts · benchmark, catalogue-only</span></div>
+<div class="metric"><strong>4</strong><span>Interface families: MCP, REST, SDK, CLI</span></div>
+</div>
+<section class="section" aria-labelledby="why">
+<div class="section-head"><div><div class="eyebrow">The execution boundary</div><h2 id="why">An API call is not an outcome.</h2></div><p>When an agent attempts a write, you need more than a tool description. PUL separates permission, dispatch and evidence so uncertainty is not mistaken for success.</p></div>
+<div class="cards">
+<article class="card"><span class="num mono">01 / CONNECT</span><h3>Find the right tool.</h3><p>Scoped discovery, native adapters and deterministic OpenAPI contract generation.</p></article>
+<article class="card"><span class="num mono">02 / GOVERN</span><h3>Bound the authority.</h3><p>App identity, named credentials, resource policy and separate operator approvals.</p></article>
+<article class="card"><span class="num mono">03 / EXECUTE</span><h3>Control the effect.</h3><p>Bounded transport, durable idempotency and explicit live, mock or replay modes.</p></article>
+<article class="card"><span class="num mono">04 / PROVE</span><h3>Keep the evidence.</h3><p>Receipts, signed history, recorded uncertainty and reconciliation before write retry.</p></article>
+</div>
+<p class="disclosure">Receipts describe observed execution outcomes, not independent proof of provider state. Local PUL is not a hostile-host sandbox. Controlled qualification does not establish live-provider or production deployment certification.</p>
+</section>
+<section class="section" id="start" aria-labelledby="start-title">
+<div class="section-head"><div><div class="eyebrow">Developer quickstart</div><h2 id="start-title">Your first governed operation.</h2></div><p>No provider account or external write required. A real local runtime demonstrates default denial and reads the receipt.</p></div>
+<div class="split">
+<div class="panel"><div class="panel-head"><span>Terminal · source checkout</span><span>Offline operation</span></div><pre class="terminal">git clone https://github.com/rastogivaibhav/PUL.git
+cd PUL
+go mod verify
+go build -o pul-preview ./cmd/pul
+python -B tests/cli/f09_smoke.py ./pul-preview --sdk
+
+<span class="comment"># Expected output</span>
+<span class="pass">F09 native binary smoke PASS</span></pre></div>
+<div><h3>What you will verify</h3><div class="steps">
+<div class="step"><span class="num">01</span><div><strong>Isolated runtime</strong><p>Temporary local SQLite state and loopback service.</p></div></div>
+<div class="step"><span class="num">02</span><div><strong>Scoped app</strong><p>Register an app with no grants; deny the proposed operation.</p></div></div>
+<div class="step"><span class="num">03</span><div><strong>Durable receipt</strong><p>Inspect not_attempted using the CLI and Python SDK.</p></div></div>
+</div><p class="note">Use Go as pinned in go.mod and Python 3.10+. On Windows use pul-preview.exe in both commands. The build requires dependencies; the operation itself makes no provider calls.</p>
+<a href="https://github.com/rastogivaibhav/PUL/blob/main/examples/acos/README.md">Manual operator setup ↗</a></div>
+</div>
+</section>
+<section class="section" id="integrations" aria-labelledby="integration-title">
+<div class="section-head"><div><div class="eyebrow">Integration inventory</div><h2 id="integration-title">Start native. Extend through contracts.</h2></div><p>Each integration has a specific authentication and execution boundary. These are declared native contracts, not a blanket live-certification claim.</p></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Native integration inventory"><table><thead><tr><th scope="col">Provider</th><th scope="col">Operation families</th><th scope="col">Connection</th></tr></thead><tbody>
+<tr><td>GitHub</td><td>Code search, issues, comments</td><td>Named token / GitHub OAuth</td></tr>
+<tr><td>Gmail</td><td>Search, read, draft</td><td>Named access token; no send</td></tr>
+<tr><td>Slack</td><td>Identity, messages, channels</td><td>Named token</td></tr>
+<tr><td>Jira Cloud</td><td>Search, create, transition</td><td>Explicit legacy compatibility</td></tr>
+<tr><td>ServiceNow</td><td>Tickets and incidents</td><td>Explicit legacy compatibility</td></tr>
+<tr><td>Companies House</td><td>Company search and profile</td><td>Explicit legacy API key</td></tr>
+<tr><td>ONS</td><td>Economic datasets</td><td>Public read</td></tr>
+<tr><td>Environment Agency</td><td>Latest readings</td><td>Public read</td></tr>
+<tr><td>Generic REST</td><td>GET / bounded POST contract</td><td>Allowlisted HTTPS GET; standalone POST restricted</td></tr>
+</tbody></table></div>
+<div class="split" style="margin-top:32px">
+<div><h3>Bring your own API.</h3><p class="lead">The OpenAPI compiler imports specifications as catalogue-only contracts. An operator reviews and installs a supported profile before execution; credentials, grants and approvals remain separate.</p><p class="note"><a href="https://github.com/rastogivaibhav/PUL/actions/runs/49274086533">1,086 of 1,907 official GitHub and Stripe operations generated in the benchmark ↗</a>. These are not installed or live-certified connectors.</p></div>
+<div class="panel"><div class="panel-head">OFFLINE CONTRACT GENERATION</div><pre class="terminal">pul openapi generate spec.json \
+  --provider example --out pul.manifest.json
+
+pul openapi review spec.json \
+  --provider example</pre><div class="panel-head"><a href="https://github.com/rastogivaibhav/PUL/blob/main/docs/PUL_NEXT_F20_OPENAPI.md">Review and install guide ↗</a></div></div>
+</div>
+</section>
+<section class="section" id="agents" aria-labelledby="agent-title">
+<div class="section-head"><div><div class="eyebrow">Model-agnostic by design</div><h2 id="agent-title">One execution boundary for your harness.</h2></div><p>Choose the interface your agent host supports. Give it a scoped app token, not an operator or provider credential.</p></div>
+<div class="links">
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/docs/PUL_NEXT_F12_NATIVE_MCP.md"><strong>Native MCP ↗</strong><p>Local stdio tools and scoped discovery.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/docs/PUL_NEXT_F18_REMOTE_MCP.md"><strong>Remote MCP ↗</strong><p>Explicit HTTPS gateway and external OAuth introspection.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/api/openapi.v1.json"><strong>REST contract ↗</strong><p>Execution, discovery, scoped status and cancellation.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/tree/main/sdk"><strong>SDKs ↗</strong><p>Go, Python and TypeScript source clients.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/AGENTS.md"><strong>AGENTS.md ↗</strong><p>Safe integration and repository instructions for agent hosts.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/docs/AGENT_INTEGRATION.md"><strong>Harness cookbook ↗</strong><p>Operator setup, MCP configuration, REST, Python and outcome handling.</p></a>
+</div>
+<p class="note"><a href="llms.txt">Plain-text integration index (llms.txt)</a> · <a href="https://github.com/rastogivaibhav/PUL/blob/main/docs/PUL_NEXT_F21_FEDERATION.md">Trusted runtime federation ↗</a></p>
+</section>
+<section class="section" aria-labelledby="trust">
+<div class="section-head"><div><div class="eyebrow">Built for inspectability</div><h2 id="trust">Trust the evidence, not the promise.</h2></div><p>Read the implementation, acceptance workflow and release constraints. No invented public downloads, provider certifications or production deployment claims.</p></div>
+<div class="links">
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/docs/ARCHITECTURE.md"><strong>Architecture ↗</strong><p>Runtime, storage and execution boundaries.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/.github/workflows/f00-f22-acceptance.yml"><strong>Acceptance workflow ↗</strong><p>Reproducible repository test gates.</p></a>
+<a class="link-card" href="https://github.com/rastogivaibhav/PUL/blob/main/docs/F22_PUBLICATION.md"><strong>Release process ↗</strong><p>Protected publication and redistribution gates.</p></a>
+</div>
+<div class="actions"><a class="button" href="https://github.com/rastogivaibhav/PUL">Read the source</a><a class="button secondary" href="https://github.com/rastogivaibhav/PUL/issues">Contribute a connector</a></div>
+</section>
+</main>
+<footer><span>PUL · Portable Utility Layer</span><span><a href="https://github.com/rastogivaibhav/PUL/blob/main/LICENSE">MIT first-party licence</a> · <a href="https://github.com/rastogivaibhav/PUL/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a> · <a href="https://github.com/rastogivaibhav/PUL">GitHub</a></span></footer>
+</body>
+</html>
