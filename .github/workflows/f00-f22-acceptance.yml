@@ -4,6 +4,9 @@ on:
     branches: [main, feature/pul-next-F22-distribution, experiment/aci-free-distribution]
   workflow_dispatch:
   workflow_call:
+concurrency:
+  group: pul-f22-${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:

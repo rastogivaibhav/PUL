@@ -1,7 +1,7 @@
 name: F00-F17 consolidated acceptance
 on:
   push:
-    branches: [feature/pul-next-F17-recording, feature/f17-production-hardening, main]
+    branches: [feature/pul-next-F17-recording, feature/f17-production-hardening]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,7 +1,7 @@
 name: F00-F20 consolidated acceptance
 on:
   push:
-    branches: [main, feature/pul-next-F20-openapi]
+    branches: [feature/pul-next-F20-openapi]
   workflow_dispatch:
 permissions:
   contents: read
