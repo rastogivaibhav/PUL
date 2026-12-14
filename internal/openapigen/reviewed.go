@@ -34,6 +34,7 @@ func Review(raw []byte,provider,expected string)(*Reviewed,error){
   props,_:=spec.Operation.InputSchema["properties"].(map[string]any)
   for _,location:=range []string{"path","query"}{group,_:=props[location].(map[string]any);fields,_:=group["properties"].(map[string]any);for key:=range fields{if credentialParam(key){return nil,reviewError}}}
   if _,ok:=props["body"];ok&&(spec.Rest.Method=="GET"||spec.Rest.Method=="HEAD"||spec.Rest.Method=="OPTIONS"){return nil,reviewError}
+  if spec.Rest.ContentType=="application/x-www-form-urlencoded"{body,_:=props["body"].(object);fields,_:=body["properties"].(object);for key:=range fields{if credentialParam(key){return nil,reviewError}}}
   spec.Operation.ReviewDigest=expected;spec.Operation.Version="legacy-v1";spec.Operation.ExecutionMode="native";spec.Operation.Maturity=pack.MaturityAuthBound;spec.Operation.AuthSchemes=[]string{"operator_bound_bearer"}
   p.ops=append(p.ops,spec)
  }
@@ -62,9 +63,22 @@ func(p *Reviewed)Execute(ctx context.Context,req model.ExecutionRequest)(map[str
  q:=url.Values{};if params,ok:=req.Input["query"].(map[string]any);ok{for k,v:=range params{value,ok:=connector.ReviewedScalar(v);if !ok{return nil,reviewError};q.Set(k,value)}};u.RawQuery=q.Encode()
  if len(u.String())>8192||outbound.Allowed(u.String(),selected.Operation.AllowedHosts)!=nil{return nil,reviewError}
  var body io.Reader
- if v,ok:=req.Input["body"];ok{raw,e:=json.Marshal(v);if e!=nil||len(raw)>outbound.MaxRequestBytes{return nil,reviewError};body=bytes.NewReader(raw)}
+ contentType:="application/json"
+ if v,ok:=req.Input["body"];ok{
+  var raw []byte
+  switch selected.Rest.ContentType{
+  case "":
+   raw,e=json.Marshal(v);if e!=nil{return nil,reviewError}
+  case "application/x-www-form-urlencoded":
+   fields,ok:=v.(map[string]any);if !ok{return nil,reviewError};form:=url.Values{}
+   for k,x:=range fields{if credentialParam(k){return nil,reviewError};value,ok:=connector.ReviewedScalar(x);if !ok{return nil,reviewError};form.Set(k,value)}
+   raw=[]byte(form.Encode());contentType=selected.Rest.ContentType
+  default:return nil,reviewError
+  }
+  if len(raw)>outbound.MaxRequestBytes{return nil,reviewError};body=bytes.NewReader(raw)
+ }
  httpReq,e:=http.NewRequestWithContext(ctx,selected.Rest.Method,u.String(),body);if e!=nil{return nil,reviewError}
- httpReq.Header.Set("Authorization","Bearer "+p.token);httpReq.Header.Set("Accept","application/json");if body!=nil{httpReq.Header.Set("Content-Type","application/json")}
+ httpReq.Header.Set("Authorization","Bearer "+p.token);httpReq.Header.Set("Accept","application/json");if body!=nil{httpReq.Header.Set("Content-Type",contentType)}
  client:=p.client;if client==nil{client=outbound.Client(20*time.Second,selected.Operation.AllowedHosts...)}
  resp,e:=client.Do(httpReq);if e!=nil{return nil,errors.New("reviewed provider request failed")};defer resp.Body.Close()
  raw,e:=outbound.ReadBounded(resp.Body,64<<10);if e!=nil{return nil,e}

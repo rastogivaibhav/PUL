@@ -140,8 +140,16 @@ func inputs(shared map[string]parameter,op object,vars map[string]bool)(object,[
  if raw,ok:=op["requestBody"];ok{
   body,ok:=raw.(object);if !ok||!only(body,"required","content","description"){return nil,nil,bad}
   content,ok:=body["content"].(object);if !ok||len(content)!=1{return nil,nil,bad}
-  media,ok:=content["application/json"].(object);if !ok||!only(media,"schema","example","examples"){return nil,nil,bad}
-  sc,e:=schema(media["schema"],0);if e!=nil{return nil,nil,e};props["body"]=sc
+  media,ok:=content["application/json"].(object)
+  form:=false;if !ok{media,ok=content["application/x-www-form-urlencoded"].(object);form=ok}
+  if !ok||!only(media,"schema","example","examples"){return nil,nil,bad}
+  sc,e:=schema(media["schema"],0);if e!=nil{return nil,nil,e}
+  if form{
+   if sc["type"]!="object"{return nil,nil,bad}
+   fields,ok:=sc["properties"].(object);if !ok{return nil,nil,bad}
+   for _,raw:=range fields{field,ok:=raw.(object);if !ok{return nil,nil,bad};switch field["type"]{case "string","integer","number","boolean":default:return nil,nil,bad}}
+  }
+  props["body"]=sc
   if v,ok:=body["required"];ok{b,ok:=v.(bool);if !ok{return nil,nil,bad};if b{required=append(required,"body")}}
  }
  sort.Strings(required);return object{"type":"object","properties":props,"required":required,"additionalProperties":false},required,nil
@@ -175,7 +183,8 @@ func Generate(raw []byte,provider string)(pack.Manifest,error){
    // No imported text, security scheme, credential or maturity assertion
    // can authorize execution. Security metadata remains review-required.
    def:=model.Operation{Name:name,Domain:"api",Provider:provider,Verb:verb,Risk:risk,ApprovalDefault:model.ApprovalRequired,Description:"Imported OpenAPI operation; review required",InputSchema:input,RequiredInput:required,Maturity:pack.MaturityCatalogImported,ExecutionMode:"catalog_only",Retry:"never",AllowedHosts:[]string{host}}
-   m.Operations=append(m.Operations,pack.OperationSpec{Operation:def,Maturity:pack.MaturityCatalogImported,Protocol:"rest",Rest:&pack.RestSpec{Method:strings.ToUpper(method),ServerURL:server,Path:p},Source:"openapi-local-json"})
+   contentType:="";if body,ok:=op["requestBody"].(object);ok{if content,ok:=body["content"].(object);ok{if _,ok:=content["application/x-www-form-urlencoded"];ok{contentType="application/x-www-form-urlencoded"}}}
+   m.Operations=append(m.Operations,pack.OperationSpec{Operation:def,Maturity:pack.MaturityCatalogImported,Protocol:"rest",Rest:&pack.RestSpec{Method:strings.ToUpper(method),ServerURL:server,Path:p,ContentType:contentType},Source:"openapi-local-json"})
   }
  }
  if len(m.Operations)==0||len(pack.Validate(m))!=0{return empty,bad}

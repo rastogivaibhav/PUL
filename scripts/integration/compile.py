@@ -78,8 +78,15 @@ def project(doc,path,item,method):
         raise ValueError("missing operation ID")
     norm=re.sub(r"[^A-Za-z0-9_]","_",opid)
     op["operationId"]=norm
-    # F20 does not validate response contracts. Retain them unchanged in each
-    # projection; reject cycles or oversize rather than claim response fidelity.
+    # F20 only checks that responses is an object. A request-only projection
+    # must not traverse recursive response graphs or claim response validation.
+    responses=op.get("responses")
+    if not isinstance(responses,dict) or not responses:
+        raise ValueError("missing response definitions")
+    op["responses"]={code:{"description":"Response contract not compiled"} for code in responses}
+    omitted.append("responses:request-only")
+    # Preserve source identity and explicitly distinguish the projection from
+    # the original. F20 binds the projection bytes to the review digest.
     out={"openapi":doc["openapi"],"info":doc["info"],"paths":{path:{method:op}}}
     for key in ("servers","security"):
         if key in doc:out[key]=doc[key]
@@ -116,9 +123,12 @@ def project(doc,path,item,method):
             else:
                 for x in v.values():collect(x,depth+1)
     collect(out)
+    # Each referenced component was visited once. Rewalking the entire graph
+    # double-counts its budget; visit security metadata separately.
+    if "securitySchemes" in selected:
+        collect(selected["securitySchemes"])
     if selected:
         out["components"]=selected
-        collect(selected)
     raw=encode(out)
     if len(raw)>MAX_PROJECTION:
         raise ValueError("projection exceeds F20 budget")
