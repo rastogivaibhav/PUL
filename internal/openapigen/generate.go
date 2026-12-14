@@ -79,11 +79,25 @@ func fixedServer(root object)(string,string,error){
 // Copy only validated structural fields; omit descriptions/examples/defaults.
 func schema(raw any,depth int)(object,error){
  m,ok:=raw.(object);if !ok||depth>8{return nil,bad}
- if !only(m,"type","properties","required","items","description","title","example","examples","default","additionalProperties"){return nil,bad}
+ if !only(m,"type","properties","required","items","description","title","example","examples","default","additionalProperties","enum","minLength","maxLength"){return nil,bad}
  typ:=text(m["type"]);out:=object{"type":typ}
+ if typ!="string"{for _,k:=range []string{"enum","minLength","maxLength"}{if _,ok:=m[k];ok{return nil,bad}}}
  switch typ{
  case "string","integer","number","boolean":
   for _,k:=range []string{"properties","required","items","additionalProperties"}{if _,ok:=m[k];ok{return nil,bad}}
+  if typ=="string"{
+   low,high:=int64(0),int64(65536)
+   for _,key:=range []string{"minLength","maxLength"}{
+    if raw,ok:=m[key];ok{n,ok:=raw.(json.Number);if !ok{return nil,bad};value,e:=n.Int64();if e!=nil||value<0||value>65536{return nil,bad};out[key]=value;if key=="minLength"{low=value}else{high=value}}
+   }
+   if low>high{return nil,bad}
+   if raw,ok:=m["enum"];ok{
+    a,ok:=raw.([]any);if !ok||len(a)==0||len(a)>128{return nil,bad}
+    values:=[]any{};seen:=map[string]bool{}
+    for _,v:=range a{str,ok:=v.(string);if !ok||!utf8.ValidString(str)||strings.ContainsRune(str,0)||len(str)>65536||seen[str]{return nil,bad};seen[str]=true;values=append(values,str)}
+    out["enum"]=values
+   }
+  }
  case "array":
   if !only(m,"type","items","description","title","example","examples","default"){return nil,bad}
   item,e:=schema(m["items"],depth+1);if e!=nil{return nil,e};out["items"]=item;out["maxItems"]=100

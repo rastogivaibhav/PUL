@@ -50,7 +50,7 @@ func reviewValue(sc map[string]any,v any,depth int,count *int)bool{
  case "array":
   a,ok:=v.([]any);if !ok||a==nil||len(a)>100{return false};item,ok:=sc["items"].(map[string]any);if !ok{return false}
   for _,x:=range a{if !reviewValue(item,x,depth+1,count){return false}};return true
- case "string":x,ok:=v.(string);return ok&&len(x)<=65536&&utf8.ValidString(x)&&!strings.ContainsRune(x,0)
+ case "string":x,ok:=v.(string);return ok&&reviewString(sc,x)
  case "boolean":_,ok:=v.(bool);return ok
  case "integer","number":
   var n float64
@@ -58,6 +58,31 @@ func reviewValue(sc map[string]any,v any,depth int,count *int)bool{
   return !math.IsNaN(n)&&!math.IsInf(n,0)&&math.Abs(n)<=9007199254740991&&(sc["type"]!="integer"||math.Trunc(n)==n)
  }
  return false
+}
+
+// Reviewed string restrictions are enforced again at execution; the default
+// byte budget and path/query transport restrictions remain unchanged.
+func stringBounds(sc map[string]any)(int,int,bool){
+ low,high:=0,65536
+ for _,key:=range []string{"minLength","maxLength"}{
+  raw,exists:=sc[key];if !exists{continue}
+  var n float64
+  switch v:=raw.(type){case int:n=float64(v);case int64:n=float64(v);case float64:n=v;case json.Number:var e error;n,e=v.Float64();if e!=nil{return 0,0,false};default:return 0,0,false}
+  if math.IsNaN(n)||math.IsInf(n,0)||n<0||n>65536||math.Trunc(n)!=n{return 0,0,false}
+  if key=="minLength"{low=int(n)}else{high=int(n)}
+ }
+ return low,high,low<=high
+}
+func reviewString(sc map[string]any,x string)bool{
+ if len(x)>65536||!utf8.ValidString(x)||strings.ContainsRune(x,0){return false}
+ low,high,ok:=stringBounds(sc);n:=utf8.RuneCountInString(x);if !ok||n<low||n>high{return false}
+ if raw,exists:=sc["enum"];exists{
+  a,ok:=raw.([]any);if !ok||len(a)==0||len(a)>128{return false}
+  found:=false
+  for _,v:=range a{s,ok:=v.(string);if !ok{return false};if s==x{found=true}}
+  return found
+ }
+ return true
 }
 
 // ReviewedExample is a synthetic shape example, never imported example data
@@ -69,7 +94,11 @@ func ReviewedExample(op model.Operation)(map[string]any,bool){
 func reviewExample(sc map[string]any,depth int)(any,bool){
  if depth>12{return nil,false}
  switch sc["type"]{
- case "string":return "example",true
+ case "string":
+  if raw,exists:=sc["enum"];exists{
+   a,ok:=raw.([]any);if !ok{return nil,false};for _,v:=range a{if s,ok:=v.(string);ok&&reviewString(sc,s){return s,true}};return nil,false
+  }
+  low,high,ok:=stringBounds(sc);if !ok{return nil,false};n:=7;if n<low{n=low};if n>high{n=high};s:=strings.Repeat("x",n);return s,reviewString(sc,s)
  case "integer","number":return float64(1),true
  case "boolean":return true,true
  case "array":return []any{},true
