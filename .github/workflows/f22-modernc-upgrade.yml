@@ -89,3 +89,46 @@ jobs:
           name: modernc-upgrade-licence-evidence
           path: ${{ runner.temp }}/upgrade-licences
           if-no-files-found: error
+
+  compare_performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build previous and upgraded performance binaries on same runner
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/f19-comparison"
+          go test -mod=readonly -c -o "$RUNNER_TEMP/candidate-perf" ./internal/server
+          git worktree add --detach "$RUNNER_TEMP/old-pul" 52f06bcae7fb9095dda7a7ba7d758a2e0475c607
+          (cd "$RUNNER_TEMP/old-pul" && go test -mod=readonly -c -o "$RUNNER_TEMP/baseline-perf" ./internal/server)
+          cmp scripts/ci/f19-performance-gate.py "$RUNNER_TEMP/old-pul/scripts/ci/f19-performance-gate.py"
+      - name: Compare unchanged thresholds on alternating baseline and candidate trials
+        run: |
+          set -euo pipefail
+          for trial in 1 2 3; do
+            if [ "$trial" = 2 ]; then order="candidate baseline"; else order="baseline candidate"; fi
+            for variant in $order; do
+              "$RUNNER_TEMP/$variant-perf" -test.v -test.run '^TestF19Performance' -test.count=1 | tee -a "$RUNNER_TEMP/f19-comparison/$variant.log"
+            done
+          done
+          baseline=0; candidate=0
+          python3 scripts/ci/f19-performance-gate.py "$RUNNER_TEMP/f19-comparison/baseline.log" > "$RUNNER_TEMP/f19-comparison/baseline-result.txt" 2>&1 || baseline=$?
+          python3 scripts/ci/f19-performance-gate.py "$RUNNER_TEMP/f19-comparison/candidate.log" > "$RUNNER_TEMP/f19-comparison/candidate-result.txt" 2>&1 || candidate=$?
+          cat "$RUNNER_TEMP/f19-comparison/"*-result.txt
+          printf 'baseline=%s candidate=%s\n' "$baseline" "$candidate"
+          test "$baseline" = 0
+          test "$candidate" = 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: f19-controlled-upgrade-comparison
+          path: ${{ runner.temp }}/f19-comparison
+          if-no-files-found: error
