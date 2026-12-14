@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
@@ -68,3 +69,21 @@ for row in manifest["artifacts"]:
         assert z.read("f09_smoke.py") == (root/"tests/cli/f09_smoke.py").read_bytes()
     print(target, row["sha256"])
 assert not targets
+
+# Exercise the exact public-asset staging logic with the qualified CI fixture;
+# no release token, tag, signing identity or external upload is involved.
+with tempfile.TemporaryDirectory() as tmp:
+    staged=Path(tmp)/"public"
+    subprocess.run([sys.executable,"-B",root/"scripts/release/prepare_public.py",out,staged,commit,"--ci-fixture"],check=True)
+    names={p.name for p in staged.iterdir()}
+    expected={"install.py","manifest.json","SHA256SUMS"}
+    for row in manifest["artifacts"]:
+        expected.add(row["name"])
+        stem=row["name"].removesuffix(".zip")
+        expected.update({stem+".sbom.cdx.json",stem+".provenance.json"})
+        assert (staged/row["name"]).read_bytes()==(out/row["name"]).read_bytes()
+    assert names==expected and len(names)==18
+    assert (staged/"SHA256SUMS").read_text().splitlines()==[sha(p.read_bytes())+"  "+p.name for p in sorted(staged.iterdir()) if p.name!="SHA256SUMS"]
+    rejected=Path(tmp)/"wrong-version"
+    result=subprocess.run([sys.executable,"-B",root/"scripts/release/prepare_public.py",out,rejected,commit],capture_output=True)
+    assert result.returncode!=0 and not rejected.exists()

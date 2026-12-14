@@ -1,7 +1,7 @@
 name: F00-F22 consolidated acceptance
 on:
   push:
-    branches: [main, feature/pul-next-F22-distribution, experiment/aci-free-distribution]
+    branches: [main, feature/pul-next-F22-distribution, experiment/aci-free-distribution, fix/f22-final-rights]
   workflow_dispatch:
   workflow_call:
 concurrency:
@@ -508,7 +508,8 @@ jobs:
             ${{ runner.temp }}/pul-f22-dist/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: f22-native-fixture-zips-${{ github.run_attempt }}
+          name: f22-native-fixture-zips
+          overwrite: true
           if-no-files-found: error
           retention-days: 3
           path: ${{ runner.temp }}/pul-f22-dist/pul-0.0.0-f22-ci-*.zip
@@ -536,7 +537,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: f22-native-fixture-zips-${{ github.run_attempt }}
+          name: f22-native-fixture-zips
           path: ${{ runner.temp }}/pul-zips
       - name: Install exact packaged fixture without Go or checkout in runtime PATH
         shell: bash

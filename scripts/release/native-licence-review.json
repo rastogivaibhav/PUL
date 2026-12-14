@@ -32,8 +32,8 @@
     "github.com/modelcontextprotocol/go-sdk@v1.9.1": {
       "noticeSetSHA256": "297f4db954333d07edb6b18e10e934513b4064a7e5b86f37bbd54e8dd51b4711",
       "licence": "MIT/Apache-2.0/CC-BY-4.0",
-      "decision": "blocked",
-      "reason": "Mixed code licences; confirm no CC-BY documentation embedded in linked packages and retain applicable notices."
+      "decision": "approved",
+      "reason": "Selected-source evidence run 49266801053, artifact 16741271253: 51 selected Go files, no embedded/object assets, no testdata; selected source headers refer to upstream LICENSE, which includes MIT and Apache-2.0 terms. Documentation not selected or embedded. Native binary scope only; original licence corpus retained."
     },
     "github.com/ncruces/go-strftime@v0.1.9": {
       "noticeSetSHA256": "31ba896a39ec2552c59c81a647641ac735225f2e7e63f20e4590d6cfbcbcf0f9",
@@ -105,7 +105,7 @@
       "noticeSetSHA256": "9a013a1cdef89075f8170460098b1e5f84fa37ea27b7bfec45f9b03ebfc70261",
       "licence": "BSD/MIT/GPL-testdata",
       "decision": "blocked",
-      "reason": "Musl and other source-file attributions; prove GPLv2 test fixture exclusion and collect applicable source-level notices."
+      "reason": "Selected-source evidence run 49266801053 reveals GPL/LGPL header notices in target-selected limits, pthread, sys/types and uuid generated files, not only upstream testdata. Establish whether copyright-bearing code or only noncopyrightable declarations/constants are incorporated, applicable exceptions, and all source-level notices before approval."
     },
     "modernc.org/mathutil@v1.7.1": {
       "noticeSetSHA256": "bf2bddd3656e208f6acf1f6f888b6895859c4d1b7b46301b898ba05a9801d11b",
@@ -116,8 +116,8 @@
     "modernc.org/memory@v1.11.0": {
       "noticeSetSHA256": "30b3e7eb2278f35904d61587b88c4a123616226b4354cc490c135d0f7ed3778e",
       "licence": "BSD/logo",
-      "decision": "blocked",
-      "reason": "Review linked files and confirm separately licensed logo not embedded."
+      "decision": "approved",
+      "reason": "Selected-source evidence run 49266801053, artifact 16741271253: six selected Go files, no embedded/object assets. Headers reference LICENSE and LICENSE-MMAP-GO; both plus LICENSE-GO retained. Separately attributed logo is not a selected asset. Native binary scope only."
     },
     "modernc.org/sqlite@v1.38.2": {
       "noticeSetSHA256": "4af3f2991954042a3934aaea04ff8cf78577f77c408d8b2c60ed952d2b633f6f",
@@ -129,7 +129,7 @@
       "noticeSetSHA256": "fb428c120bf8290aab508f9bcc90ca91198af9d9d4b5fce57718e0d7aaef11d5",
       "licence": "BSD/third-party/PATENTS",
       "decision": "blocked",
-      "reason": "Confirm actual toolchain/stdlib linked source notice scope, including build-only and optional crypto material."
+      "reason": "Selected-source evidence identifies additional Sun, Cephes/Moshier, fiat-crypto and Inferno notices in Go stdlib/runtime. Preserve applicable complete source-level notices and resolve any remaining rights before approval."
     }
   }
 }
