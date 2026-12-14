@@ -13,3 +13,8 @@ Do not publish until remaining reviews, package notice checks, exact-version acc
 
 ## YAML remediation
 The original MIT terms and NOTICE remain in the module corpus. The full Apache-2.0 text is supplied from SPDX license-list-data v3.28.0, blob `137069b823873b8bcf42979bcf8e9371052d26a2`, validated on build and asserted byte-for-byte in the archive. The approval is limited to this native distribution scope and exact dependency version.
+
+## Selected source decision — PR #30 evidence
+[Run 49266801053](https://github.com/rastogivaibhav/PUL/actions/runs/49266801053), artifact 16741271253. MCP (51 selected Go files) and memory (6) have no selected embedded/object assets or testdata. Their selected copyright headers reference the collected permissive licence texts; native scope approved. This does not approve documentation or logo redistribution. 18 of 21 module/toolchain decisions now approved, with three blockers: libc, SQLite, Go.
+
+Libc: selected generated files actually contain GPL/LGPL notices (e.g. limits/limits_darwin_amd64.go, sys/types/types_linux_amd64.go, pthread/pthread_windows_amd64.go and uuid/uuid/uuid_linux_amd64.go). These may be generated header declarations/constants rather than linked copyrightable implementation; the evidence does not settle this. Do not infer approval from the module-level BSD label or newer upstream release documentation. SQLite: five selected source files have truncated marker lists, so embedded third-party attribution review is incomplete. Go: selected source contains Sun, Cephes, fiat-crypto and Inferno terms not necessarily covered by collected top-level notice files. No release until resolved.

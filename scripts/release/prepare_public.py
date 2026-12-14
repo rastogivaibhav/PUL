@@ -9,6 +9,10 @@ import zipfile
 root, out=map(Path,sys.argv[1:3])
 commit=sys.argv[3]
 version="0.22.0-preview.1"
+if len(sys.argv)==5 and sys.argv[4]=="--ci-fixture":
+    version="0.0.0-f22-ci"
+elif len(sys.argv)!=4:
+    raise ValueError("invalid arguments")
 targets={"linux-amd64","linux-arm64","darwin-amd64","darwin-arm64","windows-amd64"}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 manifest=json.loads((root/"manifest.json").read_bytes())
