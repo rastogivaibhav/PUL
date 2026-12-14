@@ -1,7 +1,7 @@
 name: F00-F21 consolidated acceptance
 on:
   push:
-    branches: [main, feature/pul-next-F21-federation]
+    branches: [feature/pul-next-F21-federation]
   workflow_dispatch:
 permissions:
   contents: read

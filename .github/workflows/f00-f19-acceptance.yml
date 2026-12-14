@@ -1,7 +1,7 @@
 name: F00-F19 consolidated acceptance
 on:
   push:
-    branches: [main, feature/pul-next-F19-evidence]
+    branches: [feature/pul-next-F19-evidence]
   workflow_dispatch:
 permissions:
   contents: read
