@@ -91,6 +91,7 @@ def brew_test(prefix, work):
   def install
     bin.install "pul"
     pkgshare.install "THIRD_PARTY_NOTICES.md", "LICENSE"
+    pkgshare.install "LINKED-LICENSES.txt", "linked-licenses.json" if File.exist?("LINKED-LICENSES.txt")
     pkgshare.install "pul-integrations", "third_party" if File.directory?("pul-integrations")
   end
 end

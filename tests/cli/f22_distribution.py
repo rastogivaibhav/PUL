@@ -63,6 +63,9 @@ def lifecycle(archive, commit, version, verifier, key, signature, work):
         share = root / "usr/share/pul"
         assert sorted(p.relative_to(share).as_posix() for p in (share/"pul-integrations").glob("*/pul.manifest.json")) == expected
         assert (share/"third_party/aci/LICENSE").is_file() == bool(expected)
+        for name in ("LINKED-LICENSES.txt","linked-licenses.json"):
+            with zipfile.ZipFile(archive) as z:
+                assert (share/name).read_bytes() == z.read(name)
         subprocess.run([sys.executable, ROOT / "tests/cli/f09_smoke.py", exe],
                        check=True, timeout=240)
         if revision == 1 and not (work / "pul-2.deb").exists():

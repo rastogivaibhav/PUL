@@ -25,7 +25,7 @@ func releaseCmd(args []string){
   binary,e:=readRemoteRegularFile(args[4],release.MaxBundleBytes,false);if e!=nil{fail()}
   docs:=map[string][]byte{}
   names:=[]string{"README.md","LICENSE","THIRD_PARTY_NOTICES.md"}
-  if args[0]=="bundle-evidence"{names=append(names,"sbom.cdx.json","provenance.json")}
+  if args[0]=="bundle-evidence"{names=append(names,"sbom.cdx.json","provenance.json","LINKED-LICENSES.txt","linked-licenses.json")}
   if args[0]=="bundle-evidence"{
    names=append(names,"f09_smoke.py","INSTALL.md")
   }

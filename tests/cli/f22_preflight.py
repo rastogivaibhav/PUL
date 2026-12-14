@@ -45,6 +45,19 @@ for row in manifest["artifacts"]:
         if expected:
             assert z.read("third_party/aci/LICENSE") == (root/"third_party/aci/LICENSE").read_bytes()
         assert z.read("LICENSE") == (root/"LICENSE").read_bytes()
+        corpus = z.read("LINKED-LICENSES.txt")
+        inventory = z.read("linked-licenses.json")
+        proof = row["provenance"]
+        assert proof["noticesSHA256"] == sha(corpus) and proof["licenceInventorySHA256"] == sha(inventory)
+        licences = json.loads(inventory)
+        assert licences["corpusSHA256"] == sha(corpus)
+        bom = json.loads(z.read("sbom.cdx.json"))
+        assert sorted((c["name"],c["version"]) for c in licences["components"]) == sorted((c["name"],c["version"]) for c in bom["components"])
+        for component in licences["components"]:
+            assert component["files"]
+            for f in component["files"]:
+                assert f["offset"] >= 0 and f["bytes"] >= 0 and f["offset"] + f["bytes"] <= len(corpus)
+                assert sha(corpus[f["offset"]:f["offset"]+f["bytes"]]) == f["sha256"]
         assert z.read("INSTALL.md") == (root/"docs/F22_PREVIEW.md").read_bytes()
         assert z.read("f09_smoke.py") == (root/"tests/cli/f09_smoke.py").read_bytes()
     print(target, row["sha256"])
