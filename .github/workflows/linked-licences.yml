@@ -54,6 +54,8 @@ jobs:
           version=subprocess.check_output(["go","env","GOVERSION"],text=True).strip()
           notices=dict(go_notices(root,goroot,version))
           assert len(notices)==24
+          from review_lock import review
+          assert review("Go",version)[0]=="approved"
           corpus=b"\n".join(notices.values())
           for term in (b"Sun Microsystems",b"Stephen L. Moshier",b"fiat-crypto Authors",b"Lucent Technologies",b"public domain"):
               assert term in corpus,term

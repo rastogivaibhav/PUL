@@ -128,8 +128,8 @@
     "Go@go1.26.12": {
       "noticeSetSHA256": "fb428c120bf8290aab508f9bcc90ca91198af9d9d4b5fce57718e0d7aaef11d5",
       "licence": "BSD/third-party/PATENTS",
-      "decision": "blocked",
-      "reason": "Selected-source evidence identifies additional Sun, Cephes/Moshier, fiat-crypto and Inferno notices in Go stdlib/runtime. Preserve applicable complete source-level notices and resolve any remaining rights before approval."
+      "decision": "approved",
+      "reason": "Native binary scope only: Go BSD redistribution terms, PATENTS and collected toolchain notices retained. Selected-source review (run 49284993509, artifact 16750976393: 1509 selected Go inputs, no truncated marker lists) identified 24 additional SunPro, Cephes, fiat-crypto, Inferno and public-domain notice sources; exact SHA-256 inputs and verbatim attribution blocks are checked by go_notices. Distribution gate 151637393558 passed. Approval is an engineering licence review, not a legal opinion; a changed toolchain or notice set requires re-review."
     }
   }
 }

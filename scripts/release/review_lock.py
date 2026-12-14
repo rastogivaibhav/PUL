@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from package_notices import NOTICE, go
+from source_notices import go_notices
 import os
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -34,4 +35,7 @@ def review(module,version):
     actual=hashlib.sha256("".join(p+"\t"+h+"\n" for p,h in sorted(rows)).encode()).hexdigest()
     if not rows or actual!=row["noticeSetSHA256"]:
         return "blocked","Notice set changed; re-review required"
+    if module=="Go" and row["decision"]=="approved":
+        if len(list(go_notices(ROOT,base,version)))!=24:
+            return "blocked","Incomplete Go source notices"
     return row["decision"],row["reason"]
