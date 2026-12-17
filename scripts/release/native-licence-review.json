@@ -130,6 +130,54 @@
       "licence": "BSD/third-party/PATENTS",
       "decision": "approved",
       "reason": "Native binary scope only: Go BSD redistribution terms, PATENTS and collected toolchain notices retained. Selected-source review (run 49284993509, artifact 16750976393: 1509 selected Go inputs, no truncated marker lists) identified 24 additional SunPro, Cephes, fiat-crypto, Inferno and public-domain notice sources; exact SHA-256 inputs and verbatim attribution blocks are checked by go_notices. Distribution gate 151637393558 passed. Approval is an engineering licence review, not a legal opinion; a changed toolchain or notice set requires re-review."
+    },
+    "github.com/dustin/go-humanize@v1.1.0": {
+      "noticeSetSHA256": "f9a378c84f23df70001e93ebb255ac953fd1a120aad7b335cfd0c1c66bb0ee44",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Native binary scope; exact upgraded notice-set digest matches the previously reviewed version. Independently compared all notice SHA-256 values and five-target linked package inventory in run 49353750833 artifact 16791119700. Approval subject to exact final package verification."
+    },
+    "github.com/mattn/go-isatty@v0.0.24": {
+      "noticeSetSHA256": "a5b5b4de945fc4d9dbeb0c21d0c676a1a4dfaa9cdd3c2512e7bbe1d3147c9c3b",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Native binary scope; exact upgraded notice-set digest matches the previously reviewed version. Independently compared all notice SHA-256 values and five-target linked package inventory in run 49353750833 artifact 16791119700. Approval subject to exact final package verification."
+    },
+    "github.com/ncruces/go-strftime@v1.1.0": {
+      "noticeSetSHA256": "31ba896a39ec2552c59c81a647641ac735225f2e7e63f20e4590d6cfbcbcf0f9",
+      "licence": "MIT",
+      "decision": "approved",
+      "reason": "Native binary scope; exact upgraded notice-set digest matches the previously reviewed version. Independently compared all notice SHA-256 values and five-target linked package inventory in run 49353750833 artifact 16791119700. Approval subject to exact final package verification."
+    },
+    "golang.org/x/sync@v0.24.0": {
+      "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",
+      "licence": "BSD-3-Clause+PATENTS",
+      "decision": "approved",
+      "reason": "Native binary scope; exact upgraded notice-set digest matches the previously reviewed version. Independently compared all notice SHA-256 values and five-target linked package inventory in run 49353750833 artifact 16791119700. Approval subject to exact final package verification."
+    },
+    "golang.org/x/sys@v0.49.0": {
+      "noticeSetSHA256": "f7f1a5bfe9b4d0bc9a489a1b289e4d4e445071e3f7d51744517c9fc2fe8315d1",
+      "licence": "BSD-3-Clause+PATENTS",
+      "decision": "approved",
+      "reason": "Native binary scope; exact upgraded notice-set digest matches the previously reviewed version. Independently compared all notice SHA-256 values and five-target linked package inventory in run 49353750833 artifact 16791119700. Approval subject to exact final package verification."
+    },
+    "modernc.org/memory@v1.12.1": {
+      "noticeSetSHA256": "30b3e7eb2278f35904d61587b88c4a123616226b4354cc490c135d0f7ed3778e",
+      "licence": "BSD/logo",
+      "decision": "approved",
+      "reason": "Native binary scope; exact upgraded notice-set digest matches the previously reviewed version. Independently compared all notice SHA-256 values and five-target linked package inventory in run 49353750833 artifact 16791119700. Eight selected Go inputs refer to retained LICENSE or LICENSE-MMAP-GO, no embedded/object assets. New decommit files use same BSD terms. Approval subject to exact final package verification."
+    },
+    "modernc.org/libc@v1.80.1": {
+      "noticeSetSHA256": "fb3e17d3869b6c01118dd0058443e6dc6ad2ee797fa6cebd02eaafb405f43499",
+      "licence": "BSD-3-Clause / upstream third-party notices / generated headers",
+      "decision": "approved",
+      "reason": "Owner-approved internal native redistribution decision, 2026-12-17, limited to this exact dependency version and notice-set hash, CGO_ENABLED=0 and the five qualified native targets. BSD-3-Clause upstream module terms, exact upstream third-party inventories, retained notices and maintainer technical provenance clarification support this decision. Maintainer inspected the older dependency pair, not every selected file of this newer pair; generated header licence applicability and any additional obligations remain legally uncertain. Owner accepts residual risk; no independent legal clearance or third-party grant is represented. Preserve all applicable notices, do not extend approval to source/other versions, and reopen on changed evidence or notice hash."
+    },
+    "modernc.org/sqlite@v1.64.0": {
+      "noticeSetSHA256": "bbf27e5ed5628ad8cdcc7424a195589a1fd87bd58b9c65512ca918aafe30b769",
+      "licence": "BSD-3-Clause / SQLite public domain / embedded source notices",
+      "decision": "approved",
+      "reason": "Owner-approved internal native redistribution decision, 2026-12-17, limited to this exact dependency version and notice-set hash, CGO_ENABLED=0 and the five qualified native targets. BSD-3-Clause upstream module terms, exact upstream third-party inventories, retained notices and maintainer technical provenance clarification support this decision. Maintainer inspected the older dependency pair, not every selected file of this newer pair; generated header licence applicability and any additional obligations remain legally uncertain. Owner accepts residual risk; no independent legal clearance or third-party grant is represented. Preserve all applicable notices, do not extend approval to source/other versions, and reopen on changed evidence or notice hash."
     }
   }
 }

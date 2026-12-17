@@ -1,7 +1,7 @@
 name: F23 independent integration compiler
 on:
   push:
-    branches: [feature/f23-independent-compiler]
+    branches: [feature/f23-independent-compiler, fix/f22-modernc-upgrade]
   workflow_dispatch:
 permissions:
   contents: read

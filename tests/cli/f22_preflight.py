@@ -64,6 +64,16 @@ for row in manifest["artifacts"]:
                 actual_go={f["path"]:corpus[f["offset"]:f["offset"]+f["bytes"]]
                            for f in component["files"] if f["path"].startswith("PUL-source-notices/")}
                 assert actual_go==expected_go and len(actual_go)==24
+            if component["name"] in {"modernc.org/libc", "modernc.org/sqlite"} and component["version"] in {"v1.80.1", "v1.64.0"}:
+                module_dir = Path(subprocess.check_output(["go","list","-mod=readonly","-m","-f","{{.Dir}}",component["name"]],cwd=root,text=True).strip())
+                required = {"LICENSE", "LICENSE-3RD-PARTY.md"}
+                if component["name"] == "modernc.org/sqlite":
+                    required.add("LICENSE-SQLITE")
+                by_path = {f["path"]:f for f in component["files"]}
+                assert required <= by_path.keys()
+                for name in required:
+                    f = by_path[name]
+                    assert corpus[f["offset"]:f["offset"]+f["bytes"]] == (module_dir/name).read_bytes()
             if component["name"] == "go.yaml.in/yaml/v3":
                 supplement = [f for f in component["files"] if f["path"] == "PUL-supplemental/Apache-2.0.txt"]
                 assert len(supplement) == 1
