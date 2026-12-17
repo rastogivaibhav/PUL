@@ -1,7 +1,7 @@
 name: PUL npm private distribution qualification
 on:
   push:
-    branches: [feature/npm-distribution]
+    branches: [feature/npm-distribution, fix/npm-release-preflight]
 permissions:
   contents: read
   actions: read
@@ -40,7 +40,7 @@ jobs:
         run: |
           node --version
           npm --version
-          python3 -B scripts/release/npm_fixture.py --zips "$RUNNER_TEMP/native" --manifest "$RUNNER_TEMP/evidence/manifest.json" --commit 522d3607066e4f90fb87aa73868e2f4a794dc8fb --out "$RUNNER_TEMP/npm-fixture"
+          python3 -B scripts/release/npm_fixture.py --zips "$RUNNER_TEMP/native" --manifest "$RUNNER_TEMP/evidence/manifest.json" --commit 522d3607066e4f90fb87aa73868e2f4a794dc8fb --out "$RUNNER_TEMP/npm-fixture" --scope pul-qualification
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: npm-private-qualification

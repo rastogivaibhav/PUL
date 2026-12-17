@@ -1,12 +1,12 @@
 # Package-manager distribution — npm qualification
 
-The public source preview remains available from GitHub. No public npm package, registry scope, PyPI release or package-manager installer has been created. Do not advertise proposed commands as live.
+The public source preview remains available from GitHub. No public npm package, PyPI release or public package-manager installer has been created. The owner confirmed the personal npm scope @rastogivaibhav on 17 December 2026; registry authentication and availability of the six package names are not independently verified. Do not advertise proposed commands as live.
 
 ## Architecture
 
 A small dependency-free Node dispatcher selects the matching OS/CPU native package. npm resolves exact-version optional platform dependencies. The platform package contains the byte-identical qualified PUL Go executable and all its release identity, provenance, SBOM, MIT licence and linked third-party notice material. The dispatcher checks the exact platform package identity and embedded per-file digests before launch. It passes arguments to the native process without a shell. There are no install lifecycle scripts or runtime network downloads. Node is required for the npm entry point, but the native executable is unchanged. Unsupported targets, missing optional packages or tampering fail closed.
 
-Proposed names for qualification only: @pul-dev/cli and @pul-dev/cli-{linux,darwin,win32}-{x64,arm64} (Windows x64 only). Availability and publisher ownership are unverified. All fixture package.json files contain private=true, use 0.0.0-f22-ci, and must not be published. The fixture builder explicitly rejects any real release version.
+Confirmed intended public package names (not published): @rastogivaibhav/cli, @rastogivaibhav/cli-linux-x64, @rastogivaibhav/cli-linux-arm64, @rastogivaibhav/cli-darwin-x64, @rastogivaibhav/cli-darwin-arm64 and @rastogivaibhav/cli-win32-x64. Public package name availability and authenticated publisher ownership still require verification. All fixture package.json files contain private=true, use 0.0.0-f22-ci, and must not be published. The fixture CLI remains private-only; a separate public preparation entry point checks the immutable native release and strict licensing. Use the owner's confirmed personal scope, rastogivaibhav, for the public candidate workflow. The qualification scope remains separate.
 
 ## Evidence
 
@@ -17,8 +17,22 @@ The matrix installs the matching platform tarball and dispatcher in a fresh loca
 ## Public release gates (not yet enabled)
 
 1. Resolve all native redistribution decisions and merge the qualified release candidate. Run protected native publication for the exact current main commit; verify anonymous installation and provenance.
-2. Review package namespace availability, publisher ownership, npm distribution terms and exact bundled licence scope. Build npm packages from the exact publicly qualified ZIPs and evidence, not CI artifacts. Review a narrowly scoped real-version builder change; preserve the existing native gate. Do not change fixture privacy or use fixture version for release.
+2. Review package namespace availability, publisher ownership, npm distribution terms and exact bundled licence scope. Run the manual npm-publish.yml preparation workflow on the exact immutable native release commit on main with the confirmed npm scope. It checks all 18 public assets, verifies their original GitHub attestations and strict rights, builds six real-version tarballs and tests all five platforms offline. No registry publishing occurs in this workflow. Do not change fixture privacy or use fixture version for release.
 3. Verify same-version platform packages, package contents, per-file hashes, all five clean native installations, npm/npx global and cold-cache registry installation, uninstall and upgrade behavior. Use a protected npm publication environment and npm trusted publishing if configured; verify exact versions and registry provenance. No registry tokens or secrets in repository or chat.
 4. Document actual names and commands only after anonymous public verification. Follow with the existing Python SDK and TypeScript SDK packages (separate dependency review), GHCR images and native package-manager manifests consuming the same release.
 
-Do not create a second native build system or weaken licence, acceptance, or provenance gates. This branch adds a bounded fixture-only qualification, no new connectors or runtime changes.
+Do not create a second native build system or weaken licence, acceptance, or provenance gates. This branch adds a bounded private qualification and protected public candidate preparation, no new connectors or runtime changes.
+
+## First npm publication (after the public candidate workflow passes)
+
+No package creation form or npm organisation is necessary. The owner selected @rastogivaibhav; verify authenticated control in the npm account UI before staging. Existing package ownership must be checked before staging. For the first publication, use npm's authenticated, stage-only path from the exact qualified tarballs, never publish fixtures. The owner can sign in with npm login on their own machine (no password or token in chat), or configure a short-lived, namespace-scoped stage-only credential in a protected GitHub environment for CI. Do not create such a credential until the qualified candidate exists. npm trust requires an existing package; configure OIDC after the first authorised package creation. Stage the five native packages first and approve with the account's 2FA, then stage and approve the dispatcher with its exact optional dependency pins. Use the preview tag; verify anonymous cold-cache npm/npx and all versions before changing the default tag or advertising installation. The automated staging workflow and first registry resolution remain separate, unqualified tasks. See https://docs.npmjs.com/staged-publishing/ and https://docs.npmjs.com/cli/v11/commands/npm-trust/.
+
+## Intended consumer commands (only after verified public publication)
+
+```sh
+npm install -g @rastogivaibhav/cli@0.22.0-preview.1
+pul version
+npx --package=@rastogivaibhav/cli@0.22.0-preview.1 -- pul version
+```
+
+These are target commands, not available installation instructions today. The public preparation workflow defaults to the confirmed scope; staging, account-owner approval and anonymous registry verification remain required.
