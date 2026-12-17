@@ -1,0 +1,20 @@
+name: PUL npm staging offline qualification
+on:
+  push:
+    branches: [feature/npm-authenticated-staging]
+  pull_request:
+    paths:
+      - scripts/release/npm_stage.py
+      - tests/cli/npm_stage_test.py
+      - .github/workflows/npm-stage.yml
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/cli/npm_stage_test.py

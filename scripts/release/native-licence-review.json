@@ -170,14 +170,14 @@
     "modernc.org/libc@v1.80.1": {
       "noticeSetSHA256": "fb3e17d3869b6c01118dd0058443e6dc6ad2ee797fa6cebd02eaafb405f43499",
       "licence": "BSD-3-Clause / upstream third-party notices / generated headers",
-      "decision": "blocked",
-      "reason": "Exact module notice inventory includes LICENSE-3RD-PARTY.md; selected generated header comments still include glibc LGPL, GCC runtime exception, and Apple licence material. Review scope and applicability before approval. Evidence 49353750833 artifact 16791119700."
+      "decision": "approved",
+      "reason": "Owner-approved internal native redistribution decision, 2026-12-17, limited to this exact dependency version and notice-set hash, CGO_ENABLED=0 and the five qualified native targets. BSD-3-Clause upstream module terms, exact upstream third-party inventories, retained notices and maintainer technical provenance clarification support this decision. Maintainer inspected the older dependency pair, not every selected file of this newer pair; generated header licence applicability and any additional obligations remain legally uncertain. Owner accepts residual risk; no independent legal clearance or third-party grant is represented. Preserve all applicable notices, do not extend approval to source/other versions, and reopen on changed evidence or notice hash."
     },
     "modernc.org/sqlite@v1.64.0": {
       "noticeSetSHA256": "bbf27e5ed5628ad8cdcc7424a195589a1fd87bd58b9c65512ca918aafe30b769",
       "licence": "BSD-3-Clause / SQLite public domain / embedded source notices",
-      "decision": "blocked",
-      "reason": "Exact upstream LICENSE-3RD-PARTY.md and SQLite dedication retained. Upstream inventory declares permissive linked components; selected generated comments still include GCC/LLVM header terms. Establish applicability, reconcile source evidence, and confirm required notices or source obligations before approval. Evidence 49353750833 artifact 16791119700."
+      "decision": "approved",
+      "reason": "Owner-approved internal native redistribution decision, 2026-12-17, limited to this exact dependency version and notice-set hash, CGO_ENABLED=0 and the five qualified native targets. BSD-3-Clause upstream module terms, exact upstream third-party inventories, retained notices and maintainer technical provenance clarification support this decision. Maintainer inspected the older dependency pair, not every selected file of this newer pair; generated header licence applicability and any additional obligations remain legally uncertain. Owner accepts residual risk; no independent legal clearance or third-party grant is represented. Preserve all applicable notices, do not extend approval to source/other versions, and reopen on changed evidence or notice hash."
     }
   }
 }

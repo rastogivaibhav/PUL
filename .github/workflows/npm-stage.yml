@@ -1,0 +1,96 @@
+name: PUL authenticated npm staging
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Exact reviewed main and immutable native release commit
+        required: true
+        type: string
+      candidate_run:
+        description: Successful npm-publish.yml preparation run ID for that commit
+        required: true
+        type: string
+      phase:
+        description: Stage platform packages first; launcher only after all five are publicly approved
+        required: true
+        type: choice
+        options: [platforms, launcher]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pul-npm-staging-preview-1
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'rastogivaibhav/PUL' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.candidate.outputs.run }}
+    steps:
+      - name: Verify exact successful candidate run and artifact
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate_run }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE" =~ ^[1-9][0-9]{0,19}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" | jq -e --arg sha "$GITHUB_SHA" '.head_sha==$sha and .head_branch=="main" and .event=="workflow_dispatch" and .path==".github/workflows/npm-publish.yml" and .conclusion=="success" and .repository.full_name=="rastogivaibhav/PUL"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE/artifacts" | jq -e '[.artifacts[] | select(.name=="npm-public-candidate" and .expired==false)] | length==1'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.22.0-preview.1" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release view v0.22.0-preview.1 --repo "$GITHUB_REPOSITORY" --json isDraft,isImmutable,isPrerelease | jq -e '(.isDraft|not) and .isImmutable and .isPrerelease'
+          echo "run=$CANDIDATE" >> "$GITHUB_OUTPUT"
+  stage:
+    needs: verify
+    if: github.repository == 'rastogivaibhav/PUL' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: pul-npm-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Verify protected npm environment, no account secret yet
+        env:
+          GH_TOKEN: ${{ secrets.PUL_RELEASE_SETTINGS_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh api "repos/$GITHUB_REPOSITORY/environments/pul-npm-release" | jq -e 'any(.protection_rules[]; .type=="required_reviewers" and .prevent_self_review==true and (.reviewers|length)>0) and .deployment_branch_policy.custom_branch_policies==true and .can_admins_bypass==false'
+          gh api "repos/$GITHUB_REPOSITORY/environments/pul-npm-release/deployment-branch-policies" | jq -e '.total_count==1 and .branch_policies[0].name=="main" and .branch_policies[0].type=="branch"'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: npm-public-candidate
+          run-id: ${{ needs.verify.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/npm-public
+      - name: Check exact candidate package contents
+        env:
+          PHASE: ${{ inputs.phase }}
+        run: python3 -B scripts/release/npm_stage.py --candidate "$RUNNER_TEMP/npm-public" --commit "$GITHUB_SHA" --phase "$PHASE" --validate-only
+      - name: Install pinned staging-capable npm CLI without registry credentials
+        run: |
+          set -euo pipefail
+          node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if(major<22||(major===22&&minor<14))process.exit(1)'
+          npm install --prefix "$RUNNER_TEMP/staging-cli" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.15.0
+          echo "$RUNNER_TEMP/staging-cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Stage only; owner approval happens in npm
+        working-directory: ${{ runner.temp }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PUL_NPM_STAGE_TOKEN }}
+          PHASE: ${{ inputs.phase }}
+        run: |
+          set -euo pipefail
+          test -n "$NODE_AUTH_TOKEN"
+          test "$(npm --version)" = "11.15.0"
+          umask 077
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/pul-stage.npmrc"
+          export NPM_CONFIG_GLOBALCONFIG=/dev/null
+          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+          printf '%s\n' 'registry=https://registry.npmjs.org/' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          python3 -B "$GITHUB_WORKSPACE/scripts/release/npm_stage.py" --candidate "$RUNNER_TEMP/npm-public" --commit "$GITHUB_SHA" --phase "$PHASE"
