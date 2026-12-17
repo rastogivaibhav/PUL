@@ -1,7 +1,7 @@
-"""Build private npm qualification tarballs from exact F22 CI ZIPs.
+"""Package native archives without install scripts or registry publication.
 
-No registry publication, production version, production key, install scripts or
-network download. The trusted source-run manifest is the input trust boundary.
+The CLI remains fixture-only. The public entry point is npm_public.py, which
+requires an immutable, attested, already published native release and strict rights review.
 """
 import argparse
 import hashlib
@@ -40,17 +40,20 @@ def pack(folder, out):
     result=subprocess.check_output(["npm","pack","--offline","--ignore-scripts","--json",
                                    "--pack-destination",str(out)],cwd=folder,env=env,text=True)
     row=json.loads(result)[0]
-    require(row["name"]==meta["name"] and row["version"]==VERSION,"unexpected pack identity")
+    require(row["name"]==meta["name"] and row["version"]==meta["version"],"unexpected pack identity")
     return row["filename"]
 
-def build(zips, manifest_path, commit, out):
+def build(zips, manifest_path, commit, out, *, version=VERSION, scope="pul-dev", private=True):
+    require(re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}",scope),"invalid npm scope")
+    require((private and version==VERSION) or (not private and version=="0.22.0-preview.1"),"invalid distribution version")
+    repository={"type":"git","url":"https://github.com/rastogivaibhav/PUL.git"}
     require(re.fullmatch(r"[0-9a-f]{40}",commit),"invalid commit")
     manifest=json.loads(manifest_path.read_bytes())
-    require(manifest["version"]==VERSION and manifest["commit"]==commit,"not the exact CI fixture")
+    require(manifest["version"]==version and manifest["commit"]==commit,"wrong native release identity")
     require(len(manifest["artifacts"])==len(TARGETS),"wrong platform count")
     require(not out.exists(),"output exists")
     out.mkdir(parents=True)
-    pins={"version":VERSION,"commit":commit,"targets":{}}
+    pins={"version":version,"commit":commit,"targets":{}}
     packages=[]
     with tempfile.TemporaryDirectory() as work:
         work=Path(work)
@@ -58,9 +61,9 @@ def build(zips, manifest_path, commit, out):
             target=row["target"]
             require(target in TARGETS and target not in pins["targets"],"duplicate or unknown target")
             os_name,cpu=TARGETS[target]
-            name="@pul-dev/cli-"+os_name+"-"+cpu
+            name="@"+scope+"/cli-"+os_name+"-"+cpu
             exe="pul.exe" if os_name=="win32" else "pul"
-            archive=zips/f"pul-{VERSION}-{target}.zip"
+            archive=zips/f"pul-{version}-{target}.zip"
             require(row["name"]==archive.name,"unexpected archive name")
             require(archive.stat().st_size<=128<<20 and sha(archive.read_bytes())==row["sha256"],"archive digest mismatch")
             folder=work/target
@@ -71,7 +74,7 @@ def build(zips, manifest_path, commit, out):
                 require(len(members)==len(expected) and {m.filename for m in members}==expected,"unexpected archive members")
                 require(all(m.compress_type==zipfile.ZIP_STORED and m.file_size<=128<<20 for m in members),"unexpected archive encoding")
                 data={m.filename:z.read(m) for m in members}
-            require(json.loads(data["release.json"])==dict(version=VERSION,commit=commit,target=target),"release identity mismatch")
+            require(json.loads(data["release.json"])==dict(version=version,commit=commit,target=target),"release identity mismatch")
             proof=json.loads(data["provenance.json"])
             require(proof==row["provenance"],"provenance mismatch")
             for field,filename in (("sha256",exe),("sbomSHA256","sbom.cdx.json"),
@@ -80,8 +83,8 @@ def build(zips, manifest_path, commit, out):
             for filename,raw in data.items():
                 (folder/filename).write_bytes(raw)
             (folder/exe).chmod(0o755)
-            write_json(folder/"package.json",dict(name=name,version=VERSION,private=True,license="MIT",
-                      description="PUL native CI qualification fixture; not for redistribution",
+            write_json(folder/"package.json",dict(name=name,version=version,private=private,license="MIT",repository=repository,
+                      description="PUL native CI fixture; not for redistribution" if private else "PUL native integration runtime; bundled third-party notices apply",
                       os=[os_name],cpu=[cpu],files=sorted(expected),engines={"node":">=20"}))
             pins["targets"][target]={"name":name,"files":{n:sha(b) for n,b in sorted(data.items())}}
             packages.append({"target":target,"file":pack(folder,out),"name":name})
@@ -91,16 +94,16 @@ def build(zips, manifest_path, commit, out):
         shutil.copyfile(ROOT/"scripts/release/npm-launcher.cjs",wrapper/"cli.cjs")
         (wrapper/"cli.cjs").chmod(0o755)
         shutil.copyfile(ROOT/"LICENSE",wrapper/"LICENSE")
-        (wrapper/"README.md").write_text("Private PUL distribution qualification fixture. Do not publish. See repository release gates.\n")
+        (wrapper/"README.md").write_text("Private PUL distribution qualification fixture. Do not publish.\n" if private else "PUL native integration runtime preview. Run pul version after installation. See https://github.com/rastogivaibhav/PUL for scoped setup and release evidence.\n",encoding="utf-8")
         write_json(wrapper/"pins.json",pins)
-        write_json(wrapper/"package.json",dict(name="@pul-dev/cli",version=VERSION,private=True,license="MIT",
-                   description="PUL native CLI dispatch qualification fixture",bin={"pul":"cli.cjs"},
-                   optionalDependencies={p["name"]:VERSION for p in packages},
+        write_json(wrapper/"package.json",dict(name="@"+scope+"/cli",version=version,private=private,license="MIT",repository=repository,
+                   description="PUL native CLI dispatch fixture" if private else "PUL standalone governed integration runtime",bin={"pul":"cli.cjs"},
+                   optionalDependencies={p["name"]:version for p in packages},
                    files=["cli.cjs","pins.json","LICENSE","README.md"],engines={"node":">=20"}))
-        packages.append({"target":"launcher","name":"@pul-dev/cli","file":pack(wrapper,out)})
-    write_json(out/"npm-fixture.json",dict(version=VERSION,commit=commit,private=True,
+        packages.append({"target":"launcher","name":"@"+scope+"/cli","file":pack(wrapper,out)})
+    write_json(out/"npm-fixture.json",dict(version=version,commit=commit,private=private,
         packages=[dict(p,sha256=sha((out/p["file"]).read_bytes())) for p in packages]))
-    print("PUL npm private fixture: five platform packages and one dispatcher; no publication")
+    print("PUL npm packaging: five platform packages and one dispatcher; no publication")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
@@ -108,5 +111,6 @@ if __name__=="__main__":
     p.add_argument("--manifest",required=True,type=Path)
     p.add_argument("--commit",required=True)
     p.add_argument("--out",required=True,type=Path)
+    p.add_argument("--scope",default="pul-dev")
     a=p.parse_args()
-    build(a.zips.resolve(),a.manifest.resolve(),a.commit,a.out.resolve())
+    build(a.zips.resolve(),a.manifest.resolve(),a.commit,a.out.resolve(),scope=a.scope)

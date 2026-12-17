@@ -12,7 +12,8 @@ import tempfile
 root=Path(sys.argv[1]).resolve()
 index=json.loads((root/"npm-fixture.json").read_text())
 target=sys.argv[2]
-assert index["private"] is True and index["version"]=="0.0.0-f22-ci"
+public=len(sys.argv)==4 and sys.argv[3]=="--public-preview"
+assert (index["private"] is False and index["version"]=="0.22.0-preview.1") if public else (index["private"] is True and index["version"]=="0.0.0-f22-ci")
 entries={p["target"]:p for p in index["packages"]}
 assert len(entries)==6
 for p in entries.values():
@@ -35,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix="pul-npm-") as work:
     if result.returncode:
         raise RuntimeError(result.stderr[-5000:])
     package=work/"node_modules"/entries[target]["name"]
-    cli=work/"node_modules/@pul-dev/cli"
+    cli=work/"node_modules"/entries["launcher"]["name"]
     pins=json.loads((cli/"pins.json").read_text())
     assert pins["commit"]==index["commit"] and pins["version"]==index["version"]
     expected=pins["targets"][target]["files"]
@@ -44,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="pul-npm-") as work:
     assert {p.name for p in package.iterdir()}==set(expected)|{"package.json"}
     for folder in (cli,package):
         meta=json.loads((folder/"package.json").read_text())
-        assert meta["private"] and not meta.get("scripts")
+        assert meta["private"] is (not public) and not meta.get("scripts")
     # Use npm's generated command shim, including Windows .cmd.
     r=run(npm,"exec","--offline","--","pul","version")
     actual=json.loads(r.stdout)
