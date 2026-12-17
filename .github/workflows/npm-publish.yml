@@ -7,8 +7,9 @@ on:
         required: true
         type: string
       scope:
-        description: Confirmed npm username or organisation (without @)
+        description: Confirmed npm personal scope (without @)
         required: true
+        default: rastogivaibhav
         type: string
 permissions:
   contents: read
@@ -18,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pack:
-    if: github.repository == 'rastogivaibhav/PUL' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    if: github.repository == 'rastogivaibhav/PUL' && github.ref == 'refs/heads/main' && inputs.commit == github.sha && inputs.scope == 'rastogivaibhav'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
